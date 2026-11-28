@@ -128,6 +128,19 @@ export function PlaceSpotlightCard({
     [place.eventStartDate, place.eventEndDate],
   );
 
+  const kakaoMapUrl = useMemo(() => {
+    if (place.placeUrl && place.placeUrl.includes("kakao.com")) {
+      return place.placeUrl;
+    }
+    const tokens = place.address.split(/\s+/).filter(Boolean);
+    const district = tokens.length >= 2 ? tokens[1] : "";
+    const query =
+      place.name.length <= 4 && district
+        ? `${district} ${place.name}`
+        : place.name;
+    return `https://map.kakao.com/link/search/${encodeURIComponent(query)}`;
+  }, [place.placeUrl, place.name, place.address]);
+
   useEffect(() => {
     let active = true;
 
@@ -633,20 +646,18 @@ export function PlaceSpotlightCard({
           )}
 
           {/* Kakao Map Detail Link (Sharp square edges, clean Kakao icon without yellow box) */}
-          {place.placeUrl && (
-            <div className="pt-1">
-              <a
-                href={place.placeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-none border border-line bg-surface-subtle/60 py-2.5 text-xs sm:text-[13px] font-bold text-foreground transition-colors hover:border-foreground/30 hover:bg-surface-subtle"
-              >
-                <KakaoSymbol />
-                <span>카카오맵 상세 정보 보기</span>
-                <ExternalLink className="h-3.5 w-3.5 text-muted" />
-              </a>
-            </div>
-          )}
+          <div className="pt-1">
+            <a
+              href={kakaoMapUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-none border border-line bg-surface-subtle/60 py-2.5 text-xs sm:text-[13px] font-bold text-foreground transition-colors hover:border-foreground/30 hover:bg-surface-subtle"
+            >
+              <KakaoSymbol />
+              <span>카카오맵 상세 정보 보기</span>
+              <ExternalLink className="h-3.5 w-3.5 text-muted" />
+            </a>
+          </div>
         </div>
       </article>
 
