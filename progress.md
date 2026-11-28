@@ -6,9 +6,11 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **전국 1~3단계 행정구역(`depth1~3`) 및 도시철도역 통합 지역 검색 구축 완료**
+- **현재 단계**: **장소 상세 사진 교차 검증 필터링 구현 및 지도·지역 검색 완료**
 - **현재 상태**: 
-  - **사전 위·경도 시딩 (`V8__seed_search_regions.sql`)**: `code.go.kr` 법정동(`존재` & `depth1~3`) 5,351건의 위·경도를 카카오 주소 검색 API 1회 배치로 100% 사전 확보하고, `전체_도시철도역사정보_20260630.xlsx` 1,099개 역사를 환승 병합(`944`개)해 Flyway `V8`로 `search_regions` 테이블(`6,295`건) 일괄 적재(서버 재기동 시 LLM 토큰·외부 API 호출 0건).
+  - **`/api/place-photos` · `/api/place-reviews` (`_shared/place-relevance.ts`, `PlaceSpotlightCard.tsx`)**: 짧은/중복 상호명(`길리`, `소운` 등)에서 동명이인·해외 여행지(`발리 길리섬`)·타 지점(`무실본점`)·주식/반려동물 미용 글·지도 썸네일이 섞이지 않도록 공용 정밀 필터(`isStrictRelevantText`, `hasConflictingRegionOrBranch`, 시/도 제외한 좁은 지역 토큰 검증, 업종 문맥 필수 검증)를 적용해 사진과 방문자 블로그 후기를 모두 교차 검증.
+  - **`CourseRouteMap.tsx` · `ExploreClientView.tsx`**: 타일 모드 `handleResetFit()`이 `computeBestFitViewport`를 호출하지 않고 `defaultAnchorCenter`(`stops[0]` = 타 지역 담은 코스 스팟)로 이동하던 문제 해결. 탐색된 비-드래프트 스팟(`focusStops`) 기준으로 한눈에 맞추기·Google/Tile 앵커를 계산하고, 키워드/엔터 검색 시에도 지역 좌표·결과 중심점을 `searchAnchor`로 안정 반영.
+  - **사전 위·경도 시딩 (`V8__seed_search_regions.sql`)**: `code.go.kr` 법정동(`존재` & `depth1~3`) 5,351건의 위·경도를 카카오 주소 검색 API 1회 배치로 100% 사전 확보하고, `전체_도시철도역사정보_20260630.xlsx` 1,099개 역사를 환승 병합(`944`개)해 Flyway `V8`로 `search_regions` 테이블(`6,295`건) 일괄 적재.
   - **백엔드 API (`GET /api/v1/places/regions/suggest`)**: `docs/api-spec.yaml`, `docs/erd.md` 반영 및 `SearchRegion`/`SearchRegionRepository`/`PlaceController`/`PlaceService` 구현, `radiusMeters` 상한 20km 확장 및 `extractNeighborhoodKeyword`(`\d+가` 단위 보존) 보완.
   - **프론트 연동 (`useRegionSuggestions`, `RegionSuggestDropdown`, `ExploreClientView`, `AiCourseRecommendModal`)**: 탐색 탭 및 AI 맞춤 코스 설계 모달에 `인기 상권 + 전국 도시철도역 + 시/도·시/군/구·읍/면/동/가` 통합 자동완성 적용, 중복 지명(`강원특별자치도 고성군` / `경상남도 고성군`) 구분 표시 및 선택 시 사전 저장된 좌표·단계별 적정 반경 즉시 반영.
   - 이전 작업(장소 상세 모달 AI 한 줄 요약 제거 & 무료 블로그 후기 유지, PC 모달 너비 확대, 코스 보관함 모달 연동 등) 정상 유지됨.
@@ -67,6 +69,18 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (장소 상세 사진 무관 이미지 차단 & 교차 검증 필터링)
+- **검증된 장소 사진 파이프라인 (`web/src/app/api/place-photos/route.ts`, `PlaceSpotlightCard.tsx`)**:
+  - 지점명 접미사(`1호점`, `본점`, `매점` 등) 제거 및 업종(`subCategory`) 보강 검색 적용.
+  - 네이버 이미지 검색 결과에서 이미지 제목 내 정제 상호명·지역 토큰(`시/군/구/동`) 일치 여부 및 네이버 플레이스·클립·식신·다이닝코드 등 신뢰 도메인을 점수화해 우선 채택.
+  - 카카오 이미지 검색은 네이버 블로그 후기 검색으로 확인된 포스트(`doc_url`) 또는 신뢰 맛집 도메인만 허용해 무관한 웹 이미지·OGQ 스티커·지도 미리보기(`dthumb-phinf`)·알바/쇼핑 배너 혼입을 차단하고, 실사 미검출 시에만 큐레이션 이미지로 안전 폴백.
+
+### 2026-11-29 (지도 '전체 스팟 한눈에 맞추기' 타일 모드 fitBounds 및 검색 앵커 수정)
+- **한눈에 맞추기 타일 모드 & 드래프트 분리 수정 (`CourseRouteMap.tsx`)**:
+  - 타일 모드 `handleResetFit()`이 `defaultAnchorCenter`(`stops[0]`)로만 돌아가던 동작을 `computeBestFitViewport(focusStops, ...)` + `commitViewport(..., true)`로 수정하고, 기존 담은 코스(`isDraft`)가 다른 지역에 있더라도 현재 탐색된 비-드래프트 스팟(`focusStops`) 기준으로 한눈에 맞추기·앵커 중심을 계산하도록 개선.
+- **검색 제출 앵커 유지 (`ExploreClientView.tsx`)**:
+  - 드롭다운을 거치지 않고 검색 버튼/Enter로 조회할 때도 `suggestRegionsApi` 매칭 및 검색 결과 중심 좌표(`resolvedKeywordAnchor`)를 `CourseRouteMap` `searchAnchor`로 전달해 현재 위치/이전 스팟으로 되돌아가지 않도록 수정.
 
 ### 2026-11-29 (전국 1~3단계 행정구역 & 도시철도역 통합 지역 검색 구축)
 - **사전 위·경도 시딩 및 Flyway 마이그레이션 (`V8__seed_search_regions.sql`, `docs/erd.md`)**:

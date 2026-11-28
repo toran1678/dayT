@@ -153,6 +153,9 @@ export function PlaceSpotlightCard({
         if (place.foodCategory) {
           params.set("foodCategory", place.foodCategory);
         }
+        if (place.subCategory) {
+          params.set("subCategory", place.subCategory);
+        }
 
         const res = await fetch(`/api/place-photos?${params.toString()}`);
 
@@ -185,7 +188,14 @@ export function PlaceSpotlightCard({
         const params = new URLSearchParams({
           name: place.name,
           address: place.address,
+          category: place.categoryGroup,
         });
+        if (place.foodCategory) {
+          params.set("foodCategory", place.foodCategory);
+        }
+        if (place.subCategory) {
+          params.set("subCategory", place.subCategory);
+        }
         const res = await fetch(`/api/place-reviews?${params.toString()}`);
         if (!active || !res.ok) return;
         const data = (await res.json()) as {
@@ -213,6 +223,7 @@ export function PlaceSpotlightCard({
     place.address,
     place.categoryGroup,
     place.foodCategory,
+    place.subCategory,
     place.thumbnailUrl,
     place.externalPlaceId,
   ]);

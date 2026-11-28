@@ -1,5 +1,12 @@
 import { cacheLife } from "next/cache";
 import { readServerSecret } from "@/shared/server/root-env";
+import {
+  cleanPlaceName,
+  extractPlaceArea,
+  isSponsoredText,
+  isStrictRelevantText,
+  stripHtmlAndEntities,
+} from "@/app/api/_shared/place-relevance";
 
 export interface PlaceReviewItem {
   title: string;
@@ -21,39 +28,6 @@ interface NaverBlogSearchResponse {
   items?: NaverBlogSearchItem[];
 }
 
-const SPONSORED_MARKERS = [
-  "협찬",
-  "제공받",
-  "제공 받",
-  "무료제공",
-  "무료 제공",
-  "무료로 제공",
-  "서비스를 제공",
-  "식사권",
-  "원고료",
-  "소정의",
-  "초대받아",
-  "초대를 받아",
-  "지원받아",
-  "대가를",
-  "체험단",
-  "서포터즈",
-  "기자단",
-  "유료광고",
-  "#광고",
-  "[광고]",
-  "리뷰노트",
-  "미블",
-  "레뷰",
-  "디너의여왕",
-  "서울오빠",
-  "강남맛집",
-  "체리뷰",
-  "파블로",
-  "놀러와체험단",
-  "제품만을",
-];
-
 const VIBE_HIGHLIGHT_RULES: ReadonlyArray<{
   label: string;
   patterns: readonly string[];
@@ -67,35 +41,6 @@ const VIBE_HIGHLIGHT_RULES: ReadonlyArray<{
   { label: "친절함", patterns: ["친절", "사장님", "응대"] },
   { label: "뷰·야외석", patterns: ["테라스", "루프탑", "통창", "채광", "야외석", "뷰"] },
 ];
-
-function stripHtmlAndEntities(raw: string): string {
-  return raw
-    .replace(/<[^>]+>/g, "")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function isSponsored(text: string): boolean {
-  const lowered = text.toLowerCase();
-  return SPONSORED_MARKERS.some((marker) => lowered.includes(marker));
-}
-
-function isRelevantToPlace(placeName: string, combinedText: string): boolean {
-  const cleanedName = placeName.replace(/[^0-9a-zA-Z가-힣\s]/g, " ").trim();
-  const compactName = cleanedName.replace(/\s+/g, "");
-  const compactText = combinedText.replace(/[^0-9a-zA-Z가-힣]/g, "");
-  if (compactName.length >= 2 && compactText.includes(compactName)) {
-    return true;
-  }
-  const tokens = cleanedName.split(/\s+/).filter((t) => t.length >= 2);
-  if (tokens.length === 0) return true;
-  return tokens.some((token) => compactText.includes(token));
-}
 
 function formatNaverDate(raw?: string): string {
   if (!raw || !/^\d{8}$/.test(raw)) return "";
@@ -117,6 +62,9 @@ function extractRuleHighlights(reviews: PlaceReviewItem[]): string[] {
 async function getCachedPlaceReviews(
   placeName: string,
   address: string,
+  categoryGroup?: string,
+  foodCategory?: string,
+  subCategory?: string,
 ): Promise<{ reviews: PlaceReviewItem[]; highlights: string[] }> {
   "use cache";
   cacheLife("hours");
@@ -127,54 +75,82 @@ async function getCachedPlaceReviews(
     return { reviews: [], highlights: [] };
   }
 
-  const addressTokens = address.split(/\s+/).filter(Boolean);
-  const district = addressTokens.length >= 2 ? addressTokens[1] : "";
-  const query = district ? `${district} ${placeName} 후기` : `${placeName} 후기`;
+  const cleanName = cleanPlaceName(placeName);
+  const area = extractPlaceArea(address);
+  const hint = subCategory || foodCategory || (categoryGroup === "CAFE" ? "카페" : "");
+  const primaryQuery = area.district
+    ? `${area.district} ${cleanName} 후기`
+    : `${cleanName} 후기`;
+  const secondaryQuery =
+    hint && area.district
+      ? `${area.district} ${cleanName} ${hint} 후기`
+      : null;
 
   try {
-    const params = new URLSearchParams({
-      query,
-      display: "10",
-      sort: "sim",
-    });
+    const queries = secondaryQuery
+      ? [primaryQuery, secondaryQuery]
+      : [primaryQuery];
 
-    const res = await fetch(
-      `https://openapi.naver.com/v1/search/blog.json?${params.toString()}`,
-      {
-        headers: {
-          "X-Naver-Client-Id": clientId,
-          "X-Naver-Client-Secret": clientSecret,
-        },
-        signal: AbortSignal.timeout(3500),
-      },
+    const responses = await Promise.all(
+      queries.map(async (query) => {
+        const params = new URLSearchParams({
+          query,
+          display: "10",
+          sort: "sim",
+        });
+        const res = await fetch(
+          `https://openapi.naver.com/v1/search/blog.json?${params.toString()}`,
+          {
+            headers: {
+              "X-Naver-Client-Id": clientId,
+              "X-Naver-Client-Secret": clientSecret,
+            },
+            signal: AbortSignal.timeout(3500),
+          },
+        );
+        if (!res.ok) return [] as NaverBlogSearchItem[];
+        const data = (await res.json()) as NaverBlogSearchResponse;
+        return Array.isArray(data.items) ? data.items : [];
+      }),
     );
 
-    if (!res.ok) {
-      return { reviews: [], highlights: [] };
-    }
-
-    const data = (await res.json()) as NaverBlogSearchResponse;
-    const rawItems = Array.isArray(data.items) ? data.items : [];
-
     const organic: PlaceReviewItem[] = [];
-    for (const item of rawItems) {
-      const title = stripHtmlAndEntities(item.title ?? "");
-      const excerpt = stripHtmlAndEntities(item.description ?? "");
-      const link = (item.link ?? "").trim();
-      const combined = `${title} ${excerpt}`.trim();
+    const seenLinks = new Set<string>();
 
-      if (!title || !excerpt || !link.startsWith("http")) continue;
-      if (isSponsored(combined)) continue;
-      if (!isRelevantToPlace(placeName, combined)) continue;
+    for (const rawItems of responses) {
+      for (const item of rawItems) {
+        const title = stripHtmlAndEntities(item.title ?? "");
+        const excerpt = stripHtmlAndEntities(item.description ?? "");
+        const link = (item.link ?? "").trim();
+        const combined = `${title} ${excerpt}`.trim();
 
-      organic.push({
-        title,
-        excerpt,
-        link,
-        bloggerName: stripHtmlAndEntities(item.bloggername ?? "네이버 블로그"),
-        postDate: formatNaverDate(item.postdate),
-      });
+        if (!title || !excerpt || !link.startsWith("http")) continue;
+        if (seenLinks.has(link)) continue;
+        if (isSponsoredText(combined)) continue;
+        if (
+          !isStrictRelevantText({
+            placeName,
+            address,
+            text: combined,
+            categoryGroup,
+            foodCategory,
+            subCategory,
+          })
+        ) {
+          continue;
+        }
 
+        seenLinks.add(link);
+        organic.push({
+          title,
+          excerpt,
+          link,
+          bloggerName: stripHtmlAndEntities(item.bloggername ?? "네이버 블로그"),
+          postDate: formatNaverDate(item.postdate),
+        });
+
+        if (organic.length >= 3) break;
+      }
       if (organic.length >= 3) break;
     }
 
@@ -191,12 +167,24 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const name = searchParams.get("name")?.trim();
   const address = searchParams.get("address")?.trim() || "";
+  const category = searchParams.get("category")?.trim() || undefined;
+  const foodCategory = searchParams.get("foodCategory")?.trim() || undefined;
+  const subCategory = searchParams.get("subCategory")?.trim() || undefined;
 
   if (!name) {
     return Response.json({ reviews: [], highlights: [] }, { status: 400 });
   }
 
-  const data = await getCachedPlaceReviews(name, address);
-  return Response.json(data);
+  try {
+    const result = await getCachedPlaceReviews(
+      name,
+      address,
+      category,
+      foodCategory,
+      subCategory,
+    );
+    return Response.json(result);
+  } catch {
+    return Response.json({ reviews: [], highlights: [] });
+  }
 }
-

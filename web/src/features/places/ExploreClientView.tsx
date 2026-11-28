@@ -49,7 +49,7 @@ import {
 import { requestUserLocation } from "@/features/map/geolocation";
 import { useDraftPlaces, writeDraftPlaces } from "./draft-course-storage";
 import { PlaceSpotlightCard } from "./PlaceSpotlightCard";
-import { searchPlacesApi } from "./places-api";
+import { searchPlacesApi, suggestRegionsApi } from "./places-api";
 import { RegionSuggestDropdown } from "./RegionSuggestDropdown";
 import {
   useRegionSuggestions,
@@ -281,6 +281,11 @@ export function ExploreClientView() {
     latitude: number;
     longitude: number;
     label: string;
+  } | null>(null);
+  const [resolvedKeywordAnchor, setResolvedKeywordAnchor] = useState<{
+    keyword: string;
+    latitude: number;
+    longitude: number;
   } | null>(null);
   const [isLoadingPlaces, setIsLoadingPlaces] = useState(true);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -552,6 +557,21 @@ export function ExploreClientView() {
           }
 
           setPlaces(filtered);
+          if (!appliedCoords && !mapAreaBounds && filtered.length > 0) {
+            const sumLat = filtered.reduce((acc, p) => acc + p.latitude, 0);
+            const sumLng = filtered.reduce((acc, p) => acc + p.longitude, 0);
+            const nextLat = sumLat / filtered.length;
+            const nextLng = sumLng / filtered.length;
+            setResolvedKeywordAnchor((prev) =>
+              prev && prev.keyword === appliedKeyword
+                ? prev
+                : {
+                  keyword: appliedKeyword,
+                  latitude: nextLat,
+                  longitude: nextLng,
+                },
+            );
+          }
           setSearchError(null);
           if (filtered.length > 0) {
             setSelectedPlaceId((prev) => {
@@ -599,17 +619,55 @@ export function ExploreClientView() {
     setReloadTick((n) => n + 1);
   }, []);
 
-  function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     hasManualSearchRef.current = true;
     setIsSearchHintOpen(false);
     const nextKw = keywordInput.trim() || appliedKeyword || "성수역";
     setIsLoadingPlaces(true);
     setSearchError(null);
-    setAppliedCoords(null);
+    setResolvedKeywordAnchor(null);
     setMapAreaBounds(null);
     setMapAreaRawRadius(null);
     setMapPreviewMode("places");
+
+    const localMatch = searchHints.find(
+      (opt) =>
+        (opt.fullName === nextKw || opt.name === nextKw) &&
+        opt.latitude != null &&
+        opt.longitude != null,
+    );
+    if (localMatch && localMatch.latitude != null && localMatch.longitude != null) {
+      handleSelectHint(localMatch);
+      return;
+    }
+
+    try {
+      const regionMatches = await suggestRegionsApi(nextKw, 3);
+      const exactOrSingle =
+        regionMatches.find(
+          (r) => r.fullName === nextKw || r.name === nextKw,
+        ) ?? (regionMatches.length === 1 ? regionMatches[0] : undefined);
+      if (exactOrSingle) {
+        setKeywordInput(exactOrSingle.fullName);
+        const idx = findClosestRadiusStepIdx(exactOrSingle.recommendedRadiusMeters);
+        const nextRadius = RADIUS_STEPS[idx] ?? 2000;
+        committedRadiusRef.current = nextRadius;
+        setRadiusMeters(nextRadius);
+        setSliderDraftRadiusIdx(idx);
+        setAppliedKeyword(exactOrSingle.name);
+        setAppliedCoords({
+          latitude: exactOrSingle.latitude,
+          longitude: exactOrSingle.longitude,
+          label: exactOrSingle.fullName,
+        });
+        return;
+      }
+    } catch {
+      // Fallback to keyword search when region suggest lookup fails
+    }
+
+    setAppliedCoords(null);
     if (nextKw === appliedKeyword && appliedCoords === null) {
       setReloadTick((n) => n + 1);
     } else {
@@ -890,7 +948,7 @@ export function ExploreClientView() {
 
             {/* Keyword Search Form with Empty Input Default and Subway Station Hints Dropdown */}
             <div ref={searchContainerRef} className="relative">
-              <form onSubmit={handleSearchSubmit} className="relative">
+              <form onSubmit={(e) => void handleSearchSubmit(e)} className="relative">
                 <div className="flex items-center gap-2 rounded-sm border border-line bg-background px-3.5 py-2.5 shadow-2xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                   <MapPin className="h-4 w-4 shrink-0 text-primary" />
                   <input
@@ -1308,7 +1366,13 @@ export function ExploreClientView() {
                   latitude: appliedCoords.latitude,
                   longitude: appliedCoords.longitude,
                 }
-                : null
+                : resolvedKeywordAnchor &&
+                    resolvedKeywordAnchor.keyword === appliedKeyword
+                  ? {
+                    latitude: resolvedKeywordAnchor.latitude,
+                    longitude: resolvedKeywordAnchor.longitude,
+                  }
+                  : null
             }
             searchedRadiusMeters={mapAreaRawRadius ?? radiusMeters}
             onSearchInArea={handleSearchInMapArea}

@@ -398,8 +398,13 @@ export function CourseRouteMap({
   const selectedFestivalId =
     selectedContext?.type === "FESTIVAL" ? selectedContext.stop.id : null;
 
+  const focusStops = useMemo(() => {
+    const nonDraft = stops.filter((s) => !s.isDraft);
+    return nonDraft.length > 0 ? nonDraft : stops;
+  }, [stops]);
+
   const stopsAnchor = useMemo(() => {
-    if (stops.length === 0) {
+    if (focusStops.length === 0) {
       return searchAnchor
         ? {
           lat: searchAnchor.latitude,
@@ -408,13 +413,13 @@ export function CourseRouteMap({
         }
         : { lat: 37.54458, lng: 127.05597, radius: 2000 };
     }
-    const sumLat = stops.reduce((acc, s) => acc + s.latitude, 0);
-    const sumLng = stops.reduce((acc, s) => acc + s.longitude, 0);
-    const centerLat = sumLat / stops.length;
-    const centerLng = sumLng / stops.length;
+    const sumLat = focusStops.reduce((acc, s) => acc + s.latitude, 0);
+    const sumLng = focusStops.reduce((acc, s) => acc + s.longitude, 0);
+    const centerLat = sumLat / focusStops.length;
+    const centerLng = sumLng / focusStops.length;
 
     let maxSpreadMeters = 900;
-    for (const s of stops) {
+    for (const s of focusStops) {
       const walk = estimateWalkingRoute(
         centerLat,
         centerLng,
@@ -430,7 +435,7 @@ export function CourseRouteMap({
       lng: Math.round(centerLng * 1000) / 1000,
       radius: Math.min(Math.max(Math.round(maxSpreadMeters + 900), 2000), 5000),
     };
-  }, [stops, searchAnchor]);
+  }, [focusStops, searchAnchor]);
 
   const [surrounding, setSurrounding] = useState<MapSurroundingContext>(() =>
     buildFallbackMapContext(
@@ -483,10 +488,10 @@ export function CourseRouteMap({
         zoom: 15,
       };
     }
-    if (stops.length > 0) {
+    if (focusStops.length > 0) {
       return {
-        centerLat: stops[0].latitude,
-        centerLng: stops[0].longitude,
+        centerLat: focusStops[0].latitude,
+        centerLng: focusStops[0].longitude,
         zoom: 15,
       };
     }
@@ -495,7 +500,7 @@ export function CourseRouteMap({
       centerLng: 127.05597,
       zoom: 15,
     };
-  }, [searchAnchor, stops]);
+  }, [searchAnchor, focusStops]);
 
   const [currentViewport, setCurrentViewport] =
     useState<MapViewportState>(defaultAnchorCenter);
@@ -1125,9 +1130,23 @@ export function CourseRouteMap({
         // Only fit bounds on initial load or when explicit searchAnchor changes to a new area
         if (lastFitAnchorKeyRef.current !== currentAnchorKey) {
           lastFitAnchorKeyRef.current = currentAnchorKey;
-          if (stops.length === 1) {
-            map.setCenter({ lat: stops[0].latitude, lng: stops[0].longitude });
+          if (focusStops.length === 1) {
+            map.setCenter({
+              lat: focusStops[0].latitude,
+              lng: focusStops[0].longitude,
+            });
             map.setZoom(16);
+          } else if (focusStops.length > 1) {
+            const focusBounds = new gmaps.LatLngBounds();
+            focusStops.forEach((s) =>
+              focusBounds.extend({ lat: s.latitude, lng: s.longitude }),
+            );
+            map.fitBounds(focusBounds, {
+              top: 56,
+              right: 56,
+              bottom: 88,
+              left: 56,
+            });
           } else {
             map.fitBounds(bounds, { top: 56, right: 56, bottom: 88, left: 56 });
           }
@@ -1154,6 +1173,7 @@ export function CourseRouteMap({
     apiKey,
     mapMode,
     stops,
+    focusStops,
     polyline,
     connectRoute,
     activeOrder,
@@ -2187,7 +2207,7 @@ export function CourseRouteMap({
     hasUserInteractedMapRef.current = true;
     setSelectedContext(null);
     if (mapMode === "google" && mapInstanceRef.current && window.google?.maps) {
-      if (stops.length === 0) {
+      if (focusStops.length === 0) {
         if (searchAnchor) {
           mapInstanceRef.current.setCenter({
             lat: searchAnchor.latitude,
@@ -2197,16 +2217,16 @@ export function CourseRouteMap({
         }
         return;
       }
-      if (stops.length === 1) {
+      if (focusStops.length === 1) {
         mapInstanceRef.current.setCenter({
-          lat: stops[0].latitude,
-          lng: stops[0].longitude,
+          lat: focusStops[0].latitude,
+          lng: focusStops[0].longitude,
         });
         mapInstanceRef.current.setZoom(16);
         return;
       }
       const b = new window.google.maps.LatLngBounds();
-      stops.forEach((s) => b.extend({ lat: s.latitude, lng: s.longitude }));
+      focusStops.forEach((s) => b.extend({ lat: s.latitude, lng: s.longitude }));
       mapInstanceRef.current.fitBounds(b, {
         top: 56,
         right: 56,
@@ -2215,7 +2235,18 @@ export function CourseRouteMap({
       });
       return;
     }
-    setCurrentViewport(defaultAnchorCenter);
+
+    if (focusStops.length === 0) {
+      commitViewport(defaultAnchorCenter, true);
+      return;
+    }
+    const fitted = computeBestFitViewport(
+      focusStops,
+      containerSize.width,
+      containerSize.height,
+      { top: 72, right: 64, bottom: footerNode ? 120 : 88, left: 64 },
+    );
+    commitViewport(fitted, true);
   }
 
   async function handleMoveToCurrentLocation() {
