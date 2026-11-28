@@ -150,6 +150,9 @@ export function PlaceSpotlightCard({
         if (place.subCategory) {
           params.set("subCategory", place.subCategory);
         }
+        if (place.placeUrl) {
+          params.set("placeUrl", place.placeUrl);
+        }
         if (
           typeof place.latitude === "number" &&
           typeof place.longitude === "number"
@@ -194,6 +197,9 @@ export function PlaceSpotlightCard({
         if (place.subCategory) {
           params.set("subCategory", place.subCategory);
         }
+        if (place.placeUrl) {
+          params.set("placeUrl", place.placeUrl);
+        }
         if (
           typeof place.latitude === "number" &&
           typeof place.longitude === "number"
@@ -231,6 +237,7 @@ export function PlaceSpotlightCard({
     place.subCategory,
     place.thumbnailUrl,
     place.externalPlaceId,
+    place.placeUrl,
     place.latitude,
     place.longitude,
   ]);

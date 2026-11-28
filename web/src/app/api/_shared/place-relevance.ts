@@ -238,7 +238,8 @@ export async function resolveLocalDongs(
 }
 
 /**
- * Generates clean spacing variants for mixed Korean/Latin names (e.g. "카페D플라워" -> "카페 D플라워").
+ * Generates clean spacing & administrative-alias variants for matching names
+ * (e.g. "카페D플라워" -> "카페 D플라워", "인천광역시립박물관" -> "인천시립박물관").
  */
 export function buildPlaceNameSearchVariants(cleanName: string): string[] {
   const spaced = cleanName
@@ -246,7 +247,25 @@ export function buildPlaceNameSearchVariants(cleanName: string): string[] {
     .replace(/([A-Za-z0-9])([가-힣])/g, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
-  return Array.from(new Set([cleanName, spaced].filter(Boolean)));
+  const metroShortened = cleanName
+    .replace(/(광역시|특별시|특별자치시|특별자치도)/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return Array.from(new Set([cleanName, spaced, metroShortened].filter(Boolean)));
+}
+
+/**
+ * Returns normalized name aliases used during text matching so official names
+ * like "인천광역시립박물관" also match common usage "인천시립박물관".
+ */
+export function buildNormalizedNameAliases(cleanName: string): string[] {
+  return Array.from(
+    new Set(
+      buildPlaceNameSearchVariants(cleanName)
+        .map((v) => normalizeAlnumKo(v))
+        .filter((v) => v.length >= 2),
+    ),
+  );
 }
 
 /**
@@ -337,9 +356,14 @@ export function hasConflictingRegionOrBranch(
   text: string,
   address: string,
   placeName: string,
+  extraDongs: string[] = [],
 ): boolean {
   const addrAndName = `${address} ${placeName}`;
   const cleanedText = stripHtmlAndEntities(text);
+  const textNorm = normalizeAlnumKo(cleanedText);
+  const area = extractPlaceArea(address, extraDongs);
+  const hasLocalAreaAnchor =
+    area.narrowHints.length > 0 && hasNarrowRegionMatch(textNorm, area);
 
   // Reject explicit other branch suffixes like "무실본점", "강남점" not matching this place
   const branchMatches = cleanedText.match(/[가-힣]{2,6}(본점|지점|\d+호점)/g) ?? [];
@@ -349,9 +373,13 @@ export function hasConflictingRegionOrBranch(
     }
   }
 
-  for (const marker of OTHER_REGION_MARKERS) {
-    if (cleanedText.includes(marker) && !addrAndName.includes(marker)) {
-      return true;
+  // Only reject other-city keywords when the text lacks a matching local neighborhood anchor
+  // (avoids dropping valid posts like "서울 근교 나들이 송도 트라이보울").
+  if (!hasLocalAreaAnchor) {
+    for (const marker of OTHER_REGION_MARKERS) {
+      if (cleanedText.includes(marker) && !addrAndName.includes(marker)) {
+        return true;
+      }
     }
   }
   return false;
@@ -403,9 +431,13 @@ export function isStrictRelevantText({
 }): boolean {
   const cleanName = cleanPlaceName(placeName);
   const cleanNameNorm = normalizeAlnumKo(cleanName);
+  const nameAliases = buildNormalizedNameAliases(cleanName);
   const textNorm = normalizeAlnumKo(text);
 
-  if (cleanNameNorm.length >= 2 && !textNorm.includes(cleanNameNorm)) {
+  if (
+    nameAliases.length > 0 &&
+    !nameAliases.some((alias) => textNorm.includes(alias))
+  ) {
     return false;
   }
   if (
@@ -418,7 +450,7 @@ export function isStrictRelevantText({
   if (isOffTopicNoise(text, cleanNameNorm)) {
     return false;
   }
-  if (hasConflictingRegionOrBranch(text, address, placeName)) {
+  if (hasConflictingRegionOrBranch(text, address, placeName, extraDongs)) {
     return false;
   }
 

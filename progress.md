@@ -6,9 +6,11 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **장소 상세 사진·후기 정밀 필터링(무료 API 방법 A) 및 Google Places 1인 비용 DB 영구 캐시 완료**
+- **현재 단계**: **장소 상세 사진·후기 정밀 필터링(카카오맵 대표 사진 + 네이버·카카오 블로그 교차 검증) 및 Google Places DB 영구 캐시 완료**
 - **현재 상태**: 
-  - **`/api/place-photos` · `/api/place-reviews` · `PlaceSpotlightCard.tsx`**: 도로명 주소에 빠진 법정동/행정동(`coord2regioncode`)을 좌표 기반으로 보강하고 다중 검색어·단음절 상호명 독립어 검증(`소운` vs `소운당`)·쇼핑몰 도메인 차단을 적용. 확인된 실제 사진이 없을 경우 Unsplash 임의 스톡 이미지 대신 깔끔한 빈 상태 UI(`카카오맵에서 실제 사진 보기`)를 노출하도록 개선.
+  - **`/api/place-photos` · `/api/place-reviews` · `PlaceSpotlightCard.tsx`**:
+    - 카카오맵 상세 URL의 공개 OpenGraph 대표 이미지(`og:image`, `staticmap` 폴백 제외)를 최우선 수집하고, 네이버·카카오 양쪽 블로그 검색을 교차 검증해 티스토리·뽈레·한국관광공사(VisitKorea)·네이버 포스트까지 미술관·박물관·카페·음식점 실제 사진을 폭넓게 확보.
+    - 도로명 주소에 빠진 법정동/행정동(`coord2regioncode`) 보강, 광역시/특별시 별칭 매칭(`인천광역시립박물관`↔`인천시립박물관`), 단음절 상호명 독립어 검증(`소운` vs `소운당`)을 적용하고, 미확인 시 임의 스톡 이미지 대신 깔끔한 `"사진을 찾을 수 없어요"` + 카카오맵 바로가기 UI 제공.
   - **Google Places 가격 조회 DB 영구 캐시 (`V9`, `Place`, `PlaceService`, `README.md`, `.env.example`, `docs/erd.md`)**: `places.google_price_checked_at` 컬럼을 추가해 가격 확인·미확인 장소 모두 1회 조회 후 재호출하지 않도록 DB에 영구 기록하고, `README.md`·`.env.example`에 `GOOGLE_PLACES_API_KEY` 기본 활성화 및 `GOOGLE_PLACES_ENABLED=false` 차단 안내를 명시.
   - **`CourseRouteMap.tsx` · `ExploreClientView.tsx`**: 타일 모드 `handleResetFit()`이 `computeBestFitViewport`를 호출하지 않고 `defaultAnchorCenter`(`stops[0]` = 타 지역 담은 코스 스팟)로 이동하던 문제 해결. 탐색된 비-드래프트 스팟(`focusStops`) 기준으로 한눈에 맞추기·Google/Tile 앵커를 계산하고, 키워드/엔터 검색 시에도 지역 좌표·결과 중심점을 `searchAnchor`로 안정 반영.
   - **사전 위·경도 시딩 (`V8__seed_search_regions.sql`)**: `code.go.kr` 법정동(`존재` & `depth1~3`) 5,351건의 위·경도를 카카오 주소 검색 API 1회 배치로 100% 사전 확보하고, `전체_도시철도역사정보_20260630.xlsx` 1,099개 역사를 환승 병합(`944`개)해 Flyway `V8`로 `search_regions` 테이블(`6,295`건) 일괄 적재.
@@ -456,6 +458,7 @@
   - **광역 클러스터링 배지 구현**: `zoom <= 14` 축소 뷰에서 밀집된 마커들을 분석하여, 축제 클러스터(`🎉 24`) 및 스팟 클러스터(`📍 18`) 숫자 원형 배지로 압축 표출. 클러스터 클릭 시 해당 좌표로 2단계 줌인(`zoom + 2`)되어 개별 마커들이 자연스럽게 분리됨.
   - **마커 뒤틀림(지터링) 완전 제거**: 기존의 가변 밀어내기 루프(4-iteration relaxation)를 제거하고 머카토르 절대 픽셀 투영에 고정하여, 지도를 이동·드래그할 때 마커들이 사방으로 꿈틀거리며 뒤틀리던 현상을 100% 해소.
 - **장소 상세 사진·후기 정밀 매칭 보강(방법 A) 및 임의 스톡 이미지 폴백 제거 (`_shared/place-relevance.ts`, `place-photos/route.ts`, `place-reviews/route.ts`, `PlaceSpotlightCard.tsx`)**:
-  - `coord2regioncode` 기반 동(법정동/행정동) 보강·띄어쓰기 변형 쿼리·단음절 상호명 독립어 검증·쇼핑몰 URL 차단을 추가하고, 확인된 사진이 없을 때 Unsplash 스톡 사진 대신 깔끔한 빈 상태 안내 및 카카오맵 사진 바로가기 UI 적용.
+  - 카카오맵 상세 URL 공개 `og:image`(`staticmap` 제외) 최우선 반영 + 네이버·카카오 블로그(`display=25`) 이중 교차 검증으로 미술관·갤러리·박물관·카페·음식점의 티스토리/뽈레/한국관광공사 실제 사진까지 확대 확보.
+  - `coord2regioncode` 기반 동 보강·광역시/특별시 별칭 매칭·단음절 상호 독립어 검증·쇼핑몰 URL 차단을 적용하고, 미확인 시 스톡 이미지 대신 `"사진을 찾을 수 없어요"` + 카카오맵 바로가기 UI 제공.
 - **Google Places 1인 예상 비용 DB 영구 캐시 (`V9__add_place_google_price_checked_at.sql`) 및 `README.md` 안내 보강**:
   - `places.google_price_checked_at`를 추가해 가격 미확인 매장도 Redis 24h 만료 후 재조회되지 않도록 영구 차단하고 축제 행사는 조회 대상에서 제외했으며, `README.md`와 `.env.example`에 `GOOGLE_PLACES_API_KEY` 자동 활성화 및 `GOOGLE_PLACES_ENABLED=false` 비활성화 방법 명시.
