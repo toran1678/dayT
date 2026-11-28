@@ -368,14 +368,14 @@ export function CourseDetailClientView({
 
   if (!isSharedPublicView && !isInitializing && !user) {
     return (
-      <div className="rounded-3xl border border-line bg-surface p-10 text-center">
+      <div className="rounded-md border border-line bg-surface p-10 text-center">
         <p className="text-base font-black text-foreground">
           내 코스를 조회하려면 로그인이 필요합니다.
         </p>
         <button
           type="button"
           onClick={openLoginModal}
-          className="mt-4 rounded-full bg-primary px-5 py-2.5 text-xs font-extrabold text-white hover:bg-primary-hover"
+          className="mt-4 rounded-sm bg-primary px-5 py-2.5 text-xs font-extrabold text-white hover:bg-primary-hover"
         >
           로그인하기
         </button>
@@ -385,7 +385,7 @@ export function CourseDetailClientView({
 
   if (isLoading || (!isSharedPublicView && isInitializing)) {
     return (
-      <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-line bg-surface p-10">
+      <div className="flex min-h-72 flex-col items-center justify-center rounded-md border border-line bg-surface p-10">
         <Loader2 className="h-7 w-7 animate-spin text-primary" />
         <p className="mt-3 text-xs font-bold text-muted">
           데이트 동선과 지도 데이터를 불러오고 있어요...
@@ -396,13 +396,13 @@ export function CourseDetailClientView({
 
   if (errorMessage || !course) {
     return (
-      <div className="rounded-3xl border border-red-200 bg-red-50/75 p-8 text-center">
+      <div className="rounded-md border border-red-200 bg-red-50/75 p-8 text-center">
         <p className="text-sm font-extrabold text-red-600">
           {errorMessage ?? "코스를 찾을 수 없습니다."}
         </p>
         <Link
           href="/courses"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-surface-dark px-4 py-2 text-xs font-bold text-white"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-4 py-2 text-xs font-bold text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>코스 보관함으로 돌아가기</span>
@@ -449,16 +449,16 @@ export function CourseDetailClientView({
           <span>코스 보관함</span>
         </Link>
         {isSharedPublicView && (
-          <span className="rounded-full bg-primary-soft px-3 py-1 text-[11px] font-extrabold text-primary">
+          <span className="rounded-xs bg-primary-soft px-3 py-1 text-[11px] font-extrabold text-primary">
             공유된 데이트 패스
           </span>
         )}
       </div>
 
       {course.isCollabOpen && !isSharedPublicView && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-xs shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface px-4 py-3 text-xs shadow-2xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
+            <span className="inline-flex items-center gap-1.5 rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
               <span
                 className={`h-2 w-2 rounded-full ${
                   liveCollabState === "connected"
@@ -476,7 +476,7 @@ export function CourseDetailClientView({
             <button
               type="button"
               onClick={() => setIsEditing(true)}
-              className="rounded-full bg-primary px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
+              className="rounded-sm bg-primary px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
             >
               함께 편집하기 →
             </button>
@@ -485,10 +485,10 @@ export function CourseDetailClientView({
       )}
 
       {/* Course Header */}
-      <header className="flex flex-col justify-between gap-4 rounded-2xl border border-line bg-surface p-6 shadow-xs sm:flex-row sm:items-center sm:p-7">
+      <header className="flex flex-col justify-between gap-4 rounded-md border border-line bg-surface p-6 shadow-xs sm:flex-row sm:items-center sm:p-7">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-subtle px-2.5 py-0.5 text-[11px] font-bold text-foreground">
+            <span className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2.5 py-0.5 text-[11px] font-bold text-foreground">
               <span>
                 {course.sourceType === "AI_RECOMMENDED"
                   ? "추천 동선"
@@ -496,12 +496,12 @@ export function CourseDetailClientView({
               </span>
             </span>
             {course.timeSlot && (
-              <span className="rounded-full bg-surface-subtle border border-line/60 px-2.5 py-0.5 text-[11px] font-medium text-muted">
+              <span className="rounded-xs bg-surface-subtle border border-line/60 px-2.5 py-0.5 text-[11px] font-medium text-muted">
                 {TIME_SLOT_CLOCK[course.timeSlot].label}
               </span>
             )}
             {course.datePlanDate && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft border border-primary/25 px-2.5 py-0.5 text-[11px] font-bold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-xs bg-primary-soft border border-primary/25 px-2.5 py-0.5 text-[11px] font-bold text-primary">
                 <Calendar className="h-3 w-3 text-primary" />
                 <span>{course.datePlanDate}</span>
               </span>
@@ -527,7 +527,7 @@ export function CourseDetailClientView({
               type="button"
               disabled={isOpeningMaps}
               onClick={() => void handleOpenGoogleMaps()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-surface-dark px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-black disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-black disabled:opacity-60 transition-colors"
             >
               {isOpeningMaps ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-300" />
@@ -543,7 +543,7 @@ export function CourseDetailClientView({
               type="button"
               disabled={isDownloadingKml}
               onClick={() => void handleDownloadKml()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle disabled:opacity-60 transition-colors"
             >
               {isDownloadingKml ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
@@ -559,7 +559,7 @@ export function CourseDetailClientView({
               type="button"
               disabled={isCloningShared}
               onClick={() => void handleCloneSharedToMyVault()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-60 transition-colors shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-60 transition-colors shadow-2xs"
             >
               {isCloningShared ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -575,7 +575,7 @@ export function CourseDetailClientView({
               type="button"
               disabled={isTogglingCollab}
               onClick={() => void handleToggleCollaboration()}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-extrabold transition-colors disabled:opacity-60 ${
+              className={`inline-flex items-center gap-1.5 rounded-sm border px-4 py-2 text-xs font-extrabold transition-colors disabled:opacity-60 ${
                 course.isCollabOpen
                   ? "border-primary/30 bg-primary-soft text-primary"
                   : "border-line bg-background text-foreground hover:border-primary/40"
@@ -595,7 +595,7 @@ export function CourseDetailClientView({
           <button
             type="button"
             onClick={() => void handleCopyShareLink()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-background px-4 py-2.5 text-xs font-bold text-foreground hover:border-primary/40"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-background px-4 py-2 text-xs font-bold text-foreground hover:border-primary/40"
           >
             {copiedShare ? (
               <>
@@ -614,7 +614,7 @@ export function CourseDetailClientView({
             <button
               type="button"
               onClick={() => setIsEditing(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-xs font-extrabold text-white hover:bg-primary-hover"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-extrabold text-white hover:bg-primary-hover"
             >
               <Pencil className="h-3.5 w-3.5" />
               <span>{course.isCollabOpen ? "공동 편집" : "코스 수정"}</span>
@@ -626,7 +626,7 @@ export function CourseDetailClientView({
               type="button"
               disabled={isDeleting}
               onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-background px-3.5 py-2.5 text-xs font-bold text-muted hover:border-red-300 hover:text-red-600 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-sm border border-line bg-background px-3.5 py-2 text-xs font-bold text-muted hover:border-red-300 hover:text-red-600 disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>삭제</span>
@@ -638,7 +638,7 @@ export function CourseDetailClientView({
       {/* Split Layout: Timeline (Left) + Route Map & Summary (Right) */}
       <div className="grid gap-6 lg:grid-cols-12">
         <section className="space-y-4 lg:col-span-7">
-          <div className="rounded-3xl border border-line bg-surface p-5 sm:p-7">
+          <div className="rounded-md border border-line bg-surface p-5 sm:p-7">
             <div className="space-y-2">
               {timelineItems.map((step, idx) => {
                 const isLast = idx === timelineItems.length - 1;
@@ -665,7 +665,7 @@ export function CourseDetailClientView({
 
                       <div
                         onClick={() => setFocusedOrder(step.visitOrder)}
-                        className={`mb-3 flex-1 cursor-pointer rounded-2xl border bg-background p-4 transition-colors sm:p-5 ${
+                        className={`mb-3 flex-1 cursor-pointer rounded-md border bg-background p-4 transition-colors sm:p-5 ${
                           isFocused
                             ? "border-primary shadow-[0_6px_20px_rgba(232,93,63,0.08)]"
                             : "border-line hover:border-primary/35"
@@ -676,7 +676,7 @@ export function CourseDetailClientView({
                             <span className="font-mono text-xs font-extrabold text-primary">
                               {step.arrivalClock}
                             </span>
-                            <span className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
+                            <span className="rounded-xs bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
                               {CATEGORY_LABELS[step.place.categoryGroup]}
                             </span>
                           </div>
@@ -703,7 +703,7 @@ export function CourseDetailClientView({
                               target="_blank"
                               rel="noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold text-primary hover:underline"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-surface px-2.5 py-1 text-[11px] font-bold text-primary hover:underline"
                             >
                               <span>장소 링크</span>
                               <ExternalLink className="h-3 w-3" />
@@ -712,7 +712,7 @@ export function CourseDetailClientView({
                         </div>
 
                         {step.memo && (
-                          <p className="mt-2.5 rounded-xl bg-surface px-3 py-2 text-xs text-foreground/85">
+                          <p className="mt-2.5 rounded-sm bg-surface px-3 py-2 text-xs text-foreground/85">
                             <strong className="mr-1.5 text-primary">메모</strong>
                             {step.memo}
                           </p>
@@ -721,7 +721,7 @@ export function CourseDetailClientView({
                     </div>
 
                     {!isLast && (
-                      <div className="mb-3 ml-12 inline-flex items-center gap-1.5 rounded-full bg-surface-subtle px-3.5 py-1 text-[11px] font-semibold text-muted">
+                      <div className="mb-3 ml-12 inline-flex items-center gap-1.5 rounded-xs bg-surface-subtle px-3.5 py-1 text-[11px] font-semibold text-muted">
                         <Footprints className="h-3 w-3 text-primary" />
                         <span>
                           도보 {step.travelMinutesToNext}분 (
@@ -748,12 +748,12 @@ export function CourseDetailClientView({
               heightClassName="h-80 lg:h-96"
             />
 
-            <div className="rounded-3xl bg-surface-dark p-6 text-white shadow-md">
+            <div className="rounded-md bg-surface-dark p-6 text-white shadow-md">
               <p className="text-[11px] font-bold tracking-widest text-amber-300">
                 PASS SUMMARY
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-white/10 p-4">
+                <div className="rounded-sm bg-white/10 p-4">
                   <div className="flex items-center gap-1.5 text-xs text-white/70">
                     <Wallet className="h-3.5 w-3.5 text-primary" />
                     <span>2인 총 예상 비용</span>
@@ -767,7 +767,7 @@ export function CourseDetailClientView({
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/10 p-4">
+                <div className="rounded-sm bg-white/10 p-4">
                   <div className="flex items-center gap-1.5 text-xs text-white/70">
                     <Clock className="h-3.5 w-3.5 text-amber-300" />
                     <span>총 소요 시간</span>

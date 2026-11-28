@@ -198,6 +198,56 @@ const BUDGET_SLIDER_STEP = 10000;
 
 const RADIUS_STEPS = [500, 1000, 2000, 3000, 5000, 10000] as const;
 
+function findClosestRadiusStepIdx(meters: number): number {
+  let bestIdx = 0;
+  let bestDiff = Math.abs(RADIUS_STEPS[0] - meters);
+  for (let i = 1; i < RADIUS_STEPS.length; i++) {
+    const diff = Math.abs(RADIUS_STEPS[i] - meters);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+interface GeoBounds {
+  minLat: number;
+  maxLat: number;
+  minLng: number;
+  maxLng: number;
+}
+
+function isWithinMapBounds(place: PlaceDetail, bounds: GeoBounds): boolean {
+  const latPad = Math.max(0.002, (bounds.maxLat - bounds.minLat) * 0.04);
+  const lngPad = Math.max(0.002, (bounds.maxLng - bounds.minLng) * 0.04);
+  return (
+    place.latitude >= bounds.minLat - latPad &&
+    place.latitude <= bounds.maxLat + latPad &&
+    place.longitude >= bounds.minLng - lngPad &&
+    place.longitude <= bounds.maxLng + lngPad
+  );
+}
+
+async function fetchPagedPlaces(
+  baseParams: Parameters<typeof searchPlacesApi>[0],
+  maxPages = 2,
+): Promise<PlaceDetail[]> {
+  const first = await searchPlacesApi({ ...baseParams, page: 0, size: 100 });
+  if (!first.hasNext || maxPages <= 1) {
+    return first.items;
+  }
+  const collected = [...first.items];
+  for (let page = 1; page < maxPages; page++) {
+    const next = await searchPlacesApi({ ...baseParams, page, size: 100 });
+    collected.push(...next.items);
+    if (!next.hasNext) {
+      break;
+    }
+  }
+  return collected;
+}
+
 function formatRadiusLabel(meters: number): string {
   return meters < 1000 ? `${meters}m` : `${meters / 1000}km`;
 }
@@ -232,6 +282,8 @@ export function ExploreClientView() {
     longitude: number;
     label: string;
   } | null>(null);
+  const [isLoadingPlaces, setIsLoadingPlaces] = useState(true);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const hasManualSearchRef = useRef(false);
 
   // Initialize Explore view around user's current location when permission is granted
@@ -275,6 +327,8 @@ export function ExploreClientView() {
   const [sliderDraftRadiusIdx, setSliderDraftRadiusIdx] = useState<number>(2);
   const committedRadiusRef = useRef<number>(2000);
   const radiusDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [mapAreaBounds, setMapAreaBounds] = useState<GeoBounds | null>(null);
+  const [mapAreaRawRadius, setMapAreaRawRadius] = useState<number | null>(null);
 
   const [maxPrice, setMaxPrice] = useState<number | undefined>(undefined);
   const [sliderDraftPrice, setSliderDraftPrice] = useState<number>(
@@ -291,8 +345,6 @@ export function ExploreClientView() {
   const handleVisibleFestivalsChange = useCallback((items: PlaceDetail[]) => {
     setVisibleMapFestivals(items);
   }, []);
-  const [isLoadingPlaces, setIsLoadingPlaces] = useState(true);
-  const [searchError, setSearchError] = useState<string | null>(null);
 
   // Spotlight active selected spot & modal window state
   const [selectedPlaceId, setSelectedPlaceId] = useState<number | null>(null);
@@ -328,37 +380,116 @@ export function ExploreClientView() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Search Places API Effect with consistent candidate pool (size: 40)
+  // Search Places API Effect: loads all matching spots across selected categories & current map zoom/bounds
   useEffect(() => {
     let active = true;
 
     async function loadPlaces() {
       try {
-        const backendCategory =
-          selectedCategories.length === 1 && selectedCategories[0] !== "FESTIVAL"
-            ? (selectedCategories[0] as PlaceCategoryGroup)
-            : undefined;
-        // Consistent pool of 40 candidates to avoid sudden list-size jumps when selecting food types
-        const backendSize = 40;
+        const hasFestivalOnly =
+          selectedCategories.length === 1 && selectedCategories[0] === "FESTIVAL";
+        const standardCats = selectedCategories.filter(
+          (c): c is PlaceCategoryGroup => c !== "FESTIVAL",
+        );
 
-        const effectiveRadiusMeters = selectedCategories.includes("FESTIVAL")
-          ? Math.max(radiusMeters, 10000)
-          : radiusMeters;
+        const categoryTargets: (PlaceCategoryGroup | undefined)[] =
+          hasFestivalOnly
+            ? appliedCoords
+              ? []
+              : [undefined]
+            : standardCats.length > 0
+              ? standardCats
+              : [undefined];
 
-        const res = await searchPlacesApi({
-          keyword: appliedCoords ? undefined : appliedKeyword,
-          latitude: appliedCoords?.latitude,
-          longitude: appliedCoords?.longitude,
-          radiusMeters: effectiveRadiusMeters,
-          categoryGroup: backendCategory,
-          maxPricePerPerson: maxPrice,
-          isIndoor: indoorOnly ? true : undefined,
-          page: 0,
-          size: backendSize,
-        });
+        const anchors: {
+          keyword?: string;
+          latitude?: number;
+          longitude?: number;
+          radiusMeters: number;
+        }[] = [];
+
+        if (
+          appliedCoords &&
+          mapAreaBounds &&
+          mapAreaRawRadius !== null &&
+          mapAreaRawRadius > 10500
+        ) {
+          const midLat = (mapAreaBounds.minLat + mapAreaBounds.maxLat) / 2;
+          const midLng = (mapAreaBounds.minLng + mapAreaBounds.maxLng) / 2;
+          const qLatOffset = (mapAreaBounds.maxLat - mapAreaBounds.minLat) * 0.25;
+          const qLngOffset = (mapAreaBounds.maxLng - mapAreaBounds.minLng) * 0.25;
+          anchors.push(
+            {
+              latitude: appliedCoords.latitude,
+              longitude: appliedCoords.longitude,
+              radiusMeters: 10000,
+            },
+            {
+              latitude: midLat + qLatOffset,
+              longitude: midLng - qLngOffset,
+              radiusMeters: 10000,
+            },
+            {
+              latitude: midLat + qLatOffset,
+              longitude: midLng + qLngOffset,
+              radiusMeters: 10000,
+            },
+            {
+              latitude: midLat - qLatOffset,
+              longitude: midLng - qLngOffset,
+              radiusMeters: 10000,
+            },
+            {
+              latitude: midLat - qLatOffset,
+              longitude: midLng + qLngOffset,
+              radiusMeters: 10000,
+            },
+          );
+        } else {
+          const effectiveRadiusMeters = selectedCategories.includes("FESTIVAL")
+            ? Math.max(radiusMeters, 10000)
+            : radiusMeters;
+          anchors.push({
+            keyword: appliedCoords ? undefined : appliedKeyword,
+            latitude: appliedCoords?.latitude,
+            longitude: appliedCoords?.longitude,
+            radiusMeters: effectiveRadiusMeters,
+          });
+        }
+
+        const queryPromises: Promise<PlaceDetail[]>[] = [];
+        const pagesPerQuery = anchors.length > 1 ? 1 : standardCats.length > 1 ? 2 : 3;
+        for (const anchor of anchors) {
+          for (const cat of categoryTargets) {
+            queryPromises.push(
+              fetchPagedPlaces(
+                {
+                  keyword: anchor.keyword,
+                  latitude: anchor.latitude,
+                  longitude: anchor.longitude,
+                  radiusMeters: anchor.radiusMeters,
+                  categoryGroup: cat,
+                  maxPricePerPerson: maxPrice,
+                  isIndoor: indoorOnly ? true : undefined,
+                },
+                pagesPerQuery,
+              ),
+            );
+          }
+        }
+
+        const batches = await Promise.all(queryPromises);
+        const dedupMap = new Map<number, PlaceDetail>();
+        for (const batch of batches) {
+          for (const item of batch) {
+            if (!dedupMap.has(item.id)) {
+              dedupMap.set(item.id, item);
+            }
+          }
+        }
 
         if (active) {
-          let filtered = res.items;
+          let filtered = Array.from(dedupMap.values());
           const todayStr = new Date().toISOString().slice(0, 10);
 
           // 0. Exclude past events (endDate < today)
@@ -366,12 +497,16 @@ export function ExploreClientView() {
             (p) => !p.eventEndDate || p.eventEndDate >= todayStr,
           );
 
+          // 0-1. Keep spots inside visible map bounds when searched via map area
+          if (mapAreaBounds) {
+            filtered = filtered.filter((p) =>
+              isWithinMapBounds(p, mapAreaBounds),
+            );
+          }
+
           // 1. Filter by major categories / festival
           if (selectedCategories.length > 0) {
             const hasFestival = selectedCategories.includes("FESTIVAL");
-            const standardCats = selectedCategories.filter(
-              (c): c is PlaceCategoryGroup => c !== "FESTIVAL",
-            );
 
             filtered = filtered.filter((p) => {
               const isFestivalSpot = Boolean(
@@ -387,7 +522,7 @@ export function ExploreClientView() {
             });
           }
 
-          // 2. Filter by food categories if specified (narrows down restaurants from the 40 places)
+          // 2. Filter by food categories if specified
           if (selectedFoodCategories.length > 0) {
             filtered = filtered.filter((p) => {
               if (p.categoryGroup === "RESTAURANT") {
@@ -401,7 +536,6 @@ export function ExploreClientView() {
                   );
                 return Boolean(matchCategory || matchSub);
               }
-              // If only RESTAURANT category is selected, non-restaurants are excluded
               if (
                 selectedCategories.length === 1 &&
                 selectedCategories[0] === "RESTAURANT"
@@ -445,6 +579,8 @@ export function ExploreClientView() {
     appliedKeyword,
     appliedCoords,
     radiusMeters,
+    mapAreaBounds,
+    mapAreaRawRadius,
     selectedCategories,
     selectedFoodCategories,
     maxPrice,
@@ -466,6 +602,8 @@ export function ExploreClientView() {
     setIsLoadingPlaces(true);
     setSearchError(null);
     setAppliedCoords(null);
+    setMapAreaBounds(null);
+    setMapAreaRawRadius(null);
     setMapPreviewMode("places");
     if (nextKw === appliedKeyword && appliedCoords === null) {
       setReloadTick((n) => n + 1);
@@ -481,6 +619,8 @@ export function ExploreClientView() {
     setIsLoadingPlaces(true);
     setSearchError(null);
     setAppliedCoords(null);
+    setMapAreaBounds(null);
+    setMapAreaRawRadius(null);
     setMapPreviewMode("places");
     if (hint.name === appliedKeyword && appliedCoords === null) {
       setReloadTick((n) => n + 1);
@@ -494,6 +634,16 @@ export function ExploreClientView() {
     setIsLoadingPlaces(true);
     setSearchError(null);
     setMapPreviewMode("places");
+    if (typeof area.radiusMeters === "number" && area.radiusMeters > 0) {
+      const clamped = Math.min(10000, Math.max(500, Math.round(area.radiusMeters)));
+      committedRadiusRef.current = clamped;
+      setRadiusMeters(clamped);
+      setSliderDraftRadiusIdx(findClosestRadiusStepIdx(clamped));
+      setMapAreaRawRadius(area.radiusMeters);
+    } else {
+      setMapAreaRawRadius(null);
+    }
+    setMapAreaBounds(area.bounds ?? null);
     setAppliedCoords({
       latitude: area.latitude,
       longitude: area.longitude,
@@ -609,13 +759,11 @@ export function ExploreClientView() {
       return draftStops;
     }
 
-    // 2. Newly explored candidate spots (excluding already drafted places)
+    // 2. Newly explored candidate spots (excluding already drafted places) - render all visible spots
     const draftIds = new Set(draftPlaces.map((p) => p.id));
     const candidatePlaces = displayedPlaces.filter((p) => !draftIds.has(p.id));
 
-    const candidateStops: RouteMapStop[] = candidatePlaces
-      .slice(0, 32)
-      .map((place, index) => ({
+    const candidateStops: RouteMapStop[] = candidatePlaces.map((place, index) => ({
         id: place.id,
         order: draftStops.length + index + 1,
         name: place.name,
@@ -687,10 +835,10 @@ export function ExploreClientView() {
         {/* Left Side: Exploration Filter Panel (lg:col-span-5) */}
         <div className="space-y-4 lg:col-span-5 pb-6">
           {/* 1. Header & Unified Search / Category / Food / Budget Filter Card */}
-          <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="rounded-md border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle border border-line px-2.5 py-0.5 text-[11px] font-bold text-foreground">
+                <span className="inline-flex items-center gap-1.5 rounded-xs bg-surface-subtle border border-line px-2.5 py-0.5 text-[11px] font-bold text-foreground">
                   <Compass className="h-3 w-3 text-primary" />
                   <span>지역 탐색</span>
                 </span>
@@ -709,7 +857,7 @@ export function ExploreClientView() {
                   <button
                     type="button"
                     onClick={handleSelectAllCategories}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted hover:text-foreground transition-colors mt-1"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-line bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted hover:text-foreground transition-colors mt-1"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>필터 초기화</span>
@@ -720,7 +868,7 @@ export function ExploreClientView() {
             {/* Keyword Search Form with Empty Input Default and Subway Station Hints Dropdown */}
             <div ref={searchContainerRef} className="relative">
               <form onSubmit={handleSearchSubmit} className="relative">
-                <div className="flex items-center gap-2 rounded-2xl border border-line bg-background px-3.5 py-2.5 shadow-2xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+                <div className="flex items-center gap-2 rounded-sm border border-line bg-background px-3.5 py-2.5 shadow-2xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                   <MapPin className="h-4 w-4 shrink-0 text-primary" />
                   <input
                     type="text"
@@ -762,7 +910,7 @@ export function ExploreClientView() {
                   />
                   <button
                     type="submit"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-primary px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
                   >
                     <Search className="h-3.5 w-3.5" />
                     <span>검색</span>
@@ -772,7 +920,7 @@ export function ExploreClientView() {
 
               {/* Subway Station Hints Dropdown */}
               {isSearchHintOpen && searchHints.length > 0 && (
-                <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-2xl border border-primary/20 bg-surface/98 p-1.5 shadow-[0_12px_36px_rgba(24,24,27,0.12)] backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-150">
+                <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-md border border-primary/20 bg-surface/98 p-1.5 shadow-[0_12px_36px_rgba(24,24,27,0.12)] backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-150">
                   <div className="px-2.5 py-1 text-[10px] font-extrabold text-muted flex items-center justify-between border-b border-line/60 mb-1">
                     <span>전국 주요 역 및 데이트 상권 추천 검색</span>
                     <span className="text-[9px] font-normal text-muted/80">
@@ -788,7 +936,7 @@ export function ExploreClientView() {
                           type="button"
                           onMouseEnter={() => setActiveHintIdx(idx)}
                           onClick={() => handleSelectHint(hint)}
-                          className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${isFocused
+                          className={`w-full flex items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left transition-colors ${isFocused
                               ? "bg-primary-soft text-primary font-black"
                               : "text-foreground hover:bg-surface-subtle"
                             }`}
@@ -840,7 +988,7 @@ export function ExploreClientView() {
             {/* Radius & Budget Sliders in Compact Bento Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               {/* Radius Slider */}
-              <div className="rounded-2xl border border-line/70 bg-surface-subtle/50 p-3">
+              <div className="rounded-sm border border-line/70 bg-surface-subtle/50 p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
                     <Compass className="h-3 w-3 text-primary" />
@@ -869,6 +1017,8 @@ export function ExploreClientView() {
                       if (committedRadiusRef.current !== nextMeters) {
                         committedRadiusRef.current = nextMeters;
                         setIsLoadingPlaces(true);
+                        setMapAreaBounds(null);
+                        setMapAreaRawRadius(null);
                         setRadiusMeters(nextMeters);
                       }
                     }, 250);
@@ -882,7 +1032,7 @@ export function ExploreClientView() {
               </div>
 
               {/* Budget Slider */}
-              <div className="rounded-2xl border border-line/70 bg-surface-subtle/50 p-3">
+              <div className="rounded-sm border border-line/70 bg-surface-subtle/50 p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
                     <Wallet className="h-3 w-3 text-primary" />
@@ -941,7 +1091,7 @@ export function ExploreClientView() {
                     setIsLoadingPlaces(true);
                     setIndoorOnly((prev) => !prev);
                   }}
-                  className={`inline-flex items-center gap-2 rounded-full border border-solid px-2.5 py-1 text-xs font-bold transition-all shadow-2xs ${indoorOnly
+                  className={`inline-flex items-center gap-2 rounded-sm border border-solid px-2.5 py-1 text-xs font-bold transition-all shadow-2xs ${indoorOnly
                       ? "border-primary bg-primary-soft text-primary"
                       : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                     }`}
@@ -969,7 +1119,7 @@ export function ExploreClientView() {
                 <button
                   type="button"
                   onClick={handleSelectAllCategories}
-                  className={`shrink-0 rounded-full border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${selectedCategories.length === 0
+                  className={`shrink-0 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${selectedCategories.length === 0
                       ? "border-surface-dark bg-surface-dark text-white"
                       : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                     }`}
@@ -986,7 +1136,7 @@ export function ExploreClientView() {
                       key={cat.code}
                       type="button"
                       onClick={() => handleToggleCategory(cat.code)}
-                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${isSelected
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${isSelected
                           ? `${cat.activeBorder} ${cat.activeBg} text-white`
                           : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                         }`}
@@ -1014,12 +1164,12 @@ export function ExploreClientView() {
                   </span>
                 </div>
 
-                {/* Food Category Pills: identical rounded pill design with dedicated SVG icons & fixed geometry */}
+                {/* Food Category Chips: crisp compact styling matching Category style */}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setSelectedFoodCategories([])}
-                    className={`shrink-0 rounded-full border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${selectedFoodCategories.length === 0
+                    className={`shrink-0 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${selectedFoodCategories.length === 0
                         ? "border-surface-dark bg-surface-dark text-white"
                         : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                       }`}
@@ -1036,7 +1186,7 @@ export function ExploreClientView() {
                         key={food.category}
                         type="button"
                         onClick={() => handleToggleFoodCategory(food.category)}
-                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${isFoodSelected
+                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${isFoodSelected
                             ? `${food.activeBorder} ${food.activeBg} text-white`
                             : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                           }`}
@@ -1058,12 +1208,12 @@ export function ExploreClientView() {
 
           {/* Search Error Notice */}
           {searchError && (
-            <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4 text-center">
+            <div className="rounded-md border border-red-200 bg-red-50/70 p-4 text-center">
               <p className="text-xs font-bold text-red-600">{searchError}</p>
               <button
                 type="button"
                 onClick={triggerReload}
-                className="mt-2 rounded-full bg-surface-dark px-3 py-1 text-xs font-bold text-white"
+                className="mt-2 rounded-sm bg-surface-dark px-3 py-1 text-xs font-bold text-white"
               >
                 다시 시도
               </button>
@@ -1071,7 +1221,7 @@ export function ExploreClientView() {
           )}
 
           {/* 2. Draft Course Cart Panel (Always visible in clean white card styling) */}
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-xs space-y-4">
+          <div className="rounded-md border border-line bg-surface p-5 shadow-xs space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -1097,7 +1247,7 @@ export function ExploreClientView() {
                       writeDraftPlaces([]);
                       setMapPreviewMode("places");
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-extrabold text-muted hover:border-red-300 hover:text-red-600 transition-colors shadow-2xs"
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-3 py-1.5 text-xs font-extrabold text-muted hover:border-red-300 hover:text-red-600 transition-colors shadow-2xs"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>전체 취소</span>
@@ -1105,7 +1255,7 @@ export function ExploreClientView() {
 
                   <Link
                     href="/courses/new"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-primary-hover transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-primary-hover transition-colors"
                   >
                     <span>코스 완성</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -1114,9 +1264,9 @@ export function ExploreClientView() {
               )}
             </div>
 
-            {/* Empty State vs Draft Spots Pill List */}
+            {/* Empty State vs Draft Spots List */}
             {draftPlaces.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line bg-surface-subtle/50 p-6 text-center space-y-2">
+              <div className="rounded-sm border border-dashed border-line bg-surface-subtle/50 p-6 text-center space-y-2">
                 <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary shadow-2xs">
                   <MapPin className="h-5 w-5" />
                 </div>
@@ -1135,7 +1285,7 @@ export function ExploreClientView() {
                   return (
                     <div
                       key={dp.id}
-                      className="group inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1.5 pr-2.5 text-xs font-bold text-foreground shadow-2xs hover:border-primary transition-all"
+                      className="group inline-flex items-center gap-2 rounded-sm border border-line bg-surface py-1 pl-1.5 pr-2 text-xs font-bold text-foreground shadow-2xs hover:border-primary transition-all"
                     >
                       <button
                         type="button"
@@ -1170,7 +1320,7 @@ export function ExploreClientView() {
                         }}
                         title={`${dp.name} 코스에서 제거`}
                         aria-label={`${dp.name} 코스에서 제거`}
-                        className="flex h-4 w-4 items-center justify-center rounded-full text-muted hover:bg-red-50 hover:text-red-500 transition-colors"
+                        className="flex h-4 w-4 items-center justify-center rounded-xs text-muted hover:bg-red-50 hover:text-red-500 transition-colors"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1187,7 +1337,7 @@ export function ExploreClientView() {
           <CourseRouteMap
             stops={mapStops}
             connectRoute={isShowingDraftRoute || draftPlaces.length >= 2}
-            selectedStopId={selectedPlaceId}
+            selectedStopId={isSpotlightModalOpen ? selectedPlaceId : null}
             searchAnchor={
               appliedCoords
                 ? {
@@ -1196,6 +1346,7 @@ export function ExploreClientView() {
                 }
                 : null
             }
+            searchedRadiusMeters={mapAreaRawRadius ?? radiusMeters}
             onSearchInArea={handleSearchInMapArea}
             isSearchingArea={isLoadingPlaces}
             onVisibleFestivalsChange={handleVisibleFestivalsChange}
@@ -1252,7 +1403,7 @@ export function ExploreClientView() {
                             m === "draft" ? "places" : "draft",
                           )
                         }
-                        className="rounded-full border border-line bg-surface-subtle px-2 py-0.5 text-[10px] font-bold text-muted hover:text-foreground"
+                        className="rounded-xs border border-line bg-surface-subtle px-2 py-0.5 text-[10px] font-bold text-muted hover:text-foreground"
                       >
                         {isShowingDraftRoute
                           ? "전체 스팟 보기"
@@ -1283,14 +1434,14 @@ export function ExploreClientView() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
           onClick={() => setIsSpotlightModalOpen(false)}
         >
           <div
-            className="relative max-h-[92vh] w-full max-w-lg overflow-hidden rounded-lg border border-line bg-surface shadow-2xl"
+            className="relative max-h-[90dvh] w-full max-w-lg overflow-hidden rounded-sm shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="max-h-[92vh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            <div className="max-h-[90dvh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
               <PlaceSpotlightCard
                 place={activeSpotlightPlace}
                 orderNumber={activeSpotlightOrder}

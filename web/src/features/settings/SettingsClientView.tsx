@@ -190,13 +190,13 @@ function ThemePreviewSwatch({ mode }: { mode: Theme }) {
     return (
       <div
         aria-hidden="true"
-        className="flex h-9 w-12 shrink-0 flex-col justify-between overflow-hidden rounded-lg border border-[#eae7e1] bg-[#fbfbfa] p-1.5"
+        className="flex h-9 w-12 shrink-0 flex-col justify-between overflow-hidden rounded-sm border border-[#eae7e1] bg-[#fbfbfa] p-1.5"
       >
         <div className="flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-[#df5435]" />
           <span className="h-1 w-4 rounded-full bg-[#191817]/20" />
         </div>
-        <div className="h-3 w-full rounded bg-[#ffffff] border border-[#eae7e1]" />
+        <div className="h-3 w-full rounded-xs bg-[#ffffff] border border-[#eae7e1]" />
       </div>
     );
   }
@@ -205,13 +205,13 @@ function ThemePreviewSwatch({ mode }: { mode: Theme }) {
     return (
       <div
         aria-hidden="true"
-        className="flex h-9 w-12 shrink-0 flex-col justify-between overflow-hidden rounded-lg border border-[#2c2925] bg-[#131211] p-1.5"
+        className="flex h-9 w-12 shrink-0 flex-col justify-between overflow-hidden rounded-sm border border-[#2c2925] bg-[#131211] p-1.5"
       >
         <div className="flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-[#e65d3e]" />
           <span className="h-1 w-4 rounded-full bg-[#f6f5f2]/30" />
         </div>
-        <div className="h-3 w-full rounded bg-[#1b1a18] border border-[#2c2925]" />
+        <div className="h-3 w-full rounded-xs bg-[#1b1a18] border border-[#2c2925]" />
       </div>
     );
   }
@@ -219,7 +219,7 @@ function ThemePreviewSwatch({ mode }: { mode: Theme }) {
   return (
     <div
       aria-hidden="true"
-      className="grid h-9 w-12 shrink-0 grid-cols-2 overflow-hidden rounded-lg border border-line"
+      className="grid h-9 w-12 shrink-0 grid-cols-2 overflow-hidden rounded-sm border border-line"
     >
       <div className="flex flex-col justify-between bg-[#fbfbfa] p-1">
         <span className="h-1.5 w-1.5 rounded-full bg-[#df5435]" />
@@ -249,14 +249,14 @@ function SettingToggleRow({
   badgeText,
 }: SettingToggleRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle/40 px-4 py-3.5">
+    <div className="flex items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/40 px-4 py-3.5">
       <div className="min-w-0 space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-foreground sm:text-sm">
             {title}
           </span>
           {badgeText && (
-            <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">
+            <span className="rounded-xs border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">
               {badgeText}
             </span>
           )}
@@ -288,9 +288,9 @@ function SettingToggleRow({
 
 function PreviewNoticeBanner({ text }: { text: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-subtle/60 px-3.5 py-2.5 text-xs text-muted">
+    <div className="flex items-center justify-between gap-3 rounded-sm border border-line bg-surface-subtle/60 px-3.5 py-2.5 text-xs text-muted">
       <span>{text}</span>
-      <span className="shrink-0 rounded-full border border-primary/25 bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
+      <span className="shrink-0 rounded-xs border border-primary/25 bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
         향후 연동 예정
       </span>
     </div>
@@ -309,7 +309,7 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-5 shadow-xs sm:p-6">
+    <section className="rounded-md border border-line bg-surface p-5 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line/70 pb-4">
         <div>
           <h2 className="text-base font-black tracking-tight text-foreground">
@@ -385,8 +385,8 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
   return (
     <div className="space-y-6">
       {/* Account Summary Strip */}
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface-subtle/60 p-4">
-        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-primary-soft text-primary">
+      <div className="flex flex-wrap items-center gap-4 rounded-sm border border-line bg-surface-subtle/60 p-4">
+        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-line bg-primary-soft text-primary">
           {canShowAvatarImage ? (
             <Image
               src={trimmedAvatarUrl}
@@ -411,7 +411,7 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
             <h3 className="truncate text-base font-black text-foreground">
               {nickname.trim() || user.nickname}
             </h3>
-            <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[10px] font-extrabold text-muted">
+            <span className="rounded-xs border border-line bg-surface px-2.5 py-0.5 text-[10px] font-extrabold text-muted">
               {user.oauthProvider}
             </span>
           </div>
@@ -459,7 +459,7 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
               setSavedNotice(false);
             }}
             placeholder="표시할 닉네임을 입력하세요"
-            className="mt-1.5 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm font-semibold text-foreground outline-none transition-colors focus:border-primary"
+            className="mt-1.5 w-full rounded-sm border border-line bg-background px-3.5 py-2.5 text-sm font-semibold text-foreground outline-none transition-colors focus:border-primary"
           />
         </div>
 
@@ -480,7 +480,7 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
                 setSavedNotice(false);
               }}
               placeholder="https://example.com/profile.jpg"
-              className="w-full rounded-xl border border-line bg-background py-2.5 pr-9 pl-3.5 text-sm text-foreground outline-none transition-colors focus:border-primary"
+              className="w-full rounded-sm border border-line bg-background py-2.5 pr-9 pl-3.5 text-sm text-foreground outline-none transition-colors focus:border-primary"
             />
             {profileImageUrl && (
               <button
@@ -490,7 +490,7 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
                   setSavedNotice(false);
                 }}
                 aria-label="프로필 이미지 URL 지우기"
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-xs p-1 text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -499,7 +499,7 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
         </div>
 
         {errorMessage && (
-          <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+          <p className="rounded-sm border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
             {errorMessage}
           </p>
         )}
@@ -516,7 +516,7 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
             type="button"
             disabled={isLoggingOut || isSaving}
             onClick={() => void handleLogoutClick()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-background px-4 py-2.5 text-xs font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:hover:border-red-800/70 dark:hover:text-red-400"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-background px-4 py-2.5 text-xs font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:hover:border-red-800/70 dark:hover:text-red-400"
           >
             {isLoggingOut ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -529,7 +529,7 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
           <button
             type="submit"
             disabled={isSaving || isLoggingOut || !nickname.trim()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-xs font-extrabold text-white shadow-2xs transition-colors hover:bg-primary-hover disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-5 py-2.5 text-xs font-extrabold text-white shadow-2xs transition-colors hover:bg-primary-hover disabled:opacity-50"
           >
             {isSaving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -612,7 +612,7 @@ export function SettingsClientView() {
       {/* Mobile 2-Column Bento Category Selector (< lg) */}
       <nav
         aria-label="설정 카테고리 메뉴"
-        className="rounded-2xl border border-line bg-surface p-3 shadow-xs lg:hidden"
+        className="rounded-md border border-line bg-surface p-3 shadow-xs lg:hidden"
       >
         <div className="grid grid-cols-2 gap-2">
           {ALL_MENU_ITEMS.map((item) => {
@@ -623,14 +623,14 @@ export function SettingsClientView() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveSection(item.id)}
-                className={`relative flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
+                className={`relative flex items-center gap-2.5 rounded-sm border p-3 text-left transition-all ${
                   isActive
                     ? "border-primary bg-primary-soft/60 text-foreground shadow-2xs"
                     : "border-line bg-surface-subtle/45 text-muted hover:border-foreground/30 hover:text-foreground"
                 }`}
               >
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border transition-colors ${
                     isActive
                       ? "border-primary/25 bg-surface text-primary"
                       : "border-line/70 bg-surface text-muted"
@@ -662,10 +662,10 @@ export function SettingsClientView() {
         {/* Left Sidebar Navigation & Quick Theme Switcher */}
         <aside className="space-y-4 lg:col-span-4 xl:col-span-3">
           {/* Account Mini Card */}
-          <div className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
+          <div className="rounded-md border border-line bg-surface p-4 shadow-xs">
             {isInitializing ? (
               <div className="flex items-center gap-3 py-1">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-subtle">
+                <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-surface-subtle">
                   <Loader2 className="h-4 w-4 animate-spin text-primary" />
                 </div>
                 <div className="space-y-1">
@@ -677,7 +677,7 @@ export function SettingsClientView() {
               </div>
             ) : user ? (
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-black text-primary">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-primary-soft text-sm font-black text-primary">
                   {user.nickname.slice(0, 1)}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -685,7 +685,7 @@ export function SettingsClientView() {
                     <p className="truncate text-sm font-black text-foreground">
                       {user.nickname}
                     </p>
-                    <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[9px] font-bold text-muted">
+                    <span className="rounded-xs bg-surface-subtle px-1.5 py-0.5 text-[9px] font-bold text-muted">
                       {user.oauthProvider}
                     </span>
                   </div>
@@ -697,7 +697,7 @@ export function SettingsClientView() {
             ) : (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-muted">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-surface-subtle text-muted">
                     <UserRound className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
@@ -712,7 +712,7 @@ export function SettingsClientView() {
                 <button
                   type="button"
                   onClick={openLoginModal}
-                  className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-primary-hover"
+                  className="shrink-0 rounded-sm bg-primary px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-primary-hover"
                 >
                   로그인
                 </button>
@@ -723,7 +723,7 @@ export function SettingsClientView() {
           {/* Desktop Grouped Vertical Navigation */}
           <nav
             aria-label="설정 섹션"
-            className="hidden space-y-4 rounded-2xl border border-line bg-surface p-3 shadow-xs lg:block"
+            className="hidden space-y-4 rounded-md border border-line bg-surface p-3 shadow-xs lg:block"
           >
             {SETTINGS_GROUPS.map((group) => (
               <div key={group.title} className="space-y-1">
@@ -738,7 +738,7 @@ export function SettingsClientView() {
                       key={item.id}
                       type="button"
                       onClick={() => setActiveSection(item.id)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-sm px-3 py-2.5 text-left transition-colors ${
                         isActive
                           ? "bg-primary-soft/75 text-foreground"
                           : "text-muted hover:bg-surface-subtle hover:text-foreground"
@@ -759,7 +759,7 @@ export function SettingsClientView() {
                         </span>
                       </span>
                       {item.isPreview && (
-                        <span className="shrink-0 rounded-full border border-line bg-surface px-1.5 py-0.5 text-[9px] font-bold text-muted">
+                        <span className="shrink-0 rounded-xs border border-line bg-surface px-1.5 py-0.5 text-[9px] font-bold text-muted">
                           준비중
                         </span>
                       )}
@@ -771,7 +771,7 @@ export function SettingsClientView() {
           </nav>
 
           {/* Quick Theme Switcher (Always Accessible Across Sections) */}
-          <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-xs">
+          <div className="rounded-md border border-line bg-surface p-3.5 shadow-xs">
             <div className="flex items-center justify-between px-0.5 pb-2.5">
               <span className="text-[11px] font-extrabold text-foreground">
                 빠른 화면 모드
@@ -782,7 +782,7 @@ export function SettingsClientView() {
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface-subtle p-1">
+            <div className="grid grid-cols-3 gap-1 rounded-sm border border-line bg-surface-subtle p-1">
               {THEME_OPTIONS.map((option) => {
                 const Icon = option.icon;
                 const isSelected = mounted && theme === option.id;
@@ -792,7 +792,7 @@ export function SettingsClientView() {
                     type="button"
                     onClick={() => setTheme(option.id)}
                     aria-pressed={isSelected}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
+                    className={`flex items-center justify-center gap-1.5 rounded-xs py-2 text-xs font-bold transition-all ${
                       isSelected
                         ? "bg-surface text-foreground shadow-2xs border border-line/70"
                         : "text-muted hover:text-foreground"
@@ -820,15 +820,15 @@ export function SettingsClientView() {
                 description="코스·커플 스페이스·일기장에 표시되는 내 계정 정보를 관리합니다."
               >
                 {isInitializing ? (
-                  <div className="flex min-h-52 flex-col items-center justify-center rounded-xl border border-line/70 bg-surface-subtle/40 p-8">
+                  <div className="flex min-h-52 flex-col items-center justify-center rounded-sm border border-line/70 bg-surface-subtle/40 p-8">
                     <Loader2 className="h-6 w-6 animate-spin text-primary" />
                     <p className="mt-2.5 text-xs font-bold text-muted">
                       프로필 정보를 불러오고 있어요...
                     </p>
                   </div>
                 ) : !user ? (
-                  <div className="rounded-xl border border-line bg-surface-subtle/50 p-8 text-center">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-surface text-primary shadow-2xs">
+                  <div className="rounded-sm border border-line bg-surface-subtle/50 p-8 text-center">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-sm border border-line bg-surface text-primary shadow-2xs">
                       <UserRound className="h-5 w-5" />
                     </div>
                     <h3 className="mt-3.5 text-sm font-black text-foreground">
@@ -840,7 +840,7 @@ export function SettingsClientView() {
                     <button
                       type="button"
                       onClick={openLoginModal}
-                      className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-extrabold text-white shadow-2xs transition-colors hover:bg-primary-hover"
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-sm bg-primary px-5 py-2.5 text-xs font-extrabold text-white shadow-2xs transition-colors hover:bg-primary-hover"
                     >
                       <UserRound className="h-3.5 w-3.5" />
                       <span>소셜 로그인으로 시작하기</span>
@@ -861,14 +861,14 @@ export function SettingsClientView() {
                 title="연동된 소셜 계정 및 보안"
                 description="계정 인증 제공자와 현재 세션 상태를 확인합니다."
                 rightNode={
-                  <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-subtle px-2.5 py-1 text-[10px] font-bold text-muted">
+                  <span className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2.5 py-1 text-[10px] font-bold text-muted">
                     <ShieldCheck className="h-3 w-3 text-primary" />
                     <span>보안 상태 정상</span>
                   </span>
                 }
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-line bg-surface-subtle/40 p-4">
+                  <div className="rounded-sm border border-line bg-surface-subtle/40 p-4">
                     <p className="text-[11px] font-bold text-muted">
                       연동된 OAuth 인증
                     </p>
@@ -881,7 +881,7 @@ export function SettingsClientView() {
                         : "카카오 또는 구글 계정으로 3초 만에 연동할 수 있습니다."}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-line bg-surface-subtle/40 p-4">
+                  <div className="rounded-sm border border-line bg-surface-subtle/40 p-4">
                     <p className="text-[11px] font-bold text-muted">
                       최근 접속 환경
                     </p>
@@ -904,7 +904,7 @@ export function SettingsClientView() {
                 description="시간대와 주변 환경에 맞춰 눈이 편안한 테마를 선택하세요."
                 rightNode={
                   mounted ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground">
                       {resolvedTheme === "dark" ? (
                         <>
                           <Moon className="h-3 w-3 text-primary" />
@@ -930,7 +930,7 @@ export function SettingsClientView() {
                         type="button"
                         onClick={() => setTheme(option.id)}
                         aria-pressed={isSelected}
-                        className={`flex flex-col justify-between gap-3 rounded-xl border p-4 text-left transition-all ${
+                        className={`flex flex-col justify-between gap-3 rounded-sm border p-4 text-left transition-all ${
                           isSelected
                             ? "border-primary bg-primary-soft/50 shadow-2xs"
                             : "border-line bg-surface-subtle/45 hover:border-foreground/30"
@@ -990,7 +990,7 @@ export function SettingsClientView() {
                     onToggle={() => setCompactTimeline((prev) => !prev)}
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-subtle/40 px-4 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-line bg-surface-subtle/40 px-4 py-3.5">
                     <div>
                       <p className="text-xs font-bold text-foreground sm:text-sm">
                         경유지 간 이동 거리 표시 단위
@@ -999,11 +999,11 @@ export function SettingsClientView() {
                         동선 타임라인에 우선 표시할 이동 기준을 고릅니다.
                       </p>
                     </div>
-                    <div className="inline-flex rounded-xl border border-line bg-surface p-1">
+                    <div className="inline-flex rounded-sm border border-line bg-surface p-1">
                       <button
                         type="button"
                         onClick={() => setDistanceUnit("walk")}
-                        className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                        className={`rounded-xs px-3 py-1 text-xs font-bold transition-colors ${
                           distanceUnit === "walk"
                             ? "bg-primary text-white"
                             : "text-muted hover:text-foreground"
@@ -1014,7 +1014,7 @@ export function SettingsClientView() {
                       <button
                         type="button"
                         onClick={() => setDistanceUnit("meter")}
-                        className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                        className={`rounded-xs px-3 py-1 text-xs font-bold transition-colors ${
                           distanceUnit === "meter"
                             ? "bg-primary text-white"
                             : "text-muted hover:text-foreground"
@@ -1052,7 +1052,7 @@ export function SettingsClientView() {
                             setDefaultRegion(region);
                             setPrefSavedNotice(false);
                           }}
-                          className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                          className={`rounded-sm px-3.5 py-1.5 text-xs font-bold transition-colors ${
                             active
                               ? "bg-surface-dark text-white"
                               : "border border-line bg-surface-subtle text-muted hover:text-foreground"
@@ -1080,7 +1080,7 @@ export function SettingsClientView() {
                             setDefaultBudget(budget);
                             setPrefSavedNotice(false);
                           }}
-                          className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                          className={`rounded-sm border px-3 py-2 text-xs font-bold transition-colors ${
                             active
                               ? "border-primary bg-primary-soft text-primary"
                               : "border-line bg-surface-subtle/50 text-muted hover:text-foreground"
@@ -1108,7 +1108,7 @@ export function SettingsClientView() {
                             setDefaultTempo(tempo);
                             setPrefSavedNotice(false);
                           }}
-                          className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                          className={`rounded-sm border px-3 py-2.5 text-xs font-bold transition-colors ${
                             active
                               ? "border-primary bg-primary-soft text-primary"
                               : "border-line bg-surface-subtle/50 text-muted hover:text-foreground"
@@ -1145,7 +1145,7 @@ export function SettingsClientView() {
                   <button
                     type="button"
                     onClick={() => setPrefSavedNotice(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
                   >
                     <Save className="h-3.5 w-3.5" />
                     <span>취향 기본값 임시 저장</span>
@@ -1184,7 +1184,7 @@ export function SettingsClientView() {
                   onToggle={() => setShowHeaderPetBadge((prev) => !prev)}
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-subtle/40 px-4 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-line bg-surface-subtle/40 px-4 py-3.5">
                   <div>
                     <p className="text-xs font-bold text-foreground sm:text-sm">
                       데이트 일기장 기본 공개 범위
@@ -1193,11 +1193,11 @@ export function SettingsClientView() {
                       새 일기를 작성할 때 기본으로 적용되는 열람 권한입니다.
                     </p>
                   </div>
-                  <div className="inline-flex rounded-xl border border-line bg-surface p-1">
+                  <div className="inline-flex rounded-sm border border-line bg-surface p-1">
                     <button
                       type="button"
                       onClick={() => setDiaryVisibility("couple")}
-                      className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                      className={`rounded-xs px-3 py-1 text-xs font-bold transition-colors ${
                         diaryVisibility === "couple"
                           ? "bg-primary text-white"
                           : "text-muted hover:text-foreground"
@@ -1208,7 +1208,7 @@ export function SettingsClientView() {
                     <button
                       type="button"
                       onClick={() => setDiaryVisibility("private")}
-                      className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+                      className={`rounded-xs px-3 py-1 text-xs font-bold transition-colors ${
                         diaryVisibility === "private"
                           ? "bg-primary text-white"
                           : "text-muted hover:text-foreground"
@@ -1268,13 +1268,13 @@ export function SettingsClientView() {
             >
               <div className="space-y-4">
                 {/* Real Local Draft Cache Reset */}
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/40 p-4">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-foreground sm:text-sm">
                         임시 담은 코스(Draft) 캐시 초기화
                       </span>
-                      <span className="rounded-full border border-primary/25 bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
+                      <span className="rounded-xs border border-primary/25 bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
                         {draftPlaces.length}곳 저장됨
                       </span>
                     </div>
@@ -1287,7 +1287,7 @@ export function SettingsClientView() {
                     type="button"
                     disabled={draftPlaces.length === 0}
                     onClick={handleClearDrafts}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-bold text-foreground transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-45 dark:hover:border-red-800/70 dark:hover:text-red-400"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-line bg-surface px-3.5 py-2 text-xs font-bold text-foreground transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-45 dark:hover:border-red-800/70 dark:hover:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>임시 초안 비우기</span>
@@ -1302,13 +1302,13 @@ export function SettingsClientView() {
                 )}
 
                 {/* Dummy Data Export Preview */}
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/40 p-4">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-foreground sm:text-sm">
                         내 데이트 코스 & 일기 데이터 내보내기
                       </span>
-                      <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">
+                      <span className="rounded-xs border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">
                         향후 지원
                       </span>
                     </div>
@@ -1320,7 +1320,7 @@ export function SettingsClientView() {
                   <button
                     type="button"
                     onClick={() => setExportPreviewNotice(true)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-line bg-surface px-3.5 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
                   >
                     <Download className="h-3.5 w-3.5 text-primary" />
                     <span>데이터 아카이브 요청</span>
@@ -1328,14 +1328,14 @@ export function SettingsClientView() {
                 </div>
 
                 {exportPreviewNotice && (
-                  <p className="rounded-xl border border-line bg-surface-subtle px-3.5 py-2.5 text-xs font-semibold text-muted">
+                  <p className="rounded-sm border border-line bg-surface-subtle px-3.5 py-2.5 text-xs font-semibold text-muted">
                     데이터 아카이브 전체 내보내기는 추후 정식 지원 예정입니다. 개별 코스의 KML 내보내기는 코스 상세 페이지에서 바로 이용할 수 있습니다.
                   </p>
                 )}
 
                 {/* Logged-in Account Logout */}
                 {user && (
-                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/40 p-4">
                     <div>
                       <p className="text-xs font-bold text-foreground sm:text-sm">
                         현재 계정 로그아웃
@@ -1347,7 +1347,7 @@ export function SettingsClientView() {
                     <button
                       type="button"
                       onClick={() => void logout()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 dark:hover:border-red-800/70 dark:hover:text-red-400"
+                      className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 dark:hover:border-red-800/70 dark:hover:text-red-400"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>로그아웃</span>

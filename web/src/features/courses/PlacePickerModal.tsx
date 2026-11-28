@@ -88,7 +88,7 @@ export function PlacePickerModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="border-b border-line px-6 py-4">
@@ -104,7 +104,7 @@ export function PlacePickerModal({
 
         <div className="space-y-3 border-b border-line px-6 py-4">
           <form onSubmit={handleSearch} className="flex gap-2">
-            <div className="flex flex-1 items-center gap-2 rounded-xl border border-line bg-background px-3.5 py-2 transition-colors focus-within:border-foreground">
+            <div className="flex flex-1 items-center gap-2 rounded-sm border border-line bg-background px-3.5 py-2 transition-colors focus-within:border-foreground">
               <Search className="h-4 w-4 shrink-0 text-muted" />
               <input
                 type="text"
@@ -116,7 +116,7 @@ export function PlacePickerModal({
             </div>
             <button
               type="submit"
-              className="rounded-xl bg-primary px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
+              className="rounded-sm bg-primary px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
             >
               검색
             </button>
@@ -134,7 +134,7 @@ export function PlacePickerModal({
                       setCategory(tab.code);
                     }
                   }}
-                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
+                  className={`shrink-0 rounded-sm px-3 py-1 text-[11px] font-bold transition-colors ${
                     category === tab.code
                       ? "bg-surface-dark text-white"
                       : "border border-line bg-surface text-muted hover:text-foreground"
@@ -157,7 +157,7 @@ export function PlacePickerModal({
                       setRadiusMeters(opt.meters);
                     }
                   }}
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+                  className={`rounded-xs px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
                     radiusMeters === opt.meters
                       ? "bg-primary text-white"
                       : "border border-line bg-surface text-muted hover:text-foreground"
@@ -207,7 +207,7 @@ export function PlacePickerModal({
                   <button
                     type="button"
                     onClick={() => onAddPlace(place)}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-colors ${
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-sm px-3.5 py-1.5 text-xs font-extrabold transition-colors ${
                       alreadyAdded
                         ? "border border-line bg-surface-subtle text-foreground hover:bg-line/50"
                         : "bg-primary text-white hover:bg-primary-hover"

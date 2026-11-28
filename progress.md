@@ -6,16 +6,16 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **UI 카테고리 명칭 통일(`카페`·`음식점`), 만료 행사·축제 자동 삭제, 코스 메이커 장소 상세 모달 및 담은 코스 즉시 동기화 완료**
+- **현재 단계**: **웹 전체 탭·공통 레이아웃 UI 과도한 라운드 축소, 장소 상세 모달 폴리싱 및 클러스터 겹침 방지 완료**
 - **현재 상태**: 
-  - `ExploreClientView.tsx`, `AiCourseRecommendModal.tsx`, `CourseBuilderClientView.tsx`, `CourseDetailClientView.tsx`, `MyCoursesClientView.tsx`, `PlacePickerModal.tsx`, `CourseRouteMap.tsx`, `PlaceSpotlightCard.tsx`, `course-theme-labels.ts`:
-    - API/DB 호환(`DateTheme` 열거형 `"감성 카페"`·`"맛집 투어"`)은 유지하면서 화면 노출 텍스트를 일괄 `카페`·`음식점`으로 통일.
-  - `PlaceRepository.java`, `TourApiFestivalSyncService.java`, `PlaceQueryRepository.java`, `DaytBackendApplication.java`:
-    - `course_places`에 참조되지 않은 만료 행사·축제(`event_end_date < today`)를 기동 시·동기화 시·매일 00:10 KST(`@Scheduled`) 자동 삭제하고, 이미 종료된 TourAPI 행사 신규 적재 방지.
-  - `CourseBuilderClientView.tsx` & `CourseRouteMap.tsx`:
-    - 코스 메이커(생성·수정) 경유지 장소명(`cursor-pointer` 호버 강조) 및 지도 하단 정보 바(`장소 정보`) 클릭 시 탐색 페이지와 동일한 `PlaceSpotlightCard` 상세 모달 오픈(`정보` 버튼 제거로 카드 UI 간소화).
-    - `useDraftPlaces()`(`useSyncExternalStore`) + 렌더 시점 서명 동기화로 데이트 탐색에서 담은 코스가 `/courses/new` 이동 즉시 새로고침 없이 반영되도록 수정.
-  - `README.md`: 최신 장소 수집·추천 다양성·만료 행사 삭제·탐색/코스 메이커 연동 아키텍처 반영.
+  - `web` 전체 탭 및 공통 셸(`ExploreClientView`, `CourseBuilderClientView`, `CourseRouteMap`, `MyCoursesClientView`, `CourseDetailClientView`, `DiariesClientView`, `DiaryDetailClientView`, `TogetherClientView`, `SettingsClientView`, `AuthModals`, `AppShell`, `DatePickerField`, 관련 모달 및 `page.tsx`):
+    - 카드·모달·지도 래퍼(`rounded-md`), 입력창·버튼·필터 칩(`rounded-sm`/`rounded-xs`)으로 과도한 `rounded-3xl`/`2xl`/`full` 라운드를 일괄 정리하고, 원형 마커·순번 배지·아바타·상태 점·토글 스위치 등 필요한 요소만 원형을 유지. 
+  - `CourseRouteMap.tsx`:
+    - 클러스터링(`zoom <= 14`) 시 인접 클러스터 배지 고정점 반복 병합, 핀·상단 `"이 지역에서 다시 탐색"` 영역·타 클러스터 배지 간 다중 오프셋 충돌 회피 배치(회피 불가 시 기존 클러스터에 병합), 클러스터 배지·상단 버튼 영역을 라벨 충돌 박스(`occupiedPillBoxes`)에 포함시켜 클러스터끼리·클러스터-핀·클러스터-라벨이 겹치지 않도록 개선.
+  - `PlaceSpotlightCard.tsx`, `ExploreClientView.tsx`, `CourseBuilderClientView.tsx`:
+    - 모달 외곽 래퍼 흰색 테두리/모서리 번짐 제거(`bg-surface`/`ring-1` 제거 + 히어로 사진 `bg-zinc-900`), 과도한 라운드 축소(`카카오맵 상세 정보 보기` `rounded-none`, 배지·버튼 `rounded-xs`/`rounded-sm`), 카카오 아이콘 주변 노란 사각 배경 제거 및 수직 정렬 보정.
+    - 히어로 이미지 클릭 시 `object-contain` 풀스크린 라이트박스(모바일 좌우 스와이프·데스크톱 화살표/`Esc` 지원) 적용.
+  - 이전 작업(데이트 탐색 줌/바운드 연동 전체 스팟 표시, UI 라벨 `카페`·`음식점` 통일, 만료 행사·축제 자동 삭제, 코스 메이커 상세 모달 & 담은 코스 즉시 반영, `README.md` 갱신) 정상 유지됨.
 
 ---
 
@@ -60,6 +60,33 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (웹 전체 탭·레이아웃 과도한 라운드 축소 및 클러스터·모달 폴리싱)
+- **웹 전체 탭·모달·레이아웃 UI 라운드 정돈 (`AppShell`, `Explore`, `Courses`, `Diaries`, `Together`, `Settings`, `AuthModals`, `CourseRouteMap`, `DatePickerField`)**:
+  - 과도한 `rounded-3xl`/`rounded-2xl`/`rounded-full` 카드·네비게이션 바·모달·필터 칩·입력창·버튼을 `rounded-md`/`rounded-sm`/`rounded-xs` 위계로 축소하고, 원형 지도 핀·순번 배지·프로필 이니셜·상태 점·토글 스위치 등 필요한 요소만 원형을 유지.
+- **지도 클러스터-핀/라벨 충돌 방지 (`CourseRouteMap.tsx`)**:
+  - 서로 겹치는 인접 클러스터 배지를 고정점 반복으로 병합하고, 핀(`unclusteredPins`)·상단 `"이 지역에서 다시 탐색"` 버튼·다른 클러스터와 겹치지 않는 후보 오프셋으로 배치(여유 공간이 없을 경우 인접 배치된 클러스터에 병합)해 클러스터끼리 겹치는 현상 제거.
+  - `finalClusters`의 바운딩 박스와 상단 중앙 `"이 지역에서 다시 탐색"` 버튼 영역을 `occupiedPillBoxes`에 등록해 라벨이 클러스터 뒤/위에 겹쳐 펼쳐지지 않고 빈 방향(`left`/`right`) 선택 또는 컴팩트 아이콘으로 전환되도록 수정.
+- **모달 외곽 모서리 번짐 제거 & 라운드/카카오 버튼 정리 (`PlaceSpotlightCard.tsx`, `ExploreClientView.tsx`, `CourseBuilderClientView.tsx`)**:
+  - 외곽 래퍼 `bg-surface` 제거 및 히어로 영역 `bg-zinc-900` 적용으로 둥근 모서리 흰색 안티앨리어싱 번짐 해소, `카카오맵 상세 정보 보기` 직각(`rounded-none`)·노란 사각 박스 제거·단색 심볼 중앙 정렬 적용.
+
+### 2026-11-29 (장소 상세 모달 UI/UX 정돈 · 풀스크린 이미지 라이트박스 · 카카오맵 브랜드 CTA 적용)
+- **장소 상세 모달 레이아웃 & 모바일 UX 개선 (`PlaceSpotlightCard.tsx`, `ExploreClientView.tsx`, `CourseBuilderClientView.tsx`)**:
+  - `design-taste-frontend` 기준으로 썸네일 스트립과 본문 좌우 엣지(`px-5 sm:px-6`)를 맞추고, `주소`·`연락처(모바일 tel: 링크)`·`1인 예상 비용` 행 구분 배치로 정보 가독성 정돈.
+  - 모달 래퍼를 모바일 친화형(`items-end sm:items-center`, `max-h-[90dvh]`)으로 조정하고 우측 상단 닫기(`X`) 버튼을 활성화.
+- **카카오맵 브랜드 CTA & 풀스크린 이미지 라이트박스 (`PlaceSpotlightCard.tsx`)**:
+  - 카카오 말풍선 심볼(`KakaoSymbol`)과 카카오 옐로우(`#FEE500` / `#191919`)를 적용한 `카카오맵 상세 정보 보기` 버튼 구현.
+  - 메인 이미지 클릭 시 잘림 없는 `object-contain` 전체 이미지 라이트박스 오픈(데스크톱 화살표·`Esc`/`←`/`→` 키보드 및 모바일 터치 좌우 스와이프 전환 지원).
+  - `web` `npm run typecheck` 및 수정 파일 ESLint 0 error / 0 warning 통과 확인.
+
+### 2026-11-29 (데이트 탐색 지도 화면·줌 기반 전체 장소 표시 및 '이 지역에서 다시 탐색' 줌 연동)
+- **조회 상한 및 수집 확장 (`PlaceQueryRepository.java`, `DefaultKakaoLocalClient.java`)**:
+  - `PlaceQueryRepository.searchPlaces`의 `safeSize` 상한을 `50 → 100`으로 상향하고, 카카오 키워드 조회 건수를 API 최대치인 `15`로 확대.
+- **지도 줌/바운드 연동 전체 스팟 표시 (`CourseRouteMap.tsx`, `ExploreClientView.tsx`)**:
+  - `candidateStops`의 `32개` 절단을 제거해 클러스터링(`zoom <= 14`)·뷰포트 컬링 기반으로 선택한 카테고리의 모든 장소를 지도에 표시.
+  - `"이 지역에서 다시 탐색"`이 이동(`>= 220m`)뿐 아니라 줌 변경(`>= 30%`)에도 활성화되며, 현재 지도 줌/바운드(`visibleBounds`)에 맞춰 반경 슬라이더 동기화·카테고리별 병렬 페이징 조회(`size=100`, 광역 줌아웃 시 사분면 커버)·바운드 필터링을 적용.
+  - 모달 미오픈 상태에서 자동 선택된 `selectedPlaceId`로 인해 지도가 임의로 줌인/패닝되던 현상 차단 및 `ExploreClientView` 훅 선언 순서 정리.
+  - `backend` Gradle 테스트(`PlaceIntegrationTest`, `CourseIntegrationTest`) `BUILD SUCCESSFUL`, `web` `tsc --noEmit` 및 `ExploreClientView.tsx` ESLint 0 error 통과 확인.
 
 ### 2026-11-29 (UI 명칭 통일 `카페`·`음식점` · 만료 행사·축제 자동 삭제 · 코스 메이커 상세 모달 & 담은 코스 즉시 반영)
 - **UI 카테고리/테마 표시 명칭 통일 (`course-theme-labels.ts`, `ExploreClientView.tsx`, `AiCourseRecommendModal.tsx`, `CourseBuilderClientView.tsx`, `CourseDetailClientView.tsx`, `MyCoursesClientView.tsx`, `PlacePickerModal.tsx`, `CourseRouteMap.tsx`, `PlaceSpotlightCard.tsx`)**:

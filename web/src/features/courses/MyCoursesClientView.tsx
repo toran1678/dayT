@@ -157,14 +157,14 @@ export function MyCoursesClientView() {
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <Link
             href="/courses/new?ai=1"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-2 text-xs font-bold text-foreground shadow-2xs hover:border-primary/50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-3.5 py-2 text-xs font-bold text-foreground shadow-2xs hover:border-primary/50 transition-colors"
           >
             <Compass className="h-3.5 w-3.5 text-primary" />
             <span>자동 코스 추천</span>
           </Link>
           <Link
             href="/courses/new"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-surface-dark px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-black transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-black transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>새 코스 작성</span>
@@ -174,7 +174,7 @@ export function MyCoursesClientView() {
 
       {/* Auth Gate: Initializing */}
       {isInitializing ? (
-        <div className="flex min-h-60 flex-col items-center justify-center rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-surface p-10">
+        <div className="flex min-h-60 flex-col items-center justify-center rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-surface p-10">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
           <p className="mt-3 text-xs font-medium text-muted">
             계정 정보를 확인하고 있습니다...
@@ -182,8 +182,8 @@ export function MyCoursesClientView() {
         </div>
       ) : !user ? (
         /* Guest State */
-        <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-surface p-8 sm:p-12 text-center shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-primary-soft text-primary">
+        <div className="rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-surface p-8 sm:p-12 text-center shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm bg-primary-soft text-primary">
             <Ticket className="h-5 w-5" />
           </div>
           <h2 className="mt-4 text-base font-black text-foreground">
@@ -197,14 +197,14 @@ export function MyCoursesClientView() {
             <button
               type="button"
               onClick={openLoginModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition-colors"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span>간편 로그인</span>
             </button>
             <Link
               href="/courses/new"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-background px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-black/[0.08] dark:border-white/[0.08] bg-background px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle transition-colors"
             >
               <Compass className="h-3.5 w-3.5 text-primary" />
               <span>둘러보며 코스 짜기</span>
@@ -213,20 +213,20 @@ export function MyCoursesClientView() {
         </div>
       ) : isLoading ? (
         /* Loading Skeleton */
-        <div className="flex min-h-60 flex-col items-center justify-center rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-surface p-10">
+        <div className="flex min-h-60 flex-col items-center justify-center rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-surface p-10">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
           <p className="mt-3 text-xs font-medium text-muted">
             저장된 데이트 패스를 불러오고 있습니다...
           </p>
         </div>
       ) : errorMessage ? (
-        <div className="rounded-xl border border-red-200 bg-red-50/70 p-6 text-center text-xs font-semibold text-red-600">
+        <div className="rounded-md border border-red-200 bg-red-50/70 p-6 text-center text-xs font-semibold text-red-600">
           {errorMessage}
         </div>
       ) : courses.length === 0 ? (
         /* Empty State */
-        <div className="rounded-xl border border-dashed border-black/[0.12] dark:border-white/[0.12] bg-surface/50 p-12 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-surface-subtle text-muted">
+        <div className="rounded-md border border-dashed border-black/[0.12] dark:border-white/[0.12] bg-surface/50 p-12 text-center">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-sm bg-surface-subtle text-muted">
             <Compass className="h-5 w-5" />
           </div>
           <h2 className="mt-3 text-sm font-black text-foreground">
@@ -238,13 +238,13 @@ export function MyCoursesClientView() {
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.08] dark:border-white/[0.08] bg-surface px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-black/[0.08] dark:border-white/[0.08] bg-surface px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle transition-colors"
             >
               <span>스팟 탐색하러 가기</span>
             </Link>
             <Link
               href="/courses/new?ai=1"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition-colors"
             >
               <Compass className="h-3.5 w-3.5 text-white" />
               <span>AI 추천 코스 받기</span>
@@ -261,7 +261,7 @@ export function MyCoursesClientView() {
                 총 <strong className="text-primary font-black">{courses.length}개</strong>의 패스
               </span>
               {upcomingCount > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
+                <span className="inline-flex items-center gap-1.5 rounded-xs border border-primary/25 bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
                   <Calendar className="h-3 w-3 text-primary" />
                   <span>예정된 데이트 {upcomingCount}건</span>
                 </span>
@@ -278,7 +278,7 @@ export function MyCoursesClientView() {
               return (
                 <article
                   key={course.id}
-                  className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-line bg-surface p-5 shadow-xs hover:border-foreground/30 transition-all duration-150"
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-md border border-line bg-surface p-5 shadow-xs hover:border-foreground/30 transition-all duration-150"
                 >
                   {/* Top Header: Schedule & Metadata */}
                   <div>
@@ -286,7 +286,7 @@ export function MyCoursesClientView() {
                       {plan ? (
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-0.5 text-[11px] font-bold ${
                               plan.isUpcoming
                                 ? "bg-surface-subtle text-foreground border border-line"
                                 : "bg-surface-subtle text-muted border border-line"
@@ -297,7 +297,7 @@ export function MyCoursesClientView() {
                           </span>
                           {plan.dDay && (
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                              className={`rounded-xs px-2 py-0.5 text-[10px] font-extrabold ${
                                 plan.dDay.startsWith("D-Day")
                                   ? "bg-primary text-white"
                                   : plan.isUpcoming
@@ -310,7 +310,7 @@ export function MyCoursesClientView() {
                           )}
                         </div>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted border border-line">
+                        <span className="inline-flex items-center gap-1.5 rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted border border-line">
                           <Calendar className="h-3 w-3 opacity-60" />
                           <span>일정 미지정</span>
                         </span>
@@ -337,7 +337,7 @@ export function MyCoursesClientView() {
                         {course.themeTags.map((tag) => (
                           <span
                             key={tag}
-                            className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted border border-line/60"
+                            className="rounded-xs bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted border border-line/60"
                           >
                             #{formatDateThemeLabel(tag)}
                           </span>
@@ -346,7 +346,7 @@ export function MyCoursesClientView() {
                     )}
 
                     {/* Voucher Specs Strip */}
-                    <div className="mt-3.5 flex items-center divide-x divide-line rounded-lg border border-line bg-surface-subtle/50 px-3 py-2 text-xs">
+                    <div className="mt-3.5 flex items-center divide-x divide-line rounded-sm border border-line bg-surface-subtle/50 px-3 py-2 text-xs">
                       <div className="flex items-center gap-1.5 pr-3 font-bold text-foreground">
                         <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
                         <span>스팟 {course.placeCount}곳</span>
@@ -379,7 +379,7 @@ export function MyCoursesClientView() {
                           disabled={navigatingId === course.id}
                           onClick={() => void handleQuickNavigate(course.id)}
                           title="구글 지도 원클릭 길안내"
-                          className="inline-flex items-center gap-1 rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-surface px-2.5 py-1 text-[11px] font-bold text-foreground hover:border-primary/50 transition-colors disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-xs border border-black/[0.08] dark:border-white/[0.08] bg-surface px-2.5 py-1 text-[11px] font-bold text-foreground hover:border-primary/50 transition-colors disabled:opacity-50"
                         >
                           {navigatingId === course.id ? (
                             <Loader2 className="h-3 w-3 animate-spin text-primary" />
@@ -392,7 +392,7 @@ export function MyCoursesClientView() {
                       <Link
                         href={`/courses/${course.id}?mode=edit`}
                         title="코스 편집"
-                        className="inline-flex items-center gap-1 rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-surface px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-surface-subtle transition-colors"
+                        className="inline-flex items-center gap-1 rounded-xs border border-black/[0.08] dark:border-white/[0.08] bg-surface px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-surface-subtle transition-colors"
                       >
                         <Pencil className="h-3 w-3 text-muted" />
                         <span>수정</span>
@@ -402,7 +402,7 @@ export function MyCoursesClientView() {
                         disabled={deletingId === course.id}
                         onClick={() => void handleDelete(course.id, course.title)}
                         title="패스 삭제"
-                        className="inline-flex items-center gap-1 rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-surface px-2 py-1 text-[11px] font-medium text-muted hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-xs border border-black/[0.08] dark:border-white/[0.08] bg-surface px-2 py-1 text-[11px] font-medium text-muted hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
                       >
                         {deletingId === course.id ? (
                           <Loader2 className="h-3 w-3 animate-spin" />

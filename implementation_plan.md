@@ -31,15 +31,17 @@
 
 > _새로운 기능이나 단계(Phase) 구현에 착수할 때 에이전트가 아래 섹션을 현재 작업의 세부 설계(대상 파일, 구현 순서, 검증 방법)로 갱신합니다._
 
-- **현재 목표**: **카테고리/테마 UI 명칭 정리, 만료 행사·축제 자동 삭제, 코스 메이커 장소 상세 모달 및 담은 코스 즉시 반영 수정**
+- **현재 목표**: **데이트 탐색 지도 화면·줌 기반 전체 장소 표시 및 '이 지역에서 다시 탐색' 줌 반경 연동**
 - **세부 구현 내역**:
-  1. **UI 라벨 일괄 변경 (`감성 카페` → `카페`, `맛집 투어` → `음식점`)**:
-     - API/DB 호환(`docs/api-spec.yaml`의 `DateTheme` 열거형 유지)은 보존하고, `ExploreClientView`, `AiCourseRecommendModal`, `CourseBuilderClientView`, `CourseDetailClientView`, `MyCoursesClientView`, `PlacePickerModal`, `CourseRouteMap`, `PlaceSpotlightCard`의 화면 표시 텍스트를 `카페`·`음식점`으로 통일
-  2. **기간 만료 공공데이터 행사·축제 DB 자동 삭제 (`PlaceRepository`, `TourApiFestivalSyncService`, `PlaceQueryRepository`, `DaytBackendApplication`)**:
-     - `event_end_date < today`인 `TOUR_API` / `축제·행사` 레코드 중 `course_places`에 참조되지 않은 만료 행사를 안전하게 일괄 삭제(`deleteExpiredUnreferencedFestivals`)
-     - 서버 기동 시(`ApplicationRunner`), 동기화 직후(이미 종료된 신규 데이터 스킵 포함), 매일 00:10 KST(`@Scheduled`)에 자동 정리
-  3. **코스 메이커 장소 상세 모달 연동 (`CourseBuilderClientView`)**:
-     - 코스 작성·수정 화면의 각 경유지 카드(제목/상세 버튼)에서 데이트 탐색 페이지와 동일한 `PlaceSpotlightCard` 상세 모달을 열어 사진·메뉴·가격·일정·카카오맵 링크 확인 및 코스 담기/제거 지원
-  4. **탐색 → 코스 메이커 담은 코스 즉시 동기화 수정 (`CourseBuilderClientView`)**:
-     - `hydratedDraftRef` + `queueMicrotask` 기반 단회성 하이드레이션을 제거하고 `useDraftPlaces()`(`useSyncExternalStore`) + 렌더 시점 서명 동기화로 전환해 새로고침 없이도 담은 코스가 즉시 반영되도록 수정
-  5. **검증**: `backend` Gradle 테스트(`PlaceIntegrationTest` 만료 행사 삭제 검증 포함), `web` `tsc --noEmit` 및 수정 파일 ESLint 통과 확인
+  1. **백엔드 대용량 조회 & 카카오 수집 한도 보강 (`PlaceQueryRepository.java`, `DefaultKakaoLocalClient.java`)**:
+     - `PlaceQueryRepository.searchPlaces`의 내부 `safeSize` 상한을 `50 → 100`으로 상향해 `PlaceService`(`size <= 100`)와 일치화
+     - `DefaultKakaoLocalClient.searchByKeyword` 페이지 크기를 `10 → 15`(카카오 API 최대치)로 상향해 1회 동기화당 풍부한 스팟 확보
+  2. **지도 줌/바운드 연동 재탐색 (`CourseRouteMap.tsx`)**:
+     - `MapAreaSearchRequest`에 현재 뷰포트 반경(`radiusMeters`)과 `bounds`를 포함해 `"이 지역에서 다시 탐색"` 시 줌 크기에 맞는 탐색 범위 전달
+     - 이동(`>= 220m`)뿐 아니라 줌 변경(`>= 30%` 반경 변화) 시에도 `"이 지역에서 다시 탐색"` 버튼 노출
+     - 선택 스팟 변경(`selectedStopId`) 시 지도 강제 줌인/패닝이 탐색 화면을 덮어쓰지 않도록 `ExploreClientView`에서 모달 오픈 시에만 `selectedStopId` 전달
+  3. **탐색 화면 지도 마커 32개 제한 해제 & 카테고리별 다건 조회 (`ExploreClientView.tsx`)**:
+     - `candidateStops.slice(0, 32)` 절단 제거(클러스터링·뷰포트 컬링으로 화면 내 모든 마커 표시)
+     - 선택 카테고리별(`CAFE`/`RESTAURANT`/`ACTIVITY`/`EXHIBITION`/`PARK`) 병렬 조회 및 페이지 확장(`size=100`, `hasNext` 시 추가 페이지, 광역 줌아웃 시 바운드 커버)으로 화면 내 모든 장소 로딩
+     - `"이 지역에서 다시 탐색"` 시 줌 반경과 반경 슬라이더 동기화 및 화면 바운드 내 필터링 적용
+  4. **검증**: `backend` Gradle 테스트, `web` `tsc --noEmit` 및 수정 파일 ESLint 통과 확인

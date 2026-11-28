@@ -169,7 +169,7 @@ export function DatePickerField({
         onClick={handleToggleOpen}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-background px-3.5 py-2.5 text-left text-xs font-bold transition-colors ${
+        className={`flex w-full items-center justify-between gap-2 rounded-sm border bg-background px-3.5 py-2 text-left text-xs font-bold transition-colors ${
           isOpen
             ? "border-foreground text-foreground"
             : "border-line text-foreground hover:border-foreground/35"
@@ -196,7 +196,7 @@ export function DatePickerField({
         <div
           role="dialog"
           aria-label="달력 날짜 선택"
-          className="absolute top-full left-0 z-50 mt-2 w-72 max-w-[calc(100vw-2.5rem)] rounded-lg border border-line bg-surface p-3.5 shadow-xl sm:w-80"
+          className="absolute top-full left-0 z-50 mt-2 w-72 max-w-[calc(100vw-2.5rem)] rounded-md border border-line bg-surface p-3.5 shadow-xl sm:w-80"
         >
           {/* Calendar Header */}
           <div className="mb-3 flex items-center justify-between">
@@ -204,7 +204,7 @@ export function DatePickerField({
               type="button"
               onClick={() => handleStepMonth(-1)}
               aria-label="이전 달"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+              className="flex h-7 w-7 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -215,7 +215,7 @@ export function DatePickerField({
               type="button"
               onClick={() => handleStepMonth(1)}
               aria-label="다음 달"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+              className="flex h-7 w-7 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -256,7 +256,7 @@ export function DatePickerField({
                     }
                     setIsOpen(false);
                   }}
-                  className={`flex h-8 w-full items-center justify-center rounded-lg text-xs transition-colors ${
+                  className={`flex h-8 w-full items-center justify-center rounded-xs text-xs transition-colors ${
                     isSelected
                       ? "bg-primary font-black text-white shadow-2xs"
                       : isToday
@@ -285,7 +285,7 @@ export function DatePickerField({
                   onChange(value === todayIso && allowClear ? "" : todayIso);
                   setIsOpen(false);
                 }}
-                className={`rounded-full border border-solid px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                className={`rounded-xs border border-solid px-2.5 py-1 text-[11px] font-bold transition-colors ${
                   value === todayIso
                     ? "border-primary bg-primary text-white"
                     : "border-line bg-surface-subtle text-muted hover:text-foreground"
@@ -301,7 +301,7 @@ export function DatePickerField({
                   );
                   setIsOpen(false);
                 }}
-                className={`rounded-full border border-solid px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                className={`rounded-xs border border-solid px-2.5 py-1 text-[11px] font-bold transition-colors ${
                   value === weekendIso
                     ? "border-primary bg-primary text-white"
                     : "border-line bg-surface-subtle text-muted hover:text-foreground"

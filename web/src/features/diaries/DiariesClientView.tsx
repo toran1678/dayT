@@ -286,7 +286,7 @@ export function DiariesClientView() {
           </p>
         </header>
 
-        <div className="rounded-2xl border border-line bg-surface p-10 text-center shadow-xs">
+        <div className="rounded-md border border-line bg-surface p-10 text-center shadow-xs">
           <BookOpenText className="mx-auto h-10 w-10 text-primary" />
           <h2 className="mt-3 text-lg font-black text-foreground">
             로그인하고 첫 데이트 일기를 남겨보세요
@@ -297,7 +297,7 @@ export function DiariesClientView() {
           <button
             type="button"
             onClick={openLoginModal}
-            className="mt-5 rounded-full bg-surface-dark px-6 py-2.5 text-xs font-bold text-white transition-colors hover:opacity-90"
+            className="mt-5 rounded-sm bg-surface-dark px-6 py-2.5 text-xs font-bold text-white transition-colors hover:opacity-90"
           >
             로그인하기
           </button>
@@ -325,18 +325,18 @@ export function DiariesClientView() {
           </p>
         </div>
 
-        {/* 2-Tab Segmented Switcher with Sliding Pill */}
+        {/* 2-Tab Segmented Switcher with Sliding Indicator */}
         <div
           role="tablist"
           aria-label="일기장 보기 전환"
-          className="relative grid w-full grid-cols-2 rounded-full border border-line bg-surface-subtle p-1 sm:w-auto sm:min-w-[320px]"
+          className="relative grid w-full grid-cols-2 rounded-md border border-line bg-surface-subtle p-1 sm:w-auto sm:min-w-[320px]"
         >
           <span
             aria-hidden="true"
             style={{
               transform: `translateX(${activeTab === "write" ? 100 : 0}%)`,
             }}
-            className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full border border-line/80 bg-surface shadow-2xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-sm border border-line/80 bg-surface shadow-2xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
           />
 
           <button
@@ -344,7 +344,7 @@ export function DiariesClientView() {
             role="tab"
             aria-selected={activeTab === "feed"}
             onClick={() => setActiveTab("feed")}
-            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-sm px-4 py-2 text-xs font-bold transition-colors ${
               activeTab === "feed"
                 ? "text-foreground"
                 : "text-muted hover:text-foreground"
@@ -356,7 +356,7 @@ export function DiariesClientView() {
               }`}
             />
             <span>추억 아카이브</span>
-            <span className="rounded-full bg-surface-subtle px-1.5 py-0.2 text-[10px] font-extrabold text-muted">
+            <span className="rounded-xs bg-surface-subtle px-1.5 py-0.2 text-[10px] font-extrabold text-muted">
               {diaries.length}
             </span>
           </button>
@@ -366,7 +366,7 @@ export function DiariesClientView() {
             role="tab"
             aria-selected={activeTab === "write"}
             onClick={handleSelectWriteTab}
-            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-sm px-4 py-2 text-xs font-bold transition-colors ${
               activeTab === "write"
                 ? "text-foreground"
                 : "text-muted hover:text-foreground"
@@ -383,21 +383,21 @@ export function DiariesClientView() {
       </header>
 
       {errorMessage && activeTab === "feed" && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+        <div className="rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
           {errorMessage}
         </div>
       )}
 
       {/* TAB 2: Dedicated Write Studio View */}
       {activeTab === "write" ? (
-        <section className="rounded-2xl border border-line bg-surface p-5 shadow-xs sm:p-7">
+        <section className="rounded-md border border-line bg-surface p-5 shadow-xs sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 pb-4">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={cancelComposer}
                 aria-label="아카이브로 돌아가기"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-subtle text-muted transition-colors hover:text-foreground"
+                className="flex h-8 w-8 items-center justify-center rounded-sm border border-line bg-surface-subtle text-muted transition-colors hover:text-foreground"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
@@ -415,7 +415,7 @@ export function DiariesClientView() {
           </div>
 
           {errorMessage && (
-            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+            <div className="mt-4 rounded-sm border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
               {errorMessage}
             </div>
           )}
@@ -448,7 +448,7 @@ export function DiariesClientView() {
                   <select
                     value={selectedCourseId}
                     onChange={(e) => setSelectedCourseId(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-xs font-bold text-foreground outline-none transition-colors focus:border-primary"
+                    className="w-full rounded-sm border border-line bg-background px-3.5 py-2.5 text-xs font-bold text-foreground outline-none transition-colors focus:border-primary"
                   >
                     <option value="">연결할 코스 없음</option>
                     {courses.map((course) => (
@@ -479,7 +479,7 @@ export function DiariesClientView() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="예: 성수동 전시 보고 노을 보며 커피 마신 오후"
-                  className="w-full rounded-xl border border-line bg-background px-4 py-2.5 text-sm font-extrabold text-foreground outline-none transition-colors focus:border-primary"
+                  className="w-full rounded-sm border border-line bg-background px-4 py-2.5 text-sm font-extrabold text-foreground outline-none transition-colors focus:border-primary"
                 />
               </div>
 
@@ -496,13 +496,13 @@ export function DiariesClientView() {
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="가장 좋았던 장소, 나눴던 대화, 기억하고 싶은 장면을 자유롭게 적어보세요."
-                  className="w-full resize-y rounded-xl border border-line bg-background p-4 text-xs leading-relaxed text-foreground outline-none transition-colors focus:border-primary sm:text-sm"
+                  className="w-full resize-y rounded-sm border border-line bg-background p-4 text-xs leading-relaxed text-foreground outline-none transition-colors focus:border-primary sm:text-sm"
                 />
               </div>
             </div>
 
             {/* Right: Photo Attachment Studio */}
-            <div className="space-y-3 rounded-2xl border border-line bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5">
+            <div className="space-y-3 rounded-md border border-line bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-extrabold text-foreground">
@@ -512,7 +512,7 @@ export function DiariesClientView() {
                     첫 번째 사진이 아카이브 카드의 커버로 표시됩니다.
                   </p>
                 </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary-soft px-3.5 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary/15">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm bg-primary-soft px-3.5 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary/15">
                   <ImagePlus className="h-3.5 w-3.5" />
                   <span>사진 선택</span>
                   <input
@@ -531,12 +531,12 @@ export function DiariesClientView() {
                   value={photoUrlInput}
                   onChange={(e) => setPhotoUrlInput(e.target.value)}
                   placeholder="이미지 URL 붙여넣기 (https://...)"
-                  className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-foreground outline-none transition-colors focus:border-primary"
+                  className="min-w-0 flex-1 rounded-sm border border-line bg-surface px-3 py-2 text-xs text-foreground outline-none transition-colors focus:border-primary"
                 />
                 <button
                   type="button"
                   onClick={handleAddImageUrl}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-line bg-surface px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40"
                 >
                   <Plus className="h-3.5 w-3.5 text-primary" />
                   <span>추가</span>
@@ -548,7 +548,7 @@ export function DiariesClientView() {
                   {imageUrls.map((url, index) => (
                     <div
                       key={`${url.slice(0, 24)}-${index}`}
-                      className="group relative aspect-square overflow-hidden rounded-xl border border-line bg-surface"
+                      className="group relative aspect-square overflow-hidden rounded-sm border border-line bg-surface"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -557,7 +557,7 @@ export function DiariesClientView() {
                         className="h-full w-full object-cover"
                       />
                       {index === 0 && (
-                        <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur-xs">
+                        <span className="absolute bottom-1.5 left-1.5 rounded-xs bg-black/65 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur-xs">
                           커버
                         </span>
                       )}
@@ -569,7 +569,7 @@ export function DiariesClientView() {
                           )
                         }
                         aria-label={`첨부 사진 ${index + 1} 삭제`}
-                        className="absolute top-1.5 right-1.5 rounded-full bg-black/65 p-1 text-white transition-colors hover:bg-black"
+                        className="absolute top-1.5 right-1.5 rounded-xs bg-black/65 p-1 text-white transition-colors hover:bg-black"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -577,7 +577,7 @@ export function DiariesClientView() {
                   ))}
                 </div>
               ) : (
-                <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-surface/60 p-6 text-center">
+                <div className="flex min-h-40 flex-col items-center justify-center rounded-sm border border-dashed border-line bg-surface/60 p-6 text-center">
                   <ImageIcon className="h-7 w-7 text-muted/60" />
                   <p className="mt-2 text-xs font-semibold text-muted">
                     사진 없이 글로만 기록해도 멋진 에디토리얼 카드로 보관됩니다.
@@ -591,7 +591,7 @@ export function DiariesClientView() {
             <button
               type="button"
               onClick={cancelComposer}
-              className="rounded-full border border-line bg-background px-4 py-2 text-xs font-bold text-muted transition-colors hover:text-foreground"
+              className="rounded-sm border border-line bg-background px-4 py-2 text-xs font-bold text-muted transition-colors hover:text-foreground"
             >
               아카이브 목록으로 돌아가기
             </button>
@@ -599,7 +599,7 @@ export function DiariesClientView() {
               type="button"
               disabled={isSaving}
               onClick={() => void handleSaveDiary()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-6 py-2.5 text-xs font-extrabold text-white shadow-2xs transition-colors hover:bg-primary-hover disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-6 py-2.5 text-xs font-extrabold text-white shadow-2xs transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
               {isSaving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -615,12 +615,12 @@ export function DiariesClientView() {
         <div className="space-y-5">
           {/* Summary & Filter Toolbar */}
           {hasLoaded && diaries.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface px-4 py-3 shadow-2xs">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setFilterMode("ALL")}
-                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                  className={`rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${
                     filterMode === "ALL"
                       ? "bg-surface-dark text-white"
                       : "bg-surface-subtle text-muted hover:text-foreground"
@@ -631,7 +631,7 @@ export function DiariesClientView() {
                 <button
                   type="button"
                   onClick={() => setFilterMode("WITH_PHOTO")}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${
                     filterMode === "WITH_PHOTO"
                       ? "bg-surface-dark text-white"
                       : "bg-surface-subtle text-muted hover:text-foreground"
@@ -643,7 +643,7 @@ export function DiariesClientView() {
                 <button
                   type="button"
                   onClick={() => setFilterMode("WITH_COURSE")}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${
                     filterMode === "WITH_COURSE"
                       ? "bg-surface-dark text-white"
                       : "bg-surface-subtle text-muted hover:text-foreground"
@@ -658,7 +658,7 @@ export function DiariesClientView() {
                 <button
                   type="button"
                   onClick={openNewComposer}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-sm bg-primary-soft px-3 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary hover:text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>새 기록 남기기</span>
@@ -669,14 +669,14 @@ export function DiariesClientView() {
 
           {/* Grid Feed Body */}
           {!hasLoaded ? (
-            <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-line bg-surface p-10">
+            <div className="flex min-h-64 flex-col items-center justify-center rounded-md border border-line bg-surface p-10">
               <Loader2 className="h-7 w-7 animate-spin text-primary" />
               <p className="mt-3 text-xs font-bold text-muted">
                 데이트 일기장을 불러오고 있어요...
               </p>
             </div>
           ) : diaries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-line bg-surface p-12 text-center">
+            <div className="rounded-md border border-dashed border-line bg-surface p-12 text-center">
               <CalendarHeart className="mx-auto h-9 w-9 text-primary/75" />
               <h2 className="mt-3 text-base font-black text-foreground">
                 아직 작성된 데이트 일기가 없어요
@@ -687,21 +687,21 @@ export function DiariesClientView() {
               <button
                 type="button"
                 onClick={openNewComposer}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-hover"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-hover"
               >
                 <PenLine className="h-3.5 w-3.5" />
                 <span>첫 일기 작성하기</span>
               </button>
             </div>
           ) : filteredDiaries.length === 0 ? (
-            <div className="rounded-2xl border border-line bg-surface p-10 text-center">
+            <div className="rounded-md border border-line bg-surface p-10 text-center">
               <p className="text-sm font-black text-foreground">
                 선택한 조건에 맞는 일기가 없어요
               </p>
               <button
                 type="button"
                 onClick={() => setFilterMode("ALL")}
-                className="mt-3 rounded-full border border-line bg-surface-subtle px-4 py-1.5 text-xs font-bold text-foreground hover:border-primary/40"
+                className="mt-3 rounded-sm border border-line bg-surface-subtle px-4 py-1.5 text-xs font-bold text-foreground hover:border-primary/40"
               >
                 전체 일기 보기
               </button>
@@ -719,7 +719,7 @@ export function DiariesClientView() {
                 return (
                   <article
                     key={entry.id}
-                    className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xs transition-all duration-150 hover:border-foreground/25 hover:shadow-md"
+                    className="group flex flex-col overflow-hidden rounded-md border border-line bg-surface shadow-xs transition-all duration-150 hover:border-foreground/25 hover:shadow-md"
                   >
                     {/* Top Visual Header */}
                     {hasCover ? (
@@ -734,7 +734,7 @@ export function DiariesClientView() {
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-                        <div className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-xs">
+                        <div className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-xs bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-xs">
                           <ImageIcon className="h-3 w-3" />
                           <span>사진 {entry.imageUrls.length}장</span>
                         </div>
@@ -763,7 +763,7 @@ export function DiariesClientView() {
                           <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                             <Link
                               href={`/courses/${entry.courseId}`}
-                              className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-surface-subtle px-2.5 py-0.5 text-[10px] font-bold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                              className="inline-flex max-w-full items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2.5 py-0.5 text-[10px] font-bold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
                             >
                               <Route className="h-3 w-3 shrink-0 text-primary" />
                               <span className="truncate">{linkedTitle}</span>
@@ -798,7 +798,7 @@ export function DiariesClientView() {
                           <button
                             type="button"
                             onClick={() => openEditComposer(entry)}
-                            className="inline-flex items-center gap-1 rounded-full border border-line bg-background px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:text-foreground"
+                            className="inline-flex items-center gap-1 rounded-xs border border-line bg-background px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:text-foreground"
                           >
                             <Pencil className="h-3 w-3" />
                             <span>수정</span>
@@ -807,7 +807,7 @@ export function DiariesClientView() {
                             type="button"
                             disabled={deletingId === entry.id}
                             onClick={() => void handleDeleteDiary(entry)}
-                            className="inline-flex items-center gap-1 rounded-full border border-line bg-background px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:hover:border-red-800/70 dark:hover:text-red-400"
+                            className="inline-flex items-center gap-1 rounded-xs border border-line bg-background px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:hover:border-red-800/70 dark:hover:text-red-400"
                           >
                             <Trash2 className="h-3 w-3" />
                             <span>삭제</span>

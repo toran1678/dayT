@@ -97,7 +97,7 @@ public class DefaultKakaoLocalClient implements KakaoLocalClient {
 					longitude,
 					radiusMeters,
 					spec.kakaoGroupCode(),
-					10
+					15
 			);
 			for (Map<String, Object> doc : docs) {
 				parseDocument(doc, baseRegion, spec.preferredGroup()).ifPresent(candidate ->

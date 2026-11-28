@@ -117,7 +117,7 @@ public class PlaceQueryRepository {
 					.append("p.id ASC");
 		}
 
-		int safeSize = Math.max(1, Math.min(criteria.size(), 50));
+		int safeSize = Math.max(1, Math.min(criteria.size(), 100));
 		int safeOffset = Math.max(0, criteria.page()) * safeSize;
 
 		sql.append(" LIMIT :limitPlusOne OFFSET :offset");

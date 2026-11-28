@@ -207,13 +207,13 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
 
   if (!isValidDiaryId) {
     return (
-      <div className="rounded-2xl border border-line bg-surface p-10 text-center">
+      <div className="rounded-md border border-line bg-surface p-10 text-center">
         <p className="text-sm font-black text-foreground">
           잘못된 일기 경로입니다.
         </p>
         <Link
           href="/diaries"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-4 py-2 text-xs font-bold text-foreground"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface-subtle px-4 py-2 text-xs font-bold text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>일기장 목록으로 돌아가기</span>
@@ -224,14 +224,14 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
 
   if (!isInitializing && !user) {
     return (
-      <div className="rounded-2xl border border-line bg-surface p-10 text-center">
+      <div className="rounded-md border border-line bg-surface p-10 text-center">
         <p className="text-base font-black text-foreground">
           일기를 조회하려면 로그인이 필요합니다.
         </p>
         <button
           type="button"
           onClick={openLoginModal}
-          className="mt-4 rounded-full bg-primary px-5 py-2.5 text-xs font-extrabold text-white hover:bg-primary-hover"
+          className="mt-4 rounded-sm bg-primary px-5 py-2.5 text-xs font-extrabold text-white hover:bg-primary-hover"
         >
           로그인하기
         </button>
@@ -241,7 +241,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
 
   if (!hasLoaded || isInitializing) {
     return (
-      <div className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-line bg-surface p-10">
+      <div className="flex min-h-72 flex-col items-center justify-center rounded-md border border-line bg-surface p-10">
         <Loader2 className="h-7 w-7 animate-spin text-primary" />
         <p className="mt-3 text-xs font-bold text-muted">
           데이트 일기를 불러오고 있어요...
@@ -252,13 +252,13 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
 
   if (!diary) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50/75 p-8 text-center dark:border-red-900/50 dark:bg-red-950/30">
+      <div className="rounded-md border border-red-200 bg-red-50/75 p-8 text-center dark:border-red-900/50 dark:bg-red-950/30">
         <p className="text-sm font-extrabold text-red-600 dark:text-red-400">
           {errorMessage ?? "요청한 일기를 찾을 수 없습니다."}
         </p>
         <Link
           href="/diaries"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-surface-dark px-4 py-2 text-xs font-bold text-white"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-4 py-2 text-xs font-bold text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>일기장 목록으로 돌아가기</span>
@@ -284,7 +284,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
             <button
               type="button"
               onClick={enterEditMode}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground transition-colors hover:border-foreground/35"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground transition-colors hover:border-foreground/35"
             >
               <Pencil className="h-3.5 w-3.5 text-primary" />
               <span>수정하기</span>
@@ -293,7 +293,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
               type="button"
               disabled={isDeleting}
               onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-xs font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:hover:border-red-800/70 dark:hover:text-red-400"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:hover:border-red-800/70 dark:hover:text-red-400"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>삭제</span>
@@ -303,13 +303,13 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
       </div>
 
       {errorMessage && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+        <div className="rounded-sm border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
           {errorMessage}
         </div>
       )}
 
       {isEditing ? (
-        <section className="rounded-2xl border border-line bg-surface p-6 shadow-xs sm:p-8">
+        <section className="rounded-md border border-line bg-surface p-6 shadow-xs sm:p-8">
           <div className="border-b border-line/70 pb-4">
             <h1 className="text-lg font-black text-foreground">
               데이트 일기 수정
@@ -345,7 +345,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                   <select
                     value={selectedCourseId}
                     onChange={(e) => setSelectedCourseId(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-xs font-bold text-foreground outline-none transition-colors focus:border-primary"
+                    className="w-full rounded-sm border border-line bg-background px-3.5 py-2.5 text-xs font-bold text-foreground outline-none transition-colors focus:border-primary"
                   >
                     <option value="">연결할 코스 없음</option>
                     {courses.map((course) => (
@@ -375,7 +375,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                   maxLength={100}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-background px-4 py-2.5 text-sm font-extrabold text-foreground outline-none transition-colors focus:border-primary"
+                  className="w-full rounded-sm border border-line bg-background px-4 py-2.5 text-sm font-extrabold text-foreground outline-none transition-colors focus:border-primary"
                 />
               </div>
 
@@ -391,12 +391,12 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                   rows={10}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  className="w-full resize-y rounded-xl border border-line bg-background p-4 text-sm leading-relaxed text-foreground outline-none transition-colors focus:border-primary"
+                  className="w-full resize-y rounded-sm border border-line bg-background p-4 text-sm leading-relaxed text-foreground outline-none transition-colors focus:border-primary"
                 />
               </div>
             </div>
 
-            <div className="space-y-3 rounded-2xl border border-line bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5">
+            <div className="space-y-3 rounded-md border border-line bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-extrabold text-foreground">
@@ -406,7 +406,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                     첫 번째 사진이 아카이브 카드의 커버로 표시됩니다.
                   </p>
                 </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary-soft px-3.5 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary/15">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm bg-primary-soft px-3.5 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary/15">
                   <ImagePlus className="h-3.5 w-3.5" />
                   <span>사진 선택</span>
                   <input
@@ -425,12 +425,12 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                   value={photoUrlInput}
                   onChange={(e) => setPhotoUrlInput(e.target.value)}
                   placeholder="이미지 URL 붙여넣기 (https://...)"
-                  className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-foreground outline-none transition-colors focus:border-primary"
+                  className="min-w-0 flex-1 rounded-sm border border-line bg-surface px-3 py-2 text-xs text-foreground outline-none transition-colors focus:border-primary"
                 />
                 <button
                   type="button"
                   onClick={handleAddImageUrl}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-line bg-surface px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40"
                 >
                   <Plus className="h-3.5 w-3.5 text-primary" />
                   <span>추가</span>
@@ -442,7 +442,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                   {imageUrls.map((url, index) => (
                     <div
                       key={`${url.slice(0, 24)}-${index}`}
-                      className="group relative aspect-square overflow-hidden rounded-xl bg-surface"
+                      className="group relative aspect-square overflow-hidden rounded-sm bg-surface"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -451,7 +451,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                         className="h-full w-full object-cover"
                       />
                       {index === 0 && (
-                        <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur-xs">
+                        <span className="absolute bottom-1.5 left-1.5 rounded-xs bg-black/65 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur-xs">
                           커버
                         </span>
                       )}
@@ -463,7 +463,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                           )
                         }
                         aria-label={`첨부 사진 ${index + 1} 삭제`}
-                        className="absolute top-1.5 right-1.5 rounded-full bg-black/65 p-1 text-white transition-colors hover:bg-black"
+                        className="absolute top-1.5 right-1.5 rounded-xs bg-black/65 p-1 text-white transition-colors hover:bg-black"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -471,7 +471,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
                   ))}
                 </div>
               ) : (
-                <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-line bg-surface/60 p-6 text-center">
+                <div className="flex min-h-40 flex-col items-center justify-center rounded-sm border border-dashed border-line bg-surface/60 p-6 text-center">
                   <ImageIcon className="h-7 w-7 text-muted/60" />
                   <p className="mt-2 text-xs font-semibold text-muted">
                     사진을 첨부하지 않아도 일기로 저장됩니다.
@@ -485,7 +485,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
             <button
               type="button"
               onClick={() => setIsEditing(false)}
-              className="rounded-full border border-line bg-background px-4 py-2 text-xs font-bold text-muted transition-colors hover:text-foreground"
+              className="rounded-sm border border-line bg-background px-4 py-2 text-xs font-bold text-muted transition-colors hover:text-foreground"
             >
               취소
             </button>
@@ -493,7 +493,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
               type="button"
               disabled={isSaving}
               onClick={() => void handleSaveEdit()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-6 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-6 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
               {isSaving ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -505,7 +505,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
           </div>
         </section>
       ) : (
-        <article className="rounded-2xl border border-line bg-surface p-6 shadow-xs sm:p-10">
+        <article className="rounded-md border border-line bg-surface p-6 shadow-xs sm:p-10">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-primary">
               <CalendarHeart className="h-4 w-4" />
@@ -515,7 +515,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
             {diary.courseId !== null && linkedCourseTitle && (
               <Link
                 href={`/courses/${diary.courseId}`}
-                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-subtle px-3 py-0.5 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-3 py-0.5 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
               >
                 <Route className="h-3.5 w-3.5 text-primary" />
                 <span>{linkedCourseTitle}</span>
@@ -544,7 +544,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
               {diary.imageUrls.map((url, idx) => (
                 <div
                   key={`detail-${diary.id}-img-${idx}`}
-                  className="overflow-hidden rounded-xl bg-surface-subtle"
+                  className="overflow-hidden rounded-sm bg-surface-subtle"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

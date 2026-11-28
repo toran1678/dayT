@@ -228,7 +228,7 @@ export function LocationPinPickerModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -301,7 +301,7 @@ export function LocationPinPickerModal({
               style={{ left: pinPx.x, top: pinPx.y }}
             >
               <div className="flex flex-col items-center">
-                <span className="rounded-full bg-surface-dark px-2 py-0.5 text-[10px] font-black text-white shadow-md">
+                <span className="rounded-xs bg-surface-dark px-2 py-0.5 text-[10px] font-black text-white shadow-md">
                   탐색 중심
                 </span>
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white shadow-lg ring-2 ring-white">
@@ -325,7 +325,7 @@ export function LocationPinPickerModal({
                 handleZoom(1);
               }}
               aria-label="확대"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
+              className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -336,7 +336,7 @@ export function LocationPinPickerModal({
                 handleZoom(-1);
               }}
               aria-label="축소"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
+              className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
             >
               <Minus className="h-4 w-4" />
             </button>
@@ -348,7 +348,7 @@ export function LocationPinPickerModal({
               }}
               title="내 현재 위치로 이동"
               aria-label="내 현재 위치로 이동"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
+              className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
             >
               {isLocatingUser ? (
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
@@ -363,14 +363,14 @@ export function LocationPinPickerModal({
                 handleResetToCurrentCenter();
               }}
               title="지도 현재 중심에 핀 꽂기"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
+              className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
             >
               <Crosshair className="h-4 w-4 text-foreground" />
             </button>
           </div>
 
           {/* Bottom Left Radius Badge */}
-          <div className="absolute bottom-3 left-3 rounded-full bg-surface-dark/85 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-xs">
+          <div className="absolute bottom-3 left-3 rounded-sm bg-surface-dark/85 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-xs">
             반경 {radiusKm}km 원형 커버
           </div>
         </div>
@@ -394,7 +394,7 @@ export function LocationPinPickerModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-line px-3.5 py-2 text-xs font-bold text-muted hover:bg-surface-subtle hover:text-foreground"
+              className="rounded-sm border border-line px-3.5 py-2 text-xs font-bold text-muted hover:bg-surface-subtle hover:text-foreground"
             >
               취소
             </button>
@@ -402,7 +402,7 @@ export function LocationPinPickerModal({
               type="button"
               disabled={!pinnedCoord}
               onClick={handleConfirm}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-white hover:bg-primary-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-black text-white hover:bg-primary-hover disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" />
               <span>이 위치로 중심 핀 설정</span>

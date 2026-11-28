@@ -97,6 +97,13 @@ export interface MapAreaSearchRequest {
   latitude: number;
   longitude: number;
   areaHint?: string;
+  radiusMeters?: number;
+  bounds?: {
+    minLat: number;
+    maxLat: number;
+    minLng: number;
+    maxLng: number;
+  };
 }
 
 interface CourseRouteMapProps {
@@ -108,6 +115,7 @@ interface CourseRouteMapProps {
   onSelectStop?: (stop: RouteMapStop) => void;
   onOpenStopDetail?: (stop: RouteMapStop) => void;
   searchAnchor?: { latitude: number; longitude: number } | null;
+  searchedRadiusMeters?: number;
   onSearchInArea?: (area: MapAreaSearchRequest) => void;
   isSearchingArea?: boolean;
   headerTitle?: string;
@@ -331,6 +339,7 @@ export function CourseRouteMap({
   onSelectStop,
   onOpenStopDetail,
   searchAnchor = null,
+  searchedRadiusMeters,
   onSearchInArea,
   isSearchingArea = false,
   headerTitle = "데이트 동선 맵",
@@ -1273,7 +1282,17 @@ export function CourseRouteMap({
     selectedFestivalId,
   ]);
 
-  // Detect whether map was panned away from the searched reference center (> 220m)
+  const visibleRadiusMeters = useMemo(() => {
+    const cornerMeters = calculateStraightMeters(
+      activeCenter.lat,
+      activeCenter.lng,
+      visibleBounds.maxLat,
+      visibleBounds.maxLng,
+    );
+    return Math.max(500, Math.round(cornerMeters));
+  }, [activeCenter.lat, activeCenter.lng, visibleBounds.maxLat, visibleBounds.maxLng]);
+
+  // Detect whether map was panned away (> 220m) or zoomed significantly (>= 30% radius change)
   // Evaluated against settledCenter so walking time calculations never flicker during active mouse drag
   const hasMovedFromSearchOrigin = useMemo(() => {
     if (!onSearchInArea) return false;
@@ -1285,7 +1304,17 @@ export function CourseRouteMap({
       settledCenter.lat,
       settledCenter.lng,
     );
-    return dist >= 220;
+    if (dist >= 220) {
+      return true;
+    }
+    if (searchedRadiusMeters && searchedRadiusMeters > 0) {
+      const targetViewRadius = Math.min(10000, Math.max(500, visibleRadiusMeters));
+      const ratioDiff = Math.abs(targetViewRadius - searchedRadiusMeters) / searchedRadiusMeters;
+      if (ratioDiff >= 0.3) {
+        return true;
+      }
+    }
+    return false;
   }, [
     onSearchInArea,
     searchAnchor,
@@ -1293,6 +1322,8 @@ export function CourseRouteMap({
     defaultAnchorCenter.centerLng,
     settledCenter.lat,
     settledCenter.lng,
+    searchedRadiusMeters,
+    visibleRadiusMeters,
   ]);
 
   const inferredAreaHint = useMemo(() => {
@@ -1638,23 +1669,6 @@ export function CourseRouteMap({
             containerSize.height,
           );
 
-          // Anti-Occlusion: If cluster badge overlaps with an active selected pin's label, offset it above the pin
-          let clusterX = clusterPx.x;
-          let clusterY = clusterPx.y;
-          const selectedPin = unclusteredPins.find((p) => p.isSelected);
-          if (selectedPin) {
-            const dx = Math.abs(clusterX - selectedPin.x);
-            const dy = Math.abs(clusterY - selectedPin.y);
-            // Selected pin has an icon + horizontal label (~130px width, ~30px height)
-            if (dx < 70 && dy < 32) {
-              if (selectedPin.y - 36 > 30) {
-                clusterY = selectedPin.y - 36;
-              } else {
-                clusterY = selectedPin.y + 36;
-              }
-            }
-          }
-
           const festivalCount = clusterGroup.filter(
             (p) => p.kind === "FESTIVAL" || p.stop?.categoryLabel.includes("축제"),
           ).length;
@@ -1665,8 +1679,8 @@ export function CourseRouteMap({
             clusterKey: `cluster:${Math.round(avgLat * 1000)}:${Math.round(avgLng * 1000)}:${clusterGroup.length}`,
             latitude: avgLat,
             longitude: avgLng,
-            x: clusterX,
-            y: clusterY,
+            x: clusterPx.x,
+            y: clusterPx.y,
             totalCount: clusterGroup.length,
             festivalCount,
             stopCount,
@@ -1680,6 +1694,145 @@ export function CourseRouteMap({
           unclusteredPins.push(pinA);
         }
       }
+
+      const mergeTwoClusters = (
+        a: ProjectedCluster,
+        b: ProjectedCluster,
+        keepAnchorPosition = false,
+      ): ProjectedCluster => {
+        const total = a.totalCount + b.totalCount;
+        const festivalCount = a.festivalCount + b.festivalCount;
+        const stopCount = a.stopCount + b.stopCount;
+        const isMainlyFestival = festivalCount > stopCount;
+        return {
+          clusterKey: `${a.clusterKey}+${b.totalCount}`,
+          latitude:
+            (a.latitude * a.totalCount + b.latitude * b.totalCount) / total,
+          longitude:
+            (a.longitude * a.totalCount + b.longitude * b.totalCount) / total,
+          x: keepAnchorPosition
+            ? a.x
+            : (a.x * a.totalCount + b.x * b.totalCount) / total,
+          y: keepAnchorPosition
+            ? a.y
+            : (a.y * a.totalCount + b.y * b.totalCount) / total,
+          totalCount: total,
+          festivalCount,
+          stopCount,
+          isMainlyFestival,
+          hasSelected: a.hasSelected || b.hasSelected,
+          title: isMainlyFestival
+            ? `행사·축제 ${festivalCount}곳`
+            : `주변 장소 ${total}곳 (클릭하여 확대)`,
+        };
+      };
+
+      // Iteratively merge overlapping cluster badges until fixed point
+      let workingClusters = finalClusters.map((c) => ({ ...c }));
+      let mergedAny = true;
+      let mergePasses = 0;
+      while (mergedAny && mergePasses < 24) {
+        mergedAny = false;
+        mergePasses += 1;
+        const nextPass: ProjectedCluster[] = [];
+        for (const c of workingClusters) {
+          const overlapIdx = nextPass.findIndex(
+            (m) => Math.abs(m.x - c.x) < 64 && Math.abs(m.y - c.y) < 36,
+          );
+          if (overlapIdx >= 0) {
+            nextPass[overlapIdx] = mergeTwoClusters(nextPass[overlapIdx], c);
+            mergedAny = true;
+          } else {
+            nextPass.push(c);
+          }
+        }
+        workingClusters = nextPass;
+      }
+
+      // Collision-aware placement: keep every cluster clear of pins, top button, and other clusters
+      const candidateOffsets: ReadonlyArray<readonly [number, number]> = [
+        [0, 0],
+        [0, -38],
+        [0, 38],
+        [-66, 0],
+        [66, 0],
+        [-58, -36],
+        [58, -36],
+        [-58, 36],
+        [58, 36],
+        [0, -72],
+        [0, 72],
+      ];
+      const placedClusters: ProjectedCluster[] = [];
+      for (const c of workingClusters) {
+        const isClearOfPinsAndClusters = (cx: number, cy: number) =>
+          !unclusteredPins.some(
+            (p) => Math.abs(cx - p.x) < 50 && Math.abs(cy - p.y) < 34,
+          ) &&
+          !placedClusters.some(
+            (other) => Math.abs(cx - other.x) < 64 && Math.abs(cy - other.y) < 36,
+          );
+
+        const isInsideComfortableBounds = (cx: number, cy: number) =>
+          cx >= 36 &&
+          cx <= containerSize.width - 36 &&
+          cy >= 22 &&
+          cy <= containerSize.height - 22 &&
+          !(cy < 62 && Math.abs(cx - containerSize.width / 2) < 125);
+
+        let chosen: { x: number; y: number } | null = null;
+        for (const [dx, dy] of candidateOffsets) {
+          const cx = c.x + dx;
+          const cy = c.y + dy;
+          if (isInsideComfortableBounds(cx, cy) && isClearOfPinsAndClusters(cx, cy)) {
+            chosen = { x: cx, y: cy };
+            break;
+          }
+        }
+
+        if (!chosen) {
+          for (const [dx, dy] of candidateOffsets) {
+            const cx = c.x + dx;
+            const cy = c.y + dy;
+            if (
+              cx >= 28 &&
+              cx <= containerSize.width - 28 &&
+              cy >= 18 &&
+              cy <= containerSize.height - 18 &&
+              isClearOfPinsAndClusters(cx, cy)
+            ) {
+              chosen = { x: cx, y: cy };
+              break;
+            }
+          }
+        }
+
+        if (chosen) {
+          placedClusters.push({ ...c, x: chosen.x, y: chosen.y });
+        } else if (placedClusters.length > 0) {
+          // Merge into nearest already-placed cluster without moving it into a collision
+          let nearestIdx = 0;
+          let nearestDist = Infinity;
+          for (let i = 0; i < placedClusters.length; i++) {
+            const other = placedClusters[i];
+            const dist = Math.hypot(other.x - c.x, other.y - c.y);
+            if (dist < nearestDist) {
+              nearestDist = dist;
+              nearestIdx = i;
+            }
+          }
+          placedClusters[nearestIdx] = mergeTwoClusters(
+            placedClusters[nearestIdx],
+            c,
+            true,
+          );
+        } else {
+          placedClusters.push(c);
+        }
+      }
+
+      finalClusters.length = 0;
+      finalClusters.push(...placedClusters);
     } else {
       unclusteredPins = allPins.filter((p) => p.inViewport);
 
@@ -1755,6 +1908,28 @@ export function CourseRouteMap({
 
     const occupiedPillBoxes: Box2D[] = [];
 
+    // Reserve cluster badge bounding boxes so expanded labels NEVER collide with clusters
+    for (const c of finalClusters) {
+      const digits = String(c.totalCount).length;
+      const halfW = Math.round(25 + digits * 4);
+      occupiedPillBoxes.push({
+        left: c.x - halfW,
+        right: c.x + halfW,
+        top: c.y - 16,
+        bottom: c.y + 16,
+      });
+    }
+
+    // Reserve top-center "이 지역에서 다시 탐색" pill space when active
+    if (onSearchInArea) {
+      occupiedPillBoxes.push({
+        left: Math.max(0, containerSize.width / 2 - 115),
+        right: Math.min(containerSize.width, containerSize.width / 2 + 115),
+        top: 0,
+        bottom: 58,
+      });
+    }
+
     // Cap maximum expanded candidate labels per screen to keep map spacious and airy
     // Selected spots and user draft spots are ALWAYS prioritized!
     const MAX_GENERAL_LABELS =
@@ -1813,7 +1988,7 @@ export function CourseRouteMap({
         continue;
       }
 
-      // Draft route pins get high priority to show their name
+      // Draft route pins get high priority to show their name without overlapping clusters
       if (pin.isDraft) {
         if (rightIconHits === 0 && rightPillHits === 0 && rightClip === 0) {
           pin.baseShowFullLabel = true;
@@ -1824,6 +1999,10 @@ export function CourseRouteMap({
           pin.baseShowFullLabel = true;
           pin.preferredDir = "left";
           occupiedPillBoxes.push(leftBox);
+          continue;
+        } else {
+          pin.baseShowFullLabel = false;
+          pin.preferredDir = rightPillHits <= leftPillHits ? "right" : "left";
           continue;
         }
       }
@@ -1871,6 +2050,7 @@ export function CourseRouteMap({
     selectedStationId,
     selectedPoiId,
     selectedFestivalId,
+    onSearchInArea,
   ]);
 
   const projectedPolylines = useMemo(() => {
@@ -2171,7 +2351,7 @@ export function CourseRouteMap({
     : heightClassName;
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_12px_36px_rgba(24,24,27,0.05)]">
+    <div className="overflow-hidden rounded-md border border-line bg-surface shadow-[0_12px_36px_rgba(24,24,27,0.05)]">
       {/* 1. Map Header & Theme Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2">
@@ -2185,7 +2365,7 @@ export function CourseRouteMap({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-subtle p-1">
+          <div className="inline-flex items-center gap-1 rounded-sm border border-line bg-surface-subtle p-1">
             <Palette className="ml-2 mr-1 h-3.5 w-3.5 text-muted" />
             {(Object.keys(DAYT_MAP_THEMES) as DaytMapThemeId[]).map((key) => {
               const spec = DAYT_MAP_THEMES[key];
@@ -2198,7 +2378,7 @@ export function CourseRouteMap({
                     userChangedThemeRef.current = true;
                     setThemeId(key);
                   }}
-                  className={`rounded-full px-3 py-1 text-xs font-extrabold transition-colors ${selected
+                  className={`rounded-xs px-3 py-1 text-xs font-extrabold transition-colors ${selected
                       ? "bg-surface-dark text-white"
                       : "text-muted hover:text-foreground"
                     }`}
@@ -2218,7 +2398,7 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowSubwayLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showSubwayLayer
+            className={`inline-flex items-center gap-1.5 rounded-sm border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showSubwayLayer
                 ? "border-foreground/45 bg-surface text-foreground shadow-2xs"
                 : "border-line bg-surface/70 text-muted opacity-70 hover:text-foreground hover:opacity-100"
               }`}
@@ -2232,7 +2412,7 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowLandmarkLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showLandmarkLayer
+            className={`inline-flex items-center gap-1.5 rounded-sm border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showLandmarkLayer
                 ? "border-foreground/45 bg-surface text-foreground shadow-2xs"
                 : "border-line bg-surface/70 text-muted opacity-70 hover:text-foreground hover:opacity-100"
               }`}
@@ -2246,7 +2426,7 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowParkingLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showParkingLayer
+            className={`inline-flex items-center gap-1.5 rounded-sm border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showParkingLayer
                 ? "border-foreground/45 bg-surface text-foreground shadow-2xs"
                 : "border-line bg-surface/70 text-muted opacity-70 hover:text-foreground hover:opacity-100"
               }`}
@@ -2260,7 +2440,7 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowFestivalLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showFestivalLayer
+            className={`inline-flex items-center gap-1.5 rounded-sm border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showFestivalLayer
                 ? "border-foreground/45 bg-surface text-foreground shadow-2xs"
                 : "border-line bg-surface/70 text-muted opacity-70 hover:text-foreground hover:opacity-100"
               }`}
@@ -2278,7 +2458,7 @@ export function CourseRouteMap({
             type="button"
             onClick={() => handleFocusStation(closestStationBadge.station)}
             title={`${closestStationBadge.station.name} 기준 동선 확인 (클릭)`}
-            className={`inline-flex min-w-0 max-w-[210px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors truncate sm:text-xs ${closestStationBadge.isSelected
+            className={`inline-flex min-w-0 max-w-[210px] items-center gap-1 rounded-sm border px-2.5 py-1 text-[11px] font-bold transition-colors truncate sm:text-xs ${closestStationBadge.isSelected
                 ? "border-primary bg-surface text-foreground ring-1 ring-primary/25"
                 : "border-line bg-surface text-foreground hover:border-primary/50"
               }`}
@@ -2484,7 +2664,7 @@ export function CourseRouteMap({
                     left: `${Math.round(seg.midX)}px`,
                     top: `${Math.round(seg.midY)}px`,
                   }}
-                  className="pointer-events-none absolute z-[16] -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary/30 bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-primary shadow-xs"
+                  className="pointer-events-none absolute z-[16] -translate-x-1/2 -translate-y-1/2 rounded-xs border border-primary/30 bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-primary shadow-xs"
                 >
                   도보 {seg.minutes}분 · {seg.distanceLabel}
                 </div>
@@ -2685,7 +2865,7 @@ export function CourseRouteMap({
             {/* Empty State Banner */}
             {stops.length === 0 && !onSearchInArea && (
               <div className="pointer-events-none absolute inset-x-6 top-12 z-20 flex items-center justify-center">
-                <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/95 px-4 py-2 text-xs font-extrabold text-foreground shadow-sm backdrop-blur-xs">
+                <div className="inline-flex items-center gap-2 rounded-sm border border-line bg-surface/95 px-4 py-2 text-xs font-extrabold text-foreground shadow-sm backdrop-blur-xs">
                   <MapPin className="h-4 w-4 text-primary" />
                   <span>경유지를 추가하면 번호 마커와 도보 동선이 연결됩니다</span>
                 </div>
@@ -2710,9 +2890,11 @@ export function CourseRouteMap({
                   latitude: activeCenter.lat,
                   longitude: activeCenter.lng,
                   areaHint: inferredAreaHint,
+                  radiusMeters: visibleRadiusMeters,
+                  bounds: visibleBounds,
                 })
               }
-              className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-primary/30 bg-surface-dark/95 px-5 py-2.5 text-xs sm:text-sm font-black text-white shadow-xl backdrop-blur-md transition-transform hover:scale-[1.02] hover:bg-primary disabled:opacity-70"
+              className="pointer-events-auto inline-flex items-center gap-2 rounded-sm border border-primary/30 bg-surface-dark/95 px-5 py-2.5 text-xs sm:text-sm font-black text-white shadow-xl backdrop-blur-md transition-transform hover:scale-[1.02] hover:bg-primary disabled:opacity-70"
             >
               {isSearchingArea ? (
                 <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
@@ -2730,7 +2912,7 @@ export function CourseRouteMap({
 
         {/* 4. Floating Zoom / Fit / Expand Controls (Top-Right) */}
         <div className="absolute top-3 right-3 z-30 flex flex-col gap-2">
-          <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface/95 shadow-md backdrop-blur-md">
+          <div className="flex flex-col overflow-hidden rounded-sm border border-line bg-surface/95 shadow-md backdrop-blur-md">
             <button
               type="button"
               onClick={() => handleZoomDelta(1)}
@@ -2761,7 +2943,7 @@ export function CourseRouteMap({
             onClick={() => void handleMoveToCurrentLocation()}
             title="내 현재 위치로 이동"
             aria-label="내 현재 위치로 이동"
-            className="flex h-9 w-9 items-center justify-center rounded-2xl border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
+            className="flex h-9 w-9 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
           >
             {isLocatingUser ? (
               <Loader2 className="h-4.5 w-4.5 animate-spin text-primary" />
@@ -2775,7 +2957,7 @@ export function CourseRouteMap({
             onClick={handleResetFit}
             title="전체 스팟 한눈에 맞추기"
             aria-label="전체 스팟 한눈에 맞추기"
-            className="flex h-9 w-9 items-center justify-center rounded-2xl border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
+            className="flex h-9 w-9 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
           >
             <LocateFixed className="h-4.5 w-4.5" />
           </button>
@@ -2785,7 +2967,7 @@ export function CourseRouteMap({
             onClick={() => setIsExpanded((v) => !v)}
             title={isExpanded ? "기본 크기로 줄이기" : "지도 크게 보기"}
             aria-label={isExpanded ? "기본 크기로 줄이기" : "지도 크게 보기"}
-            className="flex h-9 w-9 items-center justify-center rounded-2xl border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
+            className="flex h-9 w-9 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
           >
             {isExpanded ? (
               <Minimize2 className="h-4.5 w-4.5" />
@@ -2796,7 +2978,7 @@ export function CourseRouteMap({
         </div>
 
         {/* 5. Real Metric Scale Bar (Top-Left) */}
-        <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2 rounded-full border border-line/80 bg-surface/90 px-3 py-1 text-xs font-extrabold text-foreground shadow-xs backdrop-blur-xs">
+        <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2 rounded-sm border border-line/80 bg-surface/90 px-3 py-1 text-xs font-extrabold text-foreground shadow-xs backdrop-blur-xs">
           <span>{scaleBar.label}</span>
           <span
             style={{ width: `${scaleBar.widthPx}px` }}
@@ -2807,7 +2989,7 @@ export function CourseRouteMap({
         {/* 6. Selected Subway Station / Landmark / Parking / Festival Context Info Card */}
         {selectedContext && (
           <div
-            className={`absolute inset-x-3 sm:inset-x-4 z-30 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface/95 px-3.5 py-2.5 text-foreground shadow-lg backdrop-blur-md ${footerNode ? "bottom-18" : "bottom-3 sm:bottom-4"
+            className={`absolute inset-x-3 sm:inset-x-4 z-30 flex items-center justify-between gap-3 rounded-sm border border-line bg-surface/95 px-3.5 py-2.5 text-foreground shadow-lg backdrop-blur-md ${footerNode ? "bottom-18" : "bottom-3 sm:bottom-4"
               }`}
           >
             {selectedContext.type === "STATION" ? (
@@ -2902,7 +3084,7 @@ export function CourseRouteMap({
                     onSelectStop(selectedContext.stop);
                     setSelectedContext(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2 py-1 text-[11px] font-bold text-foreground hover:bg-line/60"
+                  className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2 py-1 text-[11px] font-bold text-foreground hover:bg-line/60"
                 >
                   <span>상세 보기</span>
                 </button>
@@ -2959,7 +3141,7 @@ export function CourseRouteMap({
                     }
                     setSelectedContext(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-black text-white shadow-xs hover:bg-primary-hover"
+                  className="inline-flex items-center gap-1 rounded-xs bg-primary px-2.5 py-1 text-[11px] font-black text-white shadow-xs hover:bg-primary-hover"
                 >
                   <Plus className="h-3 w-3" />
                   <span>코스로 지정</span>
@@ -2980,7 +3162,7 @@ export function CourseRouteMap({
                     }
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-subtle px-2 py-1 text-[11px] font-bold text-foreground hover:bg-line/60"
+                    className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2 py-1 text-[11px] font-bold text-foreground hover:bg-line/60"
                   >
                     <span>지도</span>
                     <ExternalLink className="h-3 w-3" />
@@ -2990,7 +3172,7 @@ export function CourseRouteMap({
                 type="button"
                 onClick={() => setSelectedContext(null)}
                 aria-label="주변 정보 닫기"
-                className="rounded-lg p-1 text-muted hover:bg-surface-subtle hover:text-foreground"
+                className="rounded-xs p-1 text-muted hover:bg-surface-subtle hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -2998,9 +3180,9 @@ export function CourseRouteMap({
           </div>
         )}
 
-        {/* 7. Selected Spot Floating Info Pill */}
+        {/* 7. Selected Spot Floating Info Card */}
         {activeStop && !footerNode && !selectedContext && (
-          <div className="absolute inset-x-4 bottom-4 z-30 flex items-center justify-between gap-3 rounded-lg border border-white/70 bg-surface/95 px-4 py-3 shadow-sm backdrop-blur-md">
+          <div className="absolute inset-x-4 bottom-4 z-30 flex items-center justify-between gap-3 rounded-sm border border-white/70 bg-surface/95 px-4 py-3 shadow-sm backdrop-blur-md">
             <div className="min-w-0">
               <p className="text-[11px] font-extrabold text-primary">
                 #{activeStop.order} {activeStop.categoryLabel}
@@ -3020,7 +3202,7 @@ export function CourseRouteMap({
                 <button
                   type="button"
                   onClick={() => onOpenStopDetail(activeStop)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-primary-soft px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white"
                 >
                   <span>장소 정보</span>
                 </button>
@@ -3030,7 +3212,7 @@ export function CourseRouteMap({
                   href={activeStop.placeUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-primary-soft px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white"
                 >
                   <span>상세</span>
                   <ExternalLink className="h-3 w-3" />
@@ -3042,7 +3224,7 @@ export function CourseRouteMap({
 
         {/* 8. Custom Footer Overlay */}
         {footerNode && (
-          <div className="absolute inset-x-4 bottom-3 z-30 rounded-2xl border border-white/60 bg-surface/94 p-3 shadow-sm backdrop-blur-md">
+          <div className="absolute inset-x-4 bottom-3 z-30 rounded-sm border border-white/60 bg-surface/94 p-3 shadow-sm backdrop-blur-md">
             {footerNode}
           </div>
         )}

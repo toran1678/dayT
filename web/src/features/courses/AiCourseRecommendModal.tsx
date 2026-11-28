@@ -266,7 +266,7 @@ export function AiCourseRecommendModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -292,7 +292,7 @@ export function AiCourseRecommendModal({
               <button
                 type="button"
                 onClick={() => setIsPinPickerOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-3 py-1 text-xs font-bold text-foreground transition-colors hover:border-foreground/40"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface-subtle px-3 py-1 text-xs font-bold text-foreground transition-colors hover:border-foreground/40"
               >
                 <MapPin className="h-3.5 w-3.5 text-primary" />
                 <span>지도에서 핀 꽂기</span>
@@ -300,7 +300,7 @@ export function AiCourseRecommendModal({
             </div>
 
             {selectedPoint && (
-              <div className="flex items-center justify-between rounded-xl border border-line bg-surface-subtle/60 px-3 py-2 text-xs">
+              <div className="flex items-center justify-between rounded-sm border border-line bg-surface-subtle/60 px-3 py-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-extrabold text-foreground">
                   <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
                   <span>
@@ -311,7 +311,7 @@ export function AiCourseRecommendModal({
                 <button
                   type="button"
                   onClick={() => setSelectedPoint(null)}
-                  className="rounded-full p-1 text-muted hover:bg-line/50 hover:text-foreground"
+                  className="rounded-xs p-1 text-muted hover:bg-line/50 hover:text-foreground"
                   title="핀 지정 취소"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -321,7 +321,7 @@ export function AiCourseRecommendModal({
 
             {/* Input with Search Form Styling & Autocomplete Hints */}
             <div ref={searchContainerRef} className="relative">
-              <div className="flex items-center gap-2 rounded-xl border border-line bg-background px-3.5 py-2.5 transition-colors focus-within:border-foreground">
+              <div className="flex items-center gap-2 rounded-sm border border-line bg-background px-3.5 py-2.5 transition-colors focus-within:border-foreground">
                 <TrainFront className="h-4 w-4 shrink-0 text-primary" />
                 <input
                   type="text"
@@ -367,7 +367,7 @@ export function AiCourseRecommendModal({
 
               {/* Autocomplete Hints Dropdown */}
               {isSearchHintOpen && searchHints.length > 0 && (
-                <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-2xl border border-primary/25 bg-surface/98 p-1.5 shadow-[0_12px_36px_rgba(24,24,27,0.15)] backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-150">
+                <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-md border border-primary/25 bg-surface/98 p-1.5 shadow-[0_12px_36px_rgba(24,24,27,0.15)] backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-150">
                   <div className="px-2.5 py-1 text-[10px] font-extrabold text-muted flex items-center justify-between border-b border-line/60 mb-1">
                     <span>전국 주요 지하철역 및 상권 추천 검색</span>
                     <span className="text-[9px] font-normal text-muted/80">
@@ -387,7 +387,7 @@ export function AiCourseRecommendModal({
                             setSelectedPoint(null);
                             setIsSearchHintOpen(false);
                           }}
-                          className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${isFocused
+                          className={`w-full flex items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left transition-colors ${isFocused
                               ? "bg-primary-soft text-primary font-black"
                               : "text-foreground hover:bg-surface-subtle"
                             }`}
@@ -445,7 +445,7 @@ export function AiCourseRecommendModal({
                     setSelectedPoint(null);
                     setIsSearchHintOpen(false);
                   }}
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${regionKeyword === chip && !selectedPoint
+                  className={`rounded-sm px-3 py-1 text-xs font-bold ${regionKeyword === chip && !selectedPoint
                       ? "bg-surface-dark text-white"
                       : "border border-line bg-background text-muted hover:text-foreground"
                     }`}
@@ -462,7 +462,7 @@ export function AiCourseRecommendModal({
               <span className="text-xs font-extrabold text-foreground">
                 탐색 반경 설정 (내 주변 탐색 범위)
               </span>
-              <span className="inline-flex h-7 items-center rounded-full bg-surface-subtle px-3 text-xs font-extrabold text-foreground">
+              <span className="inline-flex h-7 items-center rounded-xs bg-surface-subtle px-3 text-xs font-extrabold text-foreground">
                 반경 {radiusKm.toFixed(1)}km (
                 {radiusKm <= 1.5
                   ? "도보 중심"
@@ -504,7 +504,7 @@ export function AiCourseRecommendModal({
                   key={item.km}
                   type="button"
                   onClick={() => setRadiusKm(item.km)}
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors ${radiusKm === item.km
+                  className={`rounded-xs px-2.5 py-0.5 text-[11px] font-bold transition-colors ${radiusKm === item.km
                       ? "border border-primary bg-primary text-white"
                       : "border border-line bg-surface text-muted hover:text-foreground"
                     }`}
@@ -539,7 +539,7 @@ export function AiCourseRecommendModal({
                           prev === todayIso ? "" : todayIso,
                         )
                       }
-                      className={`rounded-full border border-solid px-2.5 py-0.5 text-[11px] font-bold transition-colors ${isTodaySelected
+                      className={`rounded-xs border border-solid px-2.5 py-0.5 text-[11px] font-bold transition-colors ${isTodaySelected
                           ? "border-primary bg-primary text-white"
                           : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                         }`}
@@ -553,7 +553,7 @@ export function AiCourseRecommendModal({
                           prev === weekendIso ? "" : weekendIso,
                         )
                       }
-                      className={`rounded-full border border-solid px-2.5 py-0.5 text-[11px] font-bold transition-colors ${isWeekendSelected
+                      className={`rounded-xs border border-solid px-2.5 py-0.5 text-[11px] font-bold transition-colors ${isWeekendSelected
                           ? "border-primary bg-primary text-white"
                           : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                         }`}
@@ -593,7 +593,7 @@ export function AiCourseRecommendModal({
                       key={theme}
                       type="button"
                       onClick={() => toggleTheme(theme)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border border-solid px-3 py-1.5 text-xs font-bold transition-colors ${active
+                      className={`inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-bold transition-colors ${active
                           ? "border-primary bg-primary text-white"
                           : "border-line bg-background text-muted hover:border-foreground/30 hover:text-foreground"
                         }`}
@@ -619,7 +619,7 @@ export function AiCourseRecommendModal({
                     key={slot.code}
                     type="button"
                     onClick={() => setTimeSlot(slot.code)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${timeSlot === slot.code
+                    className={`rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${timeSlot === slot.code
                         ? "border border-surface-dark bg-surface-dark text-white"
                         : "border border-line bg-background text-muted hover:text-foreground"
                       }`}
@@ -655,7 +655,7 @@ export function AiCourseRecommendModal({
                     key={food}
                     type="button"
                     onClick={() => toggleFood(food)}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${active
+                    className={`rounded-sm px-3 py-1 text-xs font-bold transition-colors ${active
                         ? "border border-surface-dark bg-surface-dark text-white"
                         : "border border-line bg-background text-muted hover:text-foreground"
                       }`}
@@ -681,7 +681,7 @@ export function AiCourseRecommendModal({
                 <button
                   type="button"
                   onClick={() => setIsUnlimitedBudget((prev) => !prev)}
-                  className={`inline-flex items-center rounded-lg border border-solid px-2.5 py-1 text-xs font-bold transition-colors ${isUnlimitedBudget
+                  className={`inline-flex items-center rounded-sm border border-solid px-2.5 py-1 text-xs font-bold transition-colors ${isUnlimitedBudget
                       ? "border-primary bg-primary text-white"
                       : "border-line bg-surface text-muted hover:text-foreground"
                     }`}
@@ -689,7 +689,7 @@ export function AiCourseRecommendModal({
                   <span>예산 무관</span>
                 </button>
 
-                <span className="inline-flex h-7 items-center rounded-full bg-surface-subtle px-3 text-xs font-extrabold text-foreground">
+                <span className="inline-flex h-7 items-center rounded-xs bg-surface-subtle px-3 text-xs font-extrabold text-foreground">
                   {isUnlimitedBudget
                     ? "1인 예산 무관 (분위기·인기 중심)"
                     : `1인 하루 ${sliderBudget.toLocaleString()}원 (2인 ${(
@@ -734,7 +734,7 @@ export function AiCourseRecommendModal({
                     key={mood}
                     type="button"
                     onClick={() => toggleMood(mood)}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${active
+                    className={`rounded-sm px-3 py-1 text-xs font-bold transition-colors ${active
                         ? "border border-foreground bg-surface-subtle text-foreground"
                         : "border border-line bg-background text-muted hover:text-foreground"
                       }`}
@@ -747,7 +747,7 @@ export function AiCourseRecommendModal({
           </div>
 
           {errorMessage && (
-            <div className="rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 text-xs font-bold text-red-600">
+            <div className="rounded-sm border border-red-200 bg-red-50/80 px-4 py-3 text-xs font-bold text-red-600">
               {errorMessage}
             </div>
           )}
@@ -757,7 +757,7 @@ export function AiCourseRecommendModal({
             type="button"
             disabled={isGenerating}
             onClick={() => void handleGenerate()}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-extrabold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-sm bg-primary py-3.5 text-sm font-extrabold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
           >
             {isGenerating ? (
               <>
@@ -774,7 +774,7 @@ export function AiCourseRecommendModal({
 
           {/* AI Preview Result Card */}
           {preview && (
-            <div className="space-y-4 rounded-2xl border border-line bg-surface-subtle/50 p-5">
+            <div className="space-y-4 rounded-md border border-line bg-surface-subtle/50 p-5">
               <div>
                 <p className="text-[11px] font-bold text-muted">
                   추천 코스 결과
@@ -842,7 +842,7 @@ export function AiCourseRecommendModal({
                       datePlanDate: targetDate || null,
                     })
                   }
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-line bg-surface py-2.5 text-xs font-extrabold text-foreground transition-colors hover:border-foreground/40"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-sm border border-line bg-surface py-2.5 text-xs font-extrabold text-foreground transition-colors hover:border-foreground/40"
                 >
                   <span>메이커로 불러와 세부 편집</span>
                   <ArrowRight className="h-3.5 w-3.5 text-muted" />
@@ -851,7 +851,7 @@ export function AiCourseRecommendModal({
                   type="button"
                   disabled={isSavingDirect}
                   onClick={() => void handleConfirmDirectSave()}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-surface-dark py-2.5 text-xs font-extrabold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-surface-dark py-2.5 text-xs font-extrabold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
                 >
                   {isSavingDirect ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

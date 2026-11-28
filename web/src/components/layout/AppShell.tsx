@@ -160,27 +160,27 @@ function DesktopPillNavView({ pathname }: { pathname: string | null }) {
       ref={navRef}
       onMouseLeave={() => setHoveredHref(null)}
       aria-label="주요 메뉴"
-      className="relative hidden items-center rounded-full border border-line bg-surface-subtle/80 p-1 lg:flex"
+      className="relative hidden items-center rounded-md border border-line bg-surface-subtle/80 p-1 lg:flex"
     >
-      {/* 1. Subtle Hover Pill (Glides to hovered tab) */}
+      {/* 1. Subtle Hover Highlight (Glides to hovered tab) */}
       {hoverRect && (
         <span
           style={{
             left: `${hoverRect.left}px`,
             width: `${hoverRect.width}px`,
           }}
-          className="pointer-events-none absolute top-1 bottom-1 rounded-full bg-foreground/[0.05] dark:bg-white/[0.08] transition-all duration-200 ease-out"
+          className="pointer-events-none absolute top-1 bottom-1 rounded-sm bg-foreground/[0.05] dark:bg-white/[0.08] transition-all duration-200 ease-out"
         />
       )}
 
-      {/* 2. Active Tab Sliding Pill (Glides with physical momentum) */}
+      {/* 2. Active Tab Sliding Indicator (Glides with physical momentum) */}
       {activeRect && (
         <span
           style={{
             left: `${activeRect.left}px`,
             width: `${activeRect.width}px`,
           }}
-          className={`pointer-events-none absolute top-1 bottom-1 rounded-full border border-line/80 bg-surface shadow-2xs ${
+          className={`pointer-events-none absolute top-1 bottom-1 rounded-sm border border-line/80 bg-surface shadow-2xs ${
             activeRect.animate
               ? "transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
               : ""
@@ -203,7 +203,7 @@ function DesktopPillNavView({ pathname }: { pathname: string | null }) {
               setClickedHref(item.href);
               setHoveredHref(null);
             }}
-            className={`relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 select-none ${
+            className={`relative z-10 flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 select-none ${
               active
                 ? "text-foreground"
                 : "text-muted hover:text-foreground"
@@ -245,17 +245,17 @@ function MobileFloatingDockView({ pathname }: { pathname: string | null }) {
     <div className="fixed inset-x-3 bottom-3 z-40 sm:inset-x-6 sm:bottom-4 lg:hidden">
       <nav
         aria-label="모바일 하단 메뉴"
-        className="relative mx-auto flex h-[66px] w-full max-w-md items-center justify-between rounded-[24px] border border-line/80 bg-surface/95 px-2 py-1.5 shadow-[0_10px_30px_rgba(24,24,27,0.08)] backdrop-blur-xl"
+        className="relative mx-auto flex h-[66px] w-full max-w-md items-center justify-between rounded-md border border-line/80 bg-surface/95 px-2 py-1.5 shadow-[0_10px_30px_rgba(24,24,27,0.08)] backdrop-blur-xl"
       >
         <div className="relative grid h-full w-full grid-cols-5 items-center gap-1">
-          {/* Active Tab Sliding Squircle Background (Smooth Gliding Indicator) */}
+          {/* Active Tab Sliding Background (Smooth Gliding Indicator) */}
           {activeIndex >= 0 && (
             <div
               aria-hidden="true"
               style={{ transform: `translateX(${activeIndex * 100}%)` }}
               className="pointer-events-none absolute inset-y-0.5 left-0 w-1/5 p-0.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
             >
-              <div className="h-full w-full rounded-2xl bg-primary/10 border border-primary/20 dark:bg-primary/20 shadow-2xs" />
+              <div className="h-full w-full rounded-sm bg-primary/10 border border-primary/20 dark:bg-primary/20 shadow-2xs" />
             </div>
           )}
 
@@ -271,7 +271,7 @@ function MobileFloatingDockView({ pathname }: { pathname: string | null }) {
                 onClick={() => {
                   setClickedHref(item.href);
                 }}
-                className={`relative z-10 flex h-full flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] transition-colors duration-200 select-none ${
+                className={`relative z-10 flex h-full flex-col items-center justify-center gap-0.5 rounded-sm text-[11px] transition-colors duration-200 select-none ${
                   active
                     ? "font-bold text-primary"
                     : "font-medium text-muted hover:text-foreground"
@@ -352,7 +352,7 @@ function HeaderProfileMenuInner({
         onClick={() => setIsProfileMenuOpen((prev) => !prev)}
         aria-expanded={isProfileMenuOpen}
         aria-haspopup="menu"
-        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-sm border bg-surface py-1 pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors ${
           isProfileMenuOpen || isOnSettings
             ? "border-primary/50"
             : "border-line hover:border-primary/40"
@@ -373,7 +373,7 @@ function HeaderProfileMenuInner({
         <div
           role="menu"
           aria-label="계정 메뉴"
-          className="absolute top-full right-0 z-50 mt-2 w-48 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(24,24,27,0.12)]"
+          className="absolute top-full right-0 z-50 mt-2 w-48 rounded-md border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(24,24,27,0.12)]"
         >
           <div className="mb-1 border-b border-line/70 px-3 py-2">
             <p className="truncate text-xs font-extrabold text-foreground">
@@ -388,7 +388,7 @@ function HeaderProfileMenuInner({
             href="/settings"
             role="menuitem"
             onClick={() => setIsProfileMenuOpen(false)}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
+            className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
             <span>환경설정</span>
@@ -401,7 +401,7 @@ function HeaderProfileMenuInner({
               setIsProfileMenuOpen(false);
               void onLogout();
             }}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-red-600 dark:hover:text-red-400"
+            className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-xs font-bold text-muted transition-colors hover:bg-surface-subtle hover:text-red-600 dark:hover:text-red-400"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>로그아웃</span>
@@ -466,7 +466,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Brand Logo */}
           <div className="flex items-center gap-4">
             <Link href="/" className="group flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-dark text-white transition-transform group-hover:scale-105">
+              <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface-dark text-white transition-transform group-hover:scale-105">
                 <MapPin className="h-4 w-4 stroke-[2.2] text-primary" />
               </span>
               <div className="flex flex-col">
@@ -489,7 +489,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2 sm:gap-2.5">
             <Link
               href="/together"
-              className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-subtle sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-sm border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-subtle sm:inline-flex"
             >
               <PetStageIcon
                 variant="badge"
@@ -511,7 +511,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <Link
               href="/courses/new"
-              className="hidden items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover shadow-2xs md:inline-flex"
+              className="hidden items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover shadow-2xs md:inline-flex"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>새 코스 만들기</span>
@@ -520,7 +520,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {user ? (
               <Suspense
                 fallback={
-                  <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1.5 text-xs font-bold text-foreground shadow-2xs">
+                  <div className="inline-flex items-center gap-2 rounded-sm border border-line bg-surface py-1 pr-3 pl-1.5 text-xs font-bold text-foreground shadow-2xs">
                     <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-dark text-[10px] font-black text-white">
                       {user.nickname.slice(0, 1)}
                     </span>
@@ -540,7 +540,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 disabled={isInitializing}
                 onClick={openLoginModal}
-                className="inline-flex items-center gap-1.5 rounded-full bg-surface-dark px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 <UserRound className="h-3.5 w-3.5 text-white/80" />
                 <span>로그인</span>
@@ -566,7 +566,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         onClick={toggleTheme}
         aria-label="화면 테마 전환"
         title="화이트·다크 모드 전환"
-        className="fixed right-4 bottom-20 z-[70] inline-flex items-center gap-2 rounded-full border border-line bg-surface/95 px-3.5 py-2 text-xs font-extrabold text-foreground shadow-lg backdrop-blur-md transition-transform hover:scale-105 lg:right-6 lg:bottom-6"
+        className="fixed right-4 bottom-20 z-[70] inline-flex items-center gap-2 rounded-sm border border-line bg-surface/95 px-3.5 py-2 text-xs font-extrabold text-foreground shadow-lg backdrop-blur-md transition-transform hover:scale-105 lg:right-6 lg:bottom-6"
       >
         {isMounted && resolvedTheme === "dark" ? (
           <>
