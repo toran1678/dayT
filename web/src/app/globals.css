@@ -53,6 +53,64 @@ html {
   scrollbar-gutter: stable;
 }
 
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(121, 118, 112, 0.32) transparent;
+  }
+
+  html.dark {
+    scrollbar-color: rgba(158, 154, 146, 0.3) transparent;
+  }
+}
+
+/* Minimal, understated scrollbar for main page & inner scrollable areas */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(121, 118, 112, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(121, 118, 112, 0.48);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(158, 154, 146, 0.26);
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(158, 154, 146, 0.46);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Lock outer page scroll and hide root scrollbar while any modal is open */
+html.modal-open,
+body.modal-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  scrollbar-gutter: auto !important;
+  scrollbar-width: none !important;
+}
+
+html.modal-open::-webkit-scrollbar,
+body.modal-open::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 html.theme-transitioning,
 html.theme-transitioning body,
 html.theme-transitioning header,

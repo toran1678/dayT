@@ -103,8 +103,7 @@ public class CourseService {
 		course.replacePlaces(
 				prepared.coursePlaces(),
 				prepared.totalEstimatedCost(),
-				prepared.totalDurationMinutes()
-		);
+				prepared.totalDurationMinutes());
 
 		Course saved = courseRepository.saveAndFlush(course);
 		return CourseDetailResponse.from(saved);
@@ -118,7 +117,8 @@ public class CourseService {
 		Double centerLat = request.latitude();
 		Double centerLng = request.longitude();
 		if ((centerLat == null || centerLng == null) && kakaoLocalClient.isConfigured()) {
-			Optional<KakaoLocalClient.GeoPoint> geoOpt = kakaoLocalClient.resolveLocationByKeyword(request.regionKeyword().trim());
+			Optional<KakaoLocalClient.GeoPoint> geoOpt = kakaoLocalClient
+					.resolveLocationByKeyword(request.regionKeyword().trim());
 			if (geoOpt.isPresent()) {
 				centerLat = geoOpt.get().latitude();
 				centerLng = geoOpt.get().longitude();
@@ -131,19 +131,26 @@ public class CourseService {
 				: 2500;
 
 		Boolean rainyFilter = isIndoorMoodRequested(request.moodKeywords()) ? Boolean.TRUE : null;
+		Set<DateTheme> themeSet = (request.themeTags() == null) ? Set.of() : Set.copyOf(request.themeTags());
+		boolean hasAnywhere = themeSet.isEmpty() || themeSet.contains(DateTheme.ANYWHERE);
+		boolean allowFestival = themeSet.contains(DateTheme.FESTIVAL);
+		boolean allowFood = hasAnywhere || themeSet.contains(DateTheme.FOOD_TOUR);
+		boolean allowCafe = hasAnywhere || themeSet.contains(DateTheme.CAFE);
+		boolean allowExhibition = hasAnywhere || themeSet.contains(DateTheme.EXHIBITION);
+		boolean allowActivity = hasAnywhere || themeSet.contains(DateTheme.ACTIVITY);
+		boolean allowPark = hasAnywhere || themeSet.contains(DateTheme.WALK_OUTDOOR);
+
 		List<PlaceDetailResponse> candidates = new ArrayList<>();
 		Set<Long> seenCandidateIds = new HashSet<>();
 
-		// 0. 데이트 테마에 '행사·축제'가 있거나 데이트 예정 날짜(targetDate)가 전달된 경우, 해당 날짜/위치 기준 진행 중인 축제·행사 스팟 최우선 수집
-		boolean isFestivalThemeRequested = request.themeTags() != null && request.themeTags().contains(DateTheme.FESTIVAL);
-		if (isFestivalThemeRequested || request.targetDate() != null) {
+		// 0. 오직 '행사·축제' 테마가 명시적으로 선택된 경우에만 해당 날짜/위치 기준 축제·행사 스팟 수집
+		if (allowFestival) {
 			List<Place> activeFestivals = placeQueryRepository.findActiveFestivalsNear(
 					centerLat,
 					centerLng,
 					Math.max(searchRadius * 1.5, 6000),
 					request.targetDate(),
-					5
-			);
+					8);
 			for (Place f : activeFestivals) {
 				if (seenCandidateIds.add(f.getId())) {
 					candidates.add(PlaceDetailResponse.from(f));
@@ -151,48 +158,63 @@ public class CourseService {
 			}
 		}
 
-		// 1. 음식 카테고리를 선택한 경우, 전용 키워드(예: "연남동 치킨") 및 카테고리 필터로 실존 식당들을 집중 수집
-		if (request.foodCategories() != null && !request.foodCategories().isEmpty()) {
-			for (FoodCategory fc : request.foodCategories()) {
-				List<PlaceDetailResponse> matchedRestaurants = new ArrayList<>();
+		// 1. '맛집 투어' 또는 '어디든' 선택 시 식당 수집
+		if (allowFood) {
+			if (request.foodCategories() != null && !request.foodCategories().isEmpty()) {
+				for (FoodCategory fc : request.foodCategories()) {
+					List<PlaceDetailResponse> matchedRestaurants = new ArrayList<>();
 
-				// 1-1. 전용 키워드 검색 ("{지역} {음식명}", 예: "연남동 치킨")
-				String foodQuery = request.regionKeyword().trim() + " " + fc.getLabel();
-				matchedRestaurants.addAll(placeService.searchPlaces(
-						foodQuery,
-						centerLat,
-						centerLng,
-						Math.min(searchRadius + 1000, 10000),
-						PlaceCategoryGroup.RESTAURANT,
-						fc,
-						null,
-						rainyFilter,
-						0,
-						15
-				).items());
+					String foodQuery = request.regionKeyword().trim() + " " + fc.getLabel();
+					matchedRestaurants.addAll(placeService.searchPlaces(
+							foodQuery,
+							centerLat,
+							centerLng,
+							Math.min(searchRadius + 1000, 10000),
+							PlaceCategoryGroup.RESTAURANT,
+							fc,
+							null,
+							rainyFilter,
+							0,
+							12).items());
 
-				// 1-2. 지역명 + 카테고리 필터 검색
-				List<PlaceDetailResponse> byCategory = placeService.searchPlaces(
+					List<PlaceDetailResponse> byCategory = placeService.searchPlaces(
+							request.regionKeyword().trim(),
+							centerLat,
+							centerLng,
+							searchRadius,
+							PlaceCategoryGroup.RESTAURANT,
+							fc,
+							null,
+							rainyFilter,
+							0,
+							12).items();
+					for (PlaceDetailResponse r : byCategory) {
+						if (matchedRestaurants.stream().noneMatch(existing -> existing.id().equals(r.id()))) {
+							matchedRestaurants.add(r);
+						}
+					}
+
+					Collections.shuffle(matchedRestaurants);
+					for (PlaceDetailResponse r : matchedRestaurants) {
+						if (seenCandidateIds.add(r.id())) {
+							candidates.add(r);
+						}
+					}
+				}
+			} else {
+				List<PlaceDetailResponse> restaurants = new ArrayList<>(placeService.searchPlaces(
 						request.regionKeyword().trim(),
 						centerLat,
 						centerLng,
 						searchRadius,
 						PlaceCategoryGroup.RESTAURANT,
-						fc,
+						null,
 						null,
 						rainyFilter,
 						0,
-						15
-				).items();
-				for (PlaceDetailResponse r : byCategory) {
-					if (matchedRestaurants.stream().noneMatch(existing -> existing.id().equals(r.id()))) {
-						matchedRestaurants.add(r);
-					}
-				}
-
-				// 다양성을 위한 셔플 후 후보군에 추가
-				Collections.shuffle(matchedRestaurants);
-				for (PlaceDetailResponse r : matchedRestaurants) {
+						15).items());
+				Collections.shuffle(restaurants);
+				for (PlaceDetailResponse r : restaurants) {
 					if (seenCandidateIds.add(r.id())) {
 						candidates.add(r);
 					}
@@ -200,128 +222,162 @@ public class CourseService {
 			}
 		}
 
-		// 2. 카페 수집 (15개) & 셔플
-		List<PlaceDetailResponse> cafes = new ArrayList<>(placeService.searchPlaces(
-				request.regionKeyword().trim(),
-				centerLat,
-				centerLng,
-				searchRadius,
-				PlaceCategoryGroup.CAFE,
-				null,
-				null,
-				rainyFilter,
-				0,
-				15
-		).items());
-		Collections.shuffle(cafes);
-		for (PlaceDetailResponse c : cafes) {
-			if (seenCandidateIds.add(c.id())) {
-				candidates.add(c);
-			}
-		}
-
-		// 3. 문화/전시/액티비티 수집 (20개) & 셔플
-		List<PlaceDetailResponse> activities = new ArrayList<>(placeService.searchPlaces(
-				request.regionKeyword().trim(),
-				centerLat,
-				centerLng,
-				Math.min(searchRadius + 1000, 10000),
-				PlaceCategoryGroup.EXHIBITION,
-				null,
-				null,
-				rainyFilter,
-				0,
-				10
-		).items());
-		activities.addAll(placeService.searchPlaces(
-				request.regionKeyword().trim(),
-				centerLat,
-				centerLng,
-				Math.min(searchRadius + 1000, 10000),
-				PlaceCategoryGroup.ACTIVITY,
-				null,
-				null,
-				rainyFilter,
-				0,
-				10
-		).items());
-		Collections.shuffle(activities);
-		for (PlaceDetailResponse a : activities) {
-			if (seenCandidateIds.add(a.id())) {
-				candidates.add(a);
-			}
-		}
-
-		// 4. 산책/공원 수집 (10개) & 셔플
-		List<PlaceDetailResponse> parks = new ArrayList<>(placeService.searchPlaces(
-				request.regionKeyword().trim(),
-				centerLat,
-				centerLng,
-				searchRadius,
-				PlaceCategoryGroup.PARK,
-				null,
-				null,
-				rainyFilter,
-				0,
-				10
-		).items());
-		Collections.shuffle(parks);
-		for (PlaceDetailResponse p : parks) {
-			if (seenCandidateIds.add(p.id())) {
-				candidates.add(p);
-			}
-		}
-
-		// 5. 일반 주변 장소 보강
-		List<PlaceDetailResponse> generalPlaces = new ArrayList<>(placeService.searchPlaces(
-				request.regionKeyword().trim(),
-				centerLat,
-				centerLng,
-				searchRadius,
-				null,
-				null,
-				null,
-				rainyFilter,
-				0,
-				15
-		).items());
-		Collections.shuffle(generalPlaces);
-		for (PlaceDetailResponse p : generalPlaces) {
-			if (seenCandidateIds.add(p.id())) {
-				candidates.add(p);
-			}
-		}
-
-		if (candidates.size() < 2) {
-			List<PlaceDetailResponse> widePlaces = placeService.searchPlaces(
+		// 2. '감성 카페' 또는 '어디든' 선택 시 카페 수집
+		if (allowCafe) {
+			List<PlaceDetailResponse> cafes = new ArrayList<>(placeService.searchPlaces(
 					request.regionKeyword().trim(),
 					centerLat,
 					centerLng,
-					6000,
+					searchRadius,
+					PlaceCategoryGroup.CAFE,
 					null,
 					null,
-					null,
-					null,
+					rainyFilter,
 					0,
-					30
-			).items();
-			for (PlaceDetailResponse p : widePlaces) {
+					15).items());
+			Collections.shuffle(cafes);
+			for (PlaceDetailResponse c : cafes) {
+				if (seenCandidateIds.add(c.id())) {
+					candidates.add(c);
+				}
+			}
+		}
+
+		// 3. '전시·문화' / '액티비티' 선택 시 각각 해당 카테고리 수집
+		if (allowExhibition || allowActivity) {
+			List<PlaceDetailResponse> culturalSpots = new ArrayList<>();
+			if (allowExhibition) {
+				culturalSpots.addAll(placeService.searchPlaces(
+						request.regionKeyword().trim(),
+						centerLat,
+						centerLng,
+						Math.min(searchRadius + 1000, 10000),
+						PlaceCategoryGroup.EXHIBITION,
+						null,
+						null,
+						rainyFilter,
+						0,
+						15,
+						!allowFestival
+				).items());
+			}
+			if (allowActivity) {
+				culturalSpots.addAll(placeService.searchPlaces(
+						request.regionKeyword().trim(),
+						centerLat,
+						centerLng,
+						Math.min(searchRadius + 1000, 10000),
+						PlaceCategoryGroup.ACTIVITY,
+						null,
+						null,
+						rainyFilter,
+						0,
+						15).items());
+			}
+			Collections.shuffle(culturalSpots);
+			for (PlaceDetailResponse a : culturalSpots) {
+				if (seenCandidateIds.add(a.id())) {
+					candidates.add(a);
+				}
+			}
+		}
+
+		// 4. '산책·야외' 또는 '어디든' 선택 시 공원 수집
+		if (allowPark) {
+			List<PlaceDetailResponse> parks = new ArrayList<>(placeService.searchPlaces(
+					request.regionKeyword().trim(),
+					centerLat,
+					centerLng,
+					searchRadius,
+					PlaceCategoryGroup.PARK,
+					null,
+					null,
+					rainyFilter,
+					0,
+					12).items());
+			Collections.shuffle(parks);
+			for (PlaceDetailResponse p : parks) {
 				if (seenCandidateIds.add(p.id())) {
 					candidates.add(p);
 				}
 			}
 		}
 
-		if (candidates.isEmpty()) {
-			candidates = placeRepository.findAll().stream()
-					.limit(30)
-					.map(PlaceDetailResponse::from)
-					.toList();
+		// 5. '어디든' 선택 시에만 일반 주변 장소 보강
+		if (hasAnywhere) {
+			List<PlaceDetailResponse> generalPlaces = new ArrayList<>(placeService.searchPlaces(
+					request.regionKeyword().trim(),
+					centerLat,
+					centerLng,
+					searchRadius,
+					null,
+					null,
+					null,
+					rainyFilter,
+					0,
+					15).items());
+			Collections.shuffle(generalPlaces);
+			for (PlaceDetailResponse p : generalPlaces) {
+				if (seenCandidateIds.add(p.id())) {
+					candidates.add(p);
+				}
+			}
+		}
+
+		// 엄격한 테마 필터링: 사용자가 선택한 테마(및 행사·축제 선택 여부)에 해당하지 않는 스팟 완전 배제
+		candidates = candidates.stream()
+				.filter(c -> matchesRequestedThemes(c, themeSet))
+				.collect(Collectors.toCollection(ArrayList::new));
+		seenCandidateIds.clear();
+		candidates.forEach(c -> seenCandidateIds.add(c.id()));
+
+		// 후보가 부족할 경우 선택된 테마 범위 내에서만 최대 반경(10km)으로 보강
+		if (candidates.size() < 2) {
+			List<PlaceCategoryGroup> wideGroups = allowedGroupsForThemes(themeSet);
+			for (PlaceCategoryGroup group : wideGroups) {
+				List<PlaceDetailResponse> widePlaces = placeService.searchPlaces(
+						request.regionKeyword().trim(),
+						centerLat,
+						centerLng,
+						10000,
+						group,
+						null,
+						null,
+						null,
+						0,
+						15,
+						group == PlaceCategoryGroup.EXHIBITION && !allowFestival
+				).items();
+				for (PlaceDetailResponse p : widePlaces) {
+					if (matchesRequestedThemes(p, themeSet) && seenCandidateIds.add(p.id())) {
+						candidates.add(p);
+					}
+				}
+			}
+			if (allowFestival && candidates.size() < 2) {
+				List<Place> wideFestivals = placeQueryRepository.findActiveFestivalsNear(
+						centerLat,
+						centerLng,
+						10000,
+						request.targetDate(),
+						8);
+				for (Place f : wideFestivals) {
+					PlaceDetailResponse dto = PlaceDetailResponse.from(f);
+					if (matchesRequestedThemes(dto, themeSet) && seenCandidateIds.add(dto.id())) {
+						candidates.add(dto);
+					}
+				}
+			}
 		}
 
 		if (candidates.isEmpty()) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "추천할 수 있는 주변 후보 장소가 아직 없습니다.");
+			throw new BusinessException(
+					ErrorCode.INVALID_INPUT,
+					"선택하신 지역과 테마에 해당하는 주변 장소가 아직 부족합니다. 반경을 넓히거나 다른 테마를 함께 선택해보세요.");
 		}
+
+		// 네이버 블로그 리뷰 규모 및 협찬/체험단 필터 점수를 반영해 검증된 상위 풀 우선 배치
+		candidates = prioritizeVerifiedCandidatesByNaverQuality(candidates);
 
 		// 좌표 및 반경이 보정된 요청 객체로 AI 서비스 호출
 		CourseRecommendRequest enrichedRequest = new CourseRecommendRequest(
@@ -334,12 +390,10 @@ public class CourseService {
 				request.foodCategories(),
 				request.budgetPerPerson(),
 				request.timeSlot(),
-				request.moodKeywords()
-		);
+				request.moodKeywords());
 
 		Optional<CourseRecommendationPreviewResponse> aiResult = aiServiceClient.generateCourse(
-				new InternalAiCourseGenerateRequest(enrichedRequest, candidates)
-		);
+				new InternalAiCourseGenerateRequest(enrichedRequest, candidates));
 		if (aiResult.isPresent()) {
 			return aiResult.get();
 		}
@@ -416,8 +470,7 @@ public class CourseService {
 				.collect(Collectors.joining("+to:"));
 		String deepUrl = "comgooglemaps://?saddr=%s&daddr=%s&directionsmode=walking".formatted(
 				URLEncoder.encode(origin, StandardCharsets.UTF_8),
-				daddrChain
-		);
+				daddrChain);
 
 		return new GoogleMapsLinkResponse(deepUrl, webUrl);
 	}
@@ -460,8 +513,7 @@ public class CourseService {
 				extractThemeLabels(request.themeTags()),
 				request.timeSlot(),
 				request.datePlanDate(),
-				request.sourceType()
-		);
+				request.sourceType());
 
 		course.getCoursePlaces().clear();
 		courseRepository.flush();
@@ -469,8 +521,7 @@ public class CourseService {
 		course.replacePlaces(
 				prepared.coursePlaces(),
 				prepared.totalEstimatedCost(),
-				prepared.totalDurationMinutes()
-		);
+				prepared.totalDurationMinutes());
 
 		Course saved = courseRepository.saveAndFlush(course);
 		return CourseDetailResponse.from(saved);
@@ -589,8 +640,7 @@ public class CourseService {
 			String action,
 			Long courseId,
 			User editor,
-			CourseDetailResponse detail
-	) {
+			CourseDetailResponse detail) {
 		SimpMessagingTemplate template = messagingTemplateProvider.getIfAvailable();
 		if (template == null) {
 			return;
@@ -602,8 +652,7 @@ public class CourseService {
 				editor.getNickname(),
 				null,
 				detail,
-				Instant.now()
-		);
+				Instant.now());
 		template.convertAndSend("/topic/courses/" + courseId, event);
 	}
 
@@ -621,8 +670,7 @@ public class CourseService {
 
 	private CourseRecommendationPreviewResponse buildBackendFallbackPreview(
 			CourseRecommendRequest req,
-			List<PlaceDetailResponse> candidates
-	) {
+			List<PlaceDetailResponse> candidates) {
 		int desiredCount = (req.timeSlot() == DateTimeSlot.ALL_DAY)
 				? (candidates.size() >= 5 ? 5 : 4)
 				: (req.timeSlot() == DateTimeSlot.HALF_DAY ? 3 : (candidates.size() >= 3 ? 3 : 2));
@@ -631,18 +679,35 @@ public class CourseService {
 		List<PlaceDetailResponse> chosen = new ArrayList<>();
 		Set<Long> usedIds = new HashSet<>();
 
-		List<Set<PlaceCategoryGroup>> buckets = List.of(
-				Set.of(PlaceCategoryGroup.RESTAURANT),
-				Set.of(PlaceCategoryGroup.EXHIBITION, PlaceCategoryGroup.ACTIVITY, PlaceCategoryGroup.PARK),
-				Set.of(PlaceCategoryGroup.CAFE)
-		);
+		Set<DateTheme> themeSet = (req.themeTags() == null) ? Set.of() : Set.copyOf(req.themeTags());
+		boolean hasAnywhere = themeSet.isEmpty() || themeSet.contains(DateTheme.ANYWHERE);
 
-		for (Set<PlaceCategoryGroup> bucket : buckets) {
+		List<java.util.function.Predicate<PlaceDetailResponse>> themeMatchers = new ArrayList<>();
+		if (hasAnywhere || themeSet.contains(DateTheme.FOOD_TOUR)) {
+			themeMatchers.add(c -> !isFestivalPlace(c) && c.categoryGroup() == PlaceCategoryGroup.RESTAURANT);
+		}
+		if (themeSet.contains(DateTheme.FESTIVAL)) {
+			themeMatchers.add(CourseService::isFestivalPlace);
+		}
+		if (hasAnywhere || themeSet.contains(DateTheme.EXHIBITION)) {
+			themeMatchers.add(c -> !isFestivalPlace(c) && c.categoryGroup() == PlaceCategoryGroup.EXHIBITION);
+		}
+		if (hasAnywhere || themeSet.contains(DateTheme.ACTIVITY)) {
+			themeMatchers.add(c -> !isFestivalPlace(c) && c.categoryGroup() == PlaceCategoryGroup.ACTIVITY);
+		}
+		if (hasAnywhere || themeSet.contains(DateTheme.WALK_OUTDOOR)) {
+			themeMatchers.add(c -> !isFestivalPlace(c) && c.categoryGroup() == PlaceCategoryGroup.PARK);
+		}
+		if (hasAnywhere || themeSet.contains(DateTheme.CAFE)) {
+			themeMatchers.add(c -> !isFestivalPlace(c) && c.categoryGroup() == PlaceCategoryGroup.CAFE);
+		}
+
+		for (var matcher : themeMatchers) {
 			if (chosen.size() >= targetCount) {
 				break;
 			}
 			candidates.stream()
-					.filter(c -> !usedIds.contains(c.id()) && bucket.contains(c.categoryGroup()))
+					.filter(c -> !usedIds.contains(c.id()) && matcher.test(c))
 					.filter(c -> req.foodCategories() == null || req.foodCategories().isEmpty()
 							|| c.categoryGroup() != PlaceCategoryGroup.RESTAURANT
 							|| (c.foodCategory() != null && req.foodCategories().contains(c.foodCategory())))
@@ -656,6 +721,9 @@ public class CourseService {
 		for (PlaceDetailResponse candidate : candidates) {
 			if (chosen.size() >= targetCount) {
 				break;
+			}
+			if (!matchesRequestedThemes(candidate, themeSet)) {
+				continue;
 			}
 			// 선호 음식 카테고리가 지정된 경우, 일치하지 않는 일반 식당(동남아/양식 등)은 절대로 억지로 끼워넣지 않음
 			if (req.foodCategories() != null && !req.foodCategories().isEmpty()
@@ -709,12 +777,12 @@ public class CourseService {
 				stay = (p.categoryGroup() == PlaceCategoryGroup.RESTAURANT) ? 70
 						: (p.categoryGroup() == PlaceCategoryGroup.CAFE ? 60 : 85);
 			}
-			int travel = isLast ? 0 : estimateWalkingMinutesFromCoords(
-					p.latitude(),
-					p.longitude(),
-					chosen.get(i + 1).latitude(),
-					chosen.get(i + 1).longitude()
-			);
+			int travel = isLast ? 0
+					: estimateWalkingMinutesFromCoords(
+							p.latitude(),
+							p.longitude(),
+							chosen.get(i + 1).latitude(),
+							chosen.get(i + 1).longitude());
 
 			totalCost += cost;
 			totalMinutes += stay + travel;
@@ -742,8 +810,7 @@ public class CourseService {
 						adjustedStay,
 						it.travelMinutesToNext(),
 						it.memo(),
-						it.place()
-				));
+						it.place()));
 				totalMinutes += adjustedStay + it.travelMinutesToNext();
 			}
 			items = adjustedItems;
@@ -760,8 +827,104 @@ public class CourseService {
 				totalCost,
 				totalMinutes,
 				items,
-				polyline
-		);
+				polyline);
+	}
+
+	private List<PlaceDetailResponse> prioritizeVerifiedCandidatesByNaverQuality(List<PlaceDetailResponse> candidates) {
+		if (candidates.size() <= 1) {
+			return candidates;
+		}
+		List<Long> ids = candidates.stream().map(PlaceDetailResponse::id).toList();
+		Map<Long, Double> scoreById = placeRepository.findAllById(ids).stream()
+				.filter(p -> p.getNaverQualityScore() != null || p.isNaverCommentTop())
+				.collect(Collectors.toMap(
+						Place::getId,
+						p -> p.getNaverQualityScore() != null ? p.getNaverQualityScore() : 55.0,
+						(a, b) -> a
+				));
+
+		if (scoreById.isEmpty()) {
+			return candidates;
+		}
+
+		// Group per category so top-scored verified spots lead while low-review/ad-heavy spots drop behind
+		Map<PlaceCategoryGroup, List<PlaceDetailResponse>> byGroup = candidates.stream()
+				.collect(Collectors.groupingBy(PlaceDetailResponse::categoryGroup));
+
+		List<PlaceDetailResponse> prioritized = new ArrayList<>(candidates.size());
+		for (List<PlaceDetailResponse> groupItems : byGroup.values()) {
+			List<PlaceDetailResponse> sorted = new ArrayList<>(groupItems);
+			sorted.sort(Comparator.comparingDouble(
+					(PlaceDetailResponse p) -> scoreById.getOrDefault(p.id(), 25.0)
+			).reversed());
+
+			// Lightly shuffle only within the upper verified pool so courses vary without picking low-review places
+			int topPoolSize = Math.min(sorted.size(), Math.max(4, (int) Math.ceil(sorted.size() * 0.5)));
+			List<PlaceDetailResponse> topPool = new ArrayList<>(sorted.subList(0, topPoolSize));
+			Collections.shuffle(topPool);
+			prioritized.addAll(topPool);
+			if (topPoolSize < sorted.size()) {
+				prioritized.addAll(sorted.subList(topPoolSize, sorted.size()));
+			}
+		}
+		return prioritized;
+	}
+
+	private static boolean isFestivalPlace(PlaceDetailResponse p) {
+		if (p == null) {
+			return false;
+		}
+		return p.eventStartDate() != null
+				|| p.eventEndDate() != null
+				|| "축제·행사".equals(p.subCategory());
+	}
+
+	private static boolean matchesRequestedThemes(PlaceDetailResponse p, Set<DateTheme> themes) {
+		if (p == null) {
+			return false;
+		}
+		if (isFestivalPlace(p)) {
+			return themes.contains(DateTheme.FESTIVAL);
+		}
+		if (themes.isEmpty() || themes.contains(DateTheme.ANYWHERE)) {
+			return true;
+		}
+		return switch (p.categoryGroup()) {
+			case RESTAURANT -> themes.contains(DateTheme.FOOD_TOUR);
+			case CAFE -> themes.contains(DateTheme.CAFE);
+			case EXHIBITION -> themes.contains(DateTheme.EXHIBITION);
+			case ACTIVITY -> themes.contains(DateTheme.ACTIVITY);
+			case PARK -> themes.contains(DateTheme.WALK_OUTDOOR);
+			case ETC -> false;
+		};
+	}
+
+	private static List<PlaceCategoryGroup> allowedGroupsForThemes(Set<DateTheme> themes) {
+		if (themes.isEmpty() || themes.contains(DateTheme.ANYWHERE)) {
+			return List.of(
+					PlaceCategoryGroup.RESTAURANT,
+					PlaceCategoryGroup.CAFE,
+					PlaceCategoryGroup.EXHIBITION,
+					PlaceCategoryGroup.ACTIVITY,
+					PlaceCategoryGroup.PARK);
+		}
+		List<PlaceCategoryGroup> groups = new ArrayList<>();
+		if (themes.contains(DateTheme.FOOD_TOUR)) {
+			groups.add(PlaceCategoryGroup.RESTAURANT);
+		}
+		if (themes.contains(DateTheme.CAFE)) {
+			groups.add(PlaceCategoryGroup.CAFE);
+		}
+		if (themes.contains(DateTheme.EXHIBITION)) {
+			groups.add(PlaceCategoryGroup.EXHIBITION);
+		}
+		if (themes.contains(DateTheme.ACTIVITY)) {
+			groups.add(PlaceCategoryGroup.ACTIVITY);
+		}
+		if (themes.contains(DateTheme.WALK_OUTDOOR)) {
+			groups.add(PlaceCategoryGroup.PARK);
+		}
+		return groups;
 	}
 
 	private static boolean isIndoorMoodRequested(List<String> moodKeywords) {
@@ -818,8 +981,7 @@ public class CourseService {
 			if (!placeMap.containsKey(item.placeId())) {
 				throw new BusinessException(
 						ErrorCode.NOT_FOUND,
-						"존재하지 않는 장소 ID가 포함되어 있습니다: " + item.placeId()
-				);
+						"존재하지 않는 장소 ID가 포함되어 있습니다: " + item.placeId());
 			}
 		}
 
@@ -840,8 +1002,7 @@ public class CourseService {
 				Place nextPlace = placeMap.get(sortedItems.get(i + 1).placeId());
 				if (reqItem.travelMinutesToNext() != null && reqItem.travelMinutesToNext() > 0) {
 					travel = reqItem.travelMinutesToNext();
-				}
-				else {
+				} else {
 					travel = estimateWalkingMinutes(currentPlace, nextPlace);
 				}
 			}
@@ -870,11 +1031,11 @@ public class CourseService {
 				from.getLatitude(),
 				from.getLongitude(),
 				to.getLatitude(),
-				to.getLongitude()
-		);
+				to.getLongitude());
 	}
 
-	private static int estimateWalkingMinutesFromCoords(double lat1Deg, double lon1Deg, double lat2Deg, double lon2Deg) {
+	private static int estimateWalkingMinutesFromCoords(double lat1Deg, double lon1Deg, double lat2Deg,
+			double lon2Deg) {
 		double dLat = Math.toRadians(lat2Deg - lat1Deg);
 		double dLon = Math.toRadians(lon2Deg - lon1Deg);
 		double lat1 = Math.toRadians(lat1Deg);
@@ -916,7 +1077,6 @@ public class CourseService {
 	private record PreparedStops(
 			List<CoursePlace> coursePlaces,
 			int totalEstimatedCost,
-			int totalDurationMinutes
-	) {
+			int totalDurationMinutes) {
 	}
 }

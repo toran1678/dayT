@@ -303,7 +303,7 @@ public class DefaultKakaoLocalClient implements KakaoLocalClient {
 		));
 	}
 
-	private static PlaceCategoryGroup mapCategoryGroup(
+	static PlaceCategoryGroup mapCategoryGroup(
 			String groupCode,
 			String categoryName,
 			PlaceCategoryGroup preferredGroup
@@ -349,7 +349,7 @@ public class DefaultKakaoLocalClient implements KakaoLocalClient {
 		return PlaceCategoryGroup.ETC;
 	}
 
-	private static FoodCategory inferFoodCategory(String categoryName) {
+	static FoodCategory inferFoodCategory(String categoryName) {
 		if (categoryName == null) return FoodCategory.ETC;
 		// 동남아/아시안/이색 퓨전은 ETC(그 외)로 최우선 분기하여 타 카테고리(일식/양식 등)로의 오분류 원천 차단
 		if (categoryName.contains("동남아") || categoryName.contains("베트남") || categoryName.contains("태국")
@@ -389,7 +389,7 @@ public class DefaultKakaoLocalClient implements KakaoLocalClient {
 		return FoodCategory.ETC;
 	}
 
-	private static String extractLeafSubCategory(String categoryName) {
+	static String extractLeafSubCategory(String categoryName) {
 		if (categoryName == null || categoryName.isBlank()) return null;
 		String[] parts = categoryName.split(">");
 		String leaf = parts[parts.length - 1].trim();

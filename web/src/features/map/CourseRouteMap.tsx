@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   Coffee,
+  Crosshair,
   ExternalLink,
   Landmark,
   Loader2,
@@ -42,6 +43,7 @@ import {
   estimateWalkingRoute,
   formatDistanceKo,
 } from "./geo-utils";
+import { requestUserLocation } from "./geolocation";
 import {
   DAYT_MAP_THEMES,
   getConfiguredGoogleMapsApiKey,
@@ -493,6 +495,30 @@ export function CourseRouteMap({
     lng: defaultAnchorCenter.centerLng,
   }));
   const lastKnownAnchorRef = useRef<string>(currentAnchorKey);
+  const hasUserInteractedMapRef = useRef(false);
+  const [isLocatingUser, setIsLocatingUser] = useState(false);
+
+  // If no searchAnchor and no course stops exist (e.g. empty CourseBuilder map), center on user's current location
+  useEffect(() => {
+    if (searchAnchor || stops.length > 0) return;
+    let active = true;
+    void requestUserLocation().then((coords) => {
+      if (!active || !coords || hasUserInteractedMapRef.current) return;
+      setCurrentViewport((prev) => ({
+        centerLat: coords.lat,
+        centerLng: coords.lng,
+        zoom: prev.zoom,
+      }));
+      setSettledCenter({ lat: coords.lat, lng: coords.lng });
+      setGoogleView((prev) => ({ ...prev, lat: coords.lat, lng: coords.lng }));
+      if (mapMode === "google" && mapInstanceRef.current) {
+        mapInstanceRef.current.setCenter({ lat: coords.lat, lng: coords.lng });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [searchAnchor, stops.length, mapMode]);
 
   // Only update map center when user explicitly searches a brand new area via search bar, preserving user zoom
   useEffect(() => {
@@ -839,6 +865,7 @@ export function CourseRouteMap({
     if (targetEl.closest("button, a")) {
       return;
     }
+    hasUserInteractedMapRef.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragTotalOffsetRef.current = { x: 0, y: 0 };
     setDragPanOffset({ x: 0, y: 0 });
@@ -1967,6 +1994,7 @@ export function CourseRouteMap({
   );
 
   function handleResetFit() {
+    hasUserInteractedMapRef.current = true;
     setSelectedContext(null);
     if (mapMode === "google" && mapInstanceRef.current && window.google?.maps) {
       if (stops.length === 0) {
@@ -1998,6 +2026,44 @@ export function CourseRouteMap({
       return;
     }
     setCurrentViewport(defaultAnchorCenter);
+  }
+
+  async function handleMoveToCurrentLocation() {
+    hasUserInteractedMapRef.current = true;
+    setSelectedContext(null);
+    setIsLocatingUser(true);
+    const coords = await requestUserLocation({ forceRefresh: true });
+    setIsLocatingUser(false);
+    if (!coords) return;
+
+    if (mapMode === "google" && mapInstanceRef.current) {
+      mapInstanceRef.current.panTo({ lat: coords.lat, lng: coords.lng });
+      if ((mapInstanceRef.current.getZoom() ?? 15) < 15) {
+        mapInstanceRef.current.setZoom(15);
+      }
+      setGoogleView((prev) => ({
+        lat: coords.lat,
+        lng: coords.lng,
+        zoom: Math.max(prev.zoom, 15),
+      }));
+    } else {
+      commitViewport(
+        {
+          centerLat: coords.lat,
+          centerLng: coords.lng,
+          zoom: Math.max(viewportRef.current.zoom, 15),
+        },
+        true,
+      );
+    }
+
+    if (onSearchInArea) {
+      onSearchInArea({
+        latitude: coords.lat,
+        longitude: coords.lng,
+        areaHint: "내 현재 위치",
+      });
+    }
   }
 
   const handleFocusStation = useCallback(
@@ -2679,6 +2745,20 @@ export function CourseRouteMap({
               <Minus className="h-4.5 w-4.5" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => void handleMoveToCurrentLocation()}
+            title="내 현재 위치로 이동"
+            aria-label="내 현재 위치로 이동"
+            className="flex h-9 w-9 items-center justify-center rounded-2xl border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
+          >
+            {isLocatingUser ? (
+              <Loader2 className="h-4.5 w-4.5 animate-spin text-primary" />
+            ) : (
+              <Crosshair className="h-4.5 w-4.5" />
+            )}
+          </button>
 
           <button
             type="button"

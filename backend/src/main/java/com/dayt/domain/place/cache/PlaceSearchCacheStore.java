@@ -17,9 +17,11 @@ public class PlaceSearchCacheStore {
 	private static final String SEARCH_KEY_PREFIX = "dayt:places:search:";
 	private static final String SYNC_KEY_PREFIX = "dayt:places:synced:";
 	private static final String GOOGLE_PRICE_KEY_PREFIX = "dayt:places:gprice:";
+	private static final String NAVER_QUALITY_KEY_PREFIX = "dayt:places:naverq:";
 	private static final Duration SEARCH_TTL = Duration.ofMinutes(10);
 	private static final Duration SYNC_TTL = Duration.ofMinutes(30);
 	private static final Duration GOOGLE_PRICE_CHECK_TTL = Duration.ofHours(24);
+	private static final Duration NAVER_QUALITY_CHECK_TTL = Duration.ofHours(24);
 
 	private final StringRedisTemplate redisTemplate;
 	private final ObjectMapper objectMapper;
@@ -73,6 +75,20 @@ public class PlaceSearchCacheStore {
 			return;
 		}
 		redisTemplate.opsForValue().set(GOOGLE_PRICE_KEY_PREFIX + placeId, "1", GOOGLE_PRICE_CHECK_TTL);
+	}
+
+	public boolean isNaverQualityChecked(Long placeId) {
+		if (placeId == null) {
+			return true;
+		}
+		return Boolean.TRUE.equals(redisTemplate.hasKey(NAVER_QUALITY_KEY_PREFIX + placeId));
+	}
+
+	public void markNaverQualityChecked(Long placeId) {
+		if (placeId == null) {
+			return;
+		}
+		redisTemplate.opsForValue().set(NAVER_QUALITY_KEY_PREFIX + placeId, "1", NAVER_QUALITY_CHECK_TTL);
 	}
 }
 

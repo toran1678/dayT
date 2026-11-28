@@ -207,3 +207,42 @@ def test_course_generate_empty_candidates_returns_400_error_contract() -> None:
     body = response.json()
     assert body["code"] == "INVALID_INPUT"
     assert "timestamp" in body
+
+
+def test_course_generate_strictly_filters_selected_themes_and_excludes_unrequested_festivals() -> None:
+    class FallbackGemini:
+        is_configured = False
+
+    app.dependency_overrides[get_course_generate_service] = (
+        lambda: CourseGenerateService(gemini=FallbackGemini())  # type: ignore[arg-type]
+    )
+    try:
+        festival_cand = _sample_candidate(201, "성수 거리 축제", "EXHIBITION", 37.5442, 127.0541, 0)
+        festival_cand["externalProvider"] = "TOUR_API"
+        festival_cand["subCategory"] = "축제·행사"
+        festival_cand["eventStartDate"] = "2026-01-01"
+        festival_cand["eventEndDate"] = "2026-12-31"
+
+        payload = {
+            "condition": {
+                "regionKeyword": "성수역",
+                "targetDate": "2026-11-28",
+                "themeTags": ["감성 카페", "전시·문화"],
+                "foodCategories": ["일식"],
+                "budgetPerPerson": 30000,
+                "timeSlot": "HALF_DAY",
+            },
+            "candidatePlaces": [
+                festival_cand,
+                _sample_candidate(202, "성수 카츠", "RESTAURANT", 37.5440, 127.0550, 18000),
+                _sample_candidate(203, "서울숲 공원", "PARK", 37.5443, 127.0374, 0),
+                _sample_candidate(204, "성수 로스터리", "CAFE", 37.5449, 127.0523, 10000),
+                _sample_candidate(205, "미디어 전시관", "EXHIBITION", 37.5469, 127.0449, 15000),
+            ],
+        }
+        response = client.post("/internal/ai/v1/courses/generate", json=payload)
+        assert response.status_code == 200
+        selected_ids = {p["place"]["id"] for p in response.json()["places"]}
+        assert selected_ids == {204, 205}
+    finally:
+        app.dependency_overrides.clear()

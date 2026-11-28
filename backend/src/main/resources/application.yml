@@ -73,6 +73,10 @@ dayt:
   google-places:
     api-key: ${GOOGLE_PLACES_API_KEY:}
     enabled: ${GOOGLE_PLACES_ENABLED:true}
+  naver:
+    client-id: ${NAVER_CLIENT_ID:}
+    client-secret: ${NAVER_CLIENT_SECRET:}
+    enabled: ${NAVER_SEARCH_ENABLED:true}
   tour-api:
     service-key: ${TOUR_API_SERVICE_KEY:}
 

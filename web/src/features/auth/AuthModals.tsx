@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Check, Loader2, LogOut, X } from "lucide-react";
 import { ApiError } from "@/shared/api/client";
 import type { OAuthProvider } from "@/shared/api/types";
+import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import { buildOAuthAuthorizeUrl } from "./auth-api";
 import { useAuth } from "./AuthContext";
 
@@ -91,6 +92,7 @@ function hasAnyMissingOAuthKey(): boolean {
 }
 
 function LoginDialog({ onClose }: { onClose: () => void }) {
+  useModalScrollLock(true);
   const { loginWithOAuth } = useAuth();
   const [devSeed, setDevSeed] = useState<DevSeedPreset>("dayt");
   const [loadingProvider, setLoadingProvider] = useState<OAuthProvider | null>(
@@ -233,6 +235,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
 }
 
 function ProfileDialog({ onClose }: { onClose: () => void }) {
+  useModalScrollLock(true);
   const { user, updateProfile, logout } = useAuth();
   const [nickname, setNickname] = useState(user?.nickname ?? "");
   const [profileImageUrl, setProfileImageUrl] = useState(

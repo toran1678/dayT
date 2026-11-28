@@ -1,6 +1,8 @@
 package com.dayt.domain.place.service;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,6 +20,9 @@ import com.dayt.domain.place.client.GooglePlacesPriceClient.GooglePriceResult;
 import com.dayt.domain.place.client.KakaoLocalClient;
 import com.dayt.domain.place.client.KakaoLocalClient.GeoPoint;
 import com.dayt.domain.place.client.KakaoPlaceCandidate;
+import com.dayt.domain.place.client.NaverBlogQualityClient;
+import com.dayt.domain.place.client.NaverBlogQualityClient.NaverLocalSpot;
+import com.dayt.domain.place.client.NaverBlogQualityClient.NaverQualityResult;
 import com.dayt.domain.place.dto.FoodRecommendationResponse;
 import com.dayt.domain.place.dto.PlaceDetailResponse;
 import com.dayt.domain.place.dto.PlaceSearchListResponse;
@@ -62,6 +67,7 @@ public class PlaceService {
 	private final PlaceQueryRepository placeQueryRepository;
 	private final KakaoLocalClient kakaoLocalClient;
 	private final GooglePlacesPriceClient googlePlacesPriceClient;
+	private final NaverBlogQualityClient naverBlogQualityClient;
 	private final PlaceSearchCacheStore cacheStore;
 	private final AiServiceClient aiServiceClient;
 
@@ -77,6 +83,35 @@ public class PlaceService {
 			Boolean isIndoor,
 			int page,
 			int size
+	) {
+		return searchPlaces(
+				keyword,
+				latitude,
+				longitude,
+				radiusMeters,
+				categoryGroup,
+				foodCategory,
+				maxPricePerPerson,
+				isIndoor,
+				page,
+				size,
+				false
+		);
+	}
+
+	@Transactional
+	public PlaceSearchListResponse searchPlaces(
+			String keyword,
+			Double latitude,
+			Double longitude,
+			int radiusMeters,
+			PlaceCategoryGroup categoryGroup,
+			FoodCategory foodCategory,
+			Integer maxPricePerPerson,
+			Boolean isIndoor,
+			int page,
+			int size,
+			boolean excludeFestivals
 	) {
 		if (radiusMeters < 100 || radiusMeters > 10000) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "검색 반경(radiusMeters)은 100m 이상 10,000m 이하여야 합니다.");
@@ -96,7 +131,8 @@ public class PlaceService {
 				maxPricePerPerson,
 				isIndoor,
 				page,
-				size
+				size,
+				excludeFestivals
 		);
 
 		Optional<PlaceSearchListResponse> cached = cacheStore.getCached(cacheKey, PlaceSearchListResponse.class);
@@ -116,6 +152,7 @@ public class PlaceService {
 		}
 
 		syncFromKakaoIfNeeded(normalizedKeyword, resolvedLat, resolvedLng, radiusMeters, categoryGroup, foodCategory);
+		syncFromNaverCommentTopIfNeeded(normalizedKeyword, resolvedLat, resolvedLng, radiusMeters, categoryGroup, foodCategory);
 
 		SearchCriteria criteria = new SearchCriteria(
 				normalizedKeyword,
@@ -127,11 +164,14 @@ public class PlaceService {
 				maxPricePerPerson,
 				isIndoor,
 				page,
-				size
+				size,
+				excludeFestivals
 		);
 
 		List<Place> rawMatches = placeQueryRepository.searchPlaces(criteria);
-		enrichMissingGooglePrices(rawMatches.stream().limit(size).toList());
+		List<Place> visibleSlice = rawMatches.stream().limit(size).toList();
+		enrichMissingGooglePrices(visibleSlice);
+		enrichMissingNaverQuality(visibleSlice);
 
 		List<Place> budgetFiltered = (maxPricePerPerson == null)
 				? rawMatches
@@ -181,6 +221,7 @@ public class PlaceService {
 
 		if (latitude != null && longitude != null) {
 			syncFromKakaoIfNeeded(null, latitude, longitude, 2500, PlaceCategoryGroup.RESTAURANT, targetCategory);
+			syncFromNaverCommentTopIfNeeded(null, latitude, longitude, 2500, PlaceCategoryGroup.RESTAURANT, targetCategory);
 		}
 
 		List<Place> spatialMatches = placeQueryRepository.searchPlaces(new SearchCriteria(
@@ -213,11 +254,18 @@ public class PlaceService {
 		}
 
 		enrichMissingGooglePrices(spatialMatches);
+		enrichMissingNaverQuality(spatialMatches);
 
 		List<PlaceDetailResponse> places = spatialMatches.stream()
 				.filter(p -> budgetPerPerson == null
 						|| p.getAvgPricePerPerson() == null
 						|| p.getAvgPricePerPerson() <= budgetPerPerson)
+				.sorted(Comparator.comparing(
+						(Place p) -> p.getNaverQualityScore() != null
+								? p.getNaverQualityScore()
+								: (p.isNaverCommentTop() ? 55.0 : -1.0),
+						Comparator.reverseOrder()
+				))
 				.limit(6)
 				.map(PlaceDetailResponse::from)
 				.toList();
@@ -316,6 +364,267 @@ public class PlaceService {
 				placeRepository.save(place);
 			});
 		}
+	}
+
+	private void enrichMissingNaverQuality(List<Place> places) {
+		if (!naverBlogQualityClient.isConfigured() || places.isEmpty()) {
+			return;
+		}
+
+		Instant refreshCutoff = Instant.now().minus(Duration.ofDays(7));
+		List<Place> targets = places.stream()
+				.filter(p -> p.getId() != null
+						&& p.getCategoryGroup() != PlaceCategoryGroup.PARK
+						&& p.getEventStartDate() == null
+						&& p.getEventEndDate() == null
+						&& (p.getNaverCheckedAt() == null || p.getNaverCheckedAt().isBefore(refreshCutoff))
+						&& !cacheStore.isNaverQualityChecked(p.getId()))
+				.limit(15)
+				.toList();
+
+		if (targets.isEmpty()) {
+			return;
+		}
+
+		record NaverTask(Place place, CompletableFuture<Optional<NaverQualityResult>> future) {
+		}
+
+		List<NaverTask> tasks = targets.stream()
+				.map(place -> {
+					String name = place.getName();
+					String address = place.getAddress();
+					PlaceCategoryGroup group = place.getCategoryGroup();
+					CompletableFuture<Optional<NaverQualityResult>> future = CompletableFuture
+							.supplyAsync(
+									() -> naverBlogQualityClient.evaluatePlaceQuality(name, address, group),
+									PRICE_ENRICH_EXECUTOR
+							)
+							.completeOnTimeout(Optional.empty(), 2600, TimeUnit.MILLISECONDS)
+							.exceptionally(ex -> Optional.empty());
+					return new NaverTask(place, future);
+				})
+				.toList();
+
+		Instant now = Instant.now();
+		for (NaverTask task : tasks) {
+			Optional<NaverQualityResult> qualityOpt = task.future().join();
+			Place place = task.place();
+			cacheStore.markNaverQualityChecked(place.getId());
+			qualityOpt.ifPresent(result -> {
+				place.applyNaverQualityMetrics(
+						result.blogTotal(),
+						result.sponsoredRatio(),
+						result.recentRatio(),
+						result.qualityScore(),
+						now
+				);
+				placeRepository.save(place);
+			});
+		}
+	}
+
+	private void syncFromNaverCommentTopIfNeeded(
+			String keyword,
+			Double latitude,
+			Double longitude,
+			int radiusMeters,
+			PlaceCategoryGroup categoryGroup,
+			FoodCategory foodCategory
+	) {
+		if (!naverBlogQualityClient.isConfigured()) {
+			return;
+		}
+		if (categoryGroup == PlaceCategoryGroup.PARK || categoryGroup == PlaceCategoryGroup.ETC) {
+			return;
+		}
+
+		String areaKeyword = resolveAreaKeywordForNaverLocal(keyword, latitude, longitude, radiusMeters);
+		if (areaKeyword == null || areaKeyword.isBlank()) {
+			return;
+		}
+
+		String syncKey = "navertop:%s:%s:%s:%s:%s".formatted(
+				areaKeyword.toLowerCase(Locale.ROOT),
+				roundCoord(latitude),
+				roundCoord(longitude),
+				categoryGroup != null ? categoryGroup.name() : "ALL",
+				foodCategory != null ? foodCategory.name() : "ALL"
+		);
+
+		if (cacheStore.isRecentlySynced(syncKey)) {
+			return;
+		}
+
+		List<NaverLocalSpot> spots = naverBlogQualityClient.searchPopularSpots(areaKeyword, categoryGroup, foodCategory);
+		int effectiveLimitMeters = Math.max(radiusMeters, 1500) + 600;
+		for (NaverLocalSpot spot : spots) {
+			if (latitude != null && longitude != null
+					&& distanceMeters(latitude, longitude, spot.latitude(), spot.longitude()) > effectiveLimitMeters) {
+				continue;
+			}
+			upsertNaverLocalSpot(spot, areaKeyword);
+		}
+		if (!spots.isEmpty()) {
+			cacheStore.markSynced(syncKey);
+		}
+	}
+
+	private String resolveAreaKeywordForNaverLocal(
+			String keyword,
+			Double latitude,
+			Double longitude,
+			int radiusMeters
+	) {
+		if (keyword != null && !keyword.isBlank()) {
+			return keyword.trim();
+		}
+		if (latitude == null || longitude == null) {
+			return null;
+		}
+		List<Place> nearby = placeQueryRepository.searchPlaces(new SearchCriteria(
+				null,
+				latitude,
+				longitude,
+				Math.min(Math.max(radiusMeters, 500), 3000),
+				null,
+				null,
+				null,
+				null,
+				0,
+				5,
+				true
+		));
+		for (Place candidate : nearby) {
+			String token = extractNeighborhoodKeyword(candidate.getAddress());
+			if (token != null) {
+				return token;
+			}
+			if (candidate.getRegionKeyword() != null && !candidate.getRegionKeyword().isBlank()) {
+				return candidate.getRegionKeyword().trim();
+			}
+		}
+		return null;
+	}
+
+	private void upsertNaverLocalSpot(NaverLocalSpot spot, String areaKeyword) {
+		List<Place> nearbySameSpots = placeQueryRepository.searchPlaces(new SearchCriteria(
+				null,
+				spot.latitude(),
+				spot.longitude(),
+				200,
+				null,
+				null,
+				null,
+				null,
+				0,
+				20,
+				true
+		));
+
+		for (Place existing : nearbySameSpots) {
+			if (isSamePlaceName(existing.getName(), spot.name())) {
+				existing.markNaverCommentTop();
+				placeRepository.save(existing);
+				return;
+			}
+		}
+
+		Optional<Place> existingNaverOpt = placeRepository.findByExternalProviderAndExternalPlaceId(
+				ExternalPlaceProvider.NAVER,
+				spot.externalPlaceId()
+		);
+		if (existingNaverOpt.isPresent()) {
+			Place existing = existingNaverOpt.get();
+			existing.markNaverCommentTop();
+			existing.refreshBasicMetadata(
+					spot.name(),
+					spot.address(),
+					areaKeyword,
+					spot.latitude(),
+					spot.longitude(),
+					spot.phone(),
+					spot.placeUrl()
+			);
+			placeRepository.save(existing);
+			return;
+		}
+
+		Place created = Place.builder()
+				.externalProvider(ExternalPlaceProvider.NAVER)
+				.externalPlaceId(spot.externalPlaceId())
+				.name(spot.name())
+				.categoryGroup(spot.categoryGroup())
+				.foodCategory(spot.foodCategory())
+				.subCategory(spot.subCategory())
+				.address(spot.address())
+				.regionKeyword(areaKeyword)
+				.latitude(spot.latitude())
+				.longitude(spot.longitude())
+				.phone(spot.phone())
+				.placeUrl(spot.placeUrl())
+				.avgPricePerPerson(spot.categoryGroup() == PlaceCategoryGroup.PARK ? 0 : null)
+				.isIndoor(spot.categoryGroup() != PlaceCategoryGroup.PARK)
+				.hashtags(spot.subCategory() != null
+						? List.of("네이버인기", spot.subCategory())
+						: List.of("네이버인기"))
+				.recommendedMenus(List.of())
+				.aiSummary(spot.summary())
+				.build();
+		created.markNaverCommentTop();
+		placeRepository.save(created);
+	}
+
+	private static boolean isSamePlaceName(String existingName, String candidateName) {
+		String a = normalizeNameForMatch(existingName);
+		String b = normalizeNameForMatch(candidateName);
+		if (a.isEmpty() || b.isEmpty()) {
+			return false;
+		}
+		if (a.equals(b)) {
+			return true;
+		}
+		return Math.min(a.length(), b.length()) >= 3 && (a.contains(b) || b.contains(a));
+	}
+
+	private static String normalizeNameForMatch(String name) {
+		if (name == null) {
+			return "";
+		}
+		String stripped = name.replaceAll("\\s+[^\\s]+점$", "").trim();
+		return stripped.replaceAll("[^0-9a-zA-Z가-힣]", "").toLowerCase(Locale.ROOT);
+	}
+
+	private static String extractNeighborhoodKeyword(String address) {
+		if (address == null || address.isBlank()) {
+			return null;
+		}
+		String[] parts = address.trim().split("\\s+");
+		String gu = null;
+		String dong = null;
+		for (String part : parts) {
+			if ((part.endsWith("구") || part.endsWith("군")) && gu == null) {
+				gu = part;
+			}
+			else if ((part.endsWith("동") || part.endsWith("읍") || part.endsWith("면"))
+					&& !part.endsWith("특별시") && !part.endsWith("광역시")) {
+				dong = part.replaceFirst("\\d+가$", "");
+				break;
+			}
+		}
+		if (gu != null && dong != null) {
+			return gu + " " + dong;
+		}
+		return dong != null ? dong : gu;
+	}
+
+	private static double distanceMeters(double lat1, double lng1, double lat2, double lng2) {
+		double r = 6371000.0;
+		double dLat = Math.toRadians(lat2 - lat1);
+		double dLng = Math.toRadians(lng2 - lng1);
+		double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+				+ Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+				* Math.sin(dLng / 2) * Math.sin(dLng / 2);
+		return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 	}
 
 	private Optional<GeoPoint> resolveKeywordAnchor(String keyword) {
@@ -474,9 +783,10 @@ public class PlaceService {
 			Integer maxPricePerPerson,
 			Boolean isIndoor,
 			int page,
-			int size
+			int size,
+			boolean excludeFestivals
 	) {
-		return "%s:%s:%s:%d:%s:%s:%s:%s:%d:%d".formatted(
+		return "%s:%s:%s:%d:%s:%s:%s:%s:%d:%d:%s".formatted(
 				keyword != null ? keyword.toLowerCase(Locale.ROOT) : "_",
 				roundCoord(latitude),
 				roundCoord(longitude),
@@ -486,7 +796,8 @@ public class PlaceService {
 				maxPricePerPerson != null ? maxPricePerPerson : "_",
 				isIndoor != null ? isIndoor : "_",
 				page,
-				size
+				size,
+				excludeFestivals ? "nf" : "all"
 		);
 	}
 

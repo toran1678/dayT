@@ -32,6 +32,7 @@ import {
   type SubwayStationHint,
 } from "@/features/places/subway-search-data";
 import { ApiError } from "@/shared/api/client";
+import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import type {
   CourseRecommendationPreview,
   DateTheme,
@@ -120,6 +121,7 @@ export function AiCourseRecommendModal({
   onSaveDirectly,
   onClose,
 }: AiCourseRecommendModalProps) {
+  useModalScrollLock(true);
   const { user, openLoginModal, authenticatedFetch } = useAuth();
 
   const [regionKeyword, setRegionKeyword] = useState("");
@@ -169,6 +171,9 @@ export function AiCourseRecommendModal({
   const [isSavingDirect, setIsSavingDirect] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const hasFoodTheme =
+    selectedThemes.includes("맛집 투어") || selectedThemes.includes("어디든");
+
   function toggleTheme(theme: DateTheme) {
     setSelectedThemes((prev) =>
       prev.includes(theme)
@@ -180,6 +185,15 @@ export function AiCourseRecommendModal({
   }
 
   function toggleFood(food: FoodCategory) {
+    if (!hasFoodTheme) {
+      setSelectedThemes((prev) =>
+        prev.includes("맛집 투어") ? prev : [...prev, "맛집 투어"],
+      );
+      setSelectedFoods((prev) =>
+        prev.includes(food) ? prev : [...prev, food],
+      );
+      return;
+    }
     setSelectedFoods((prev) =>
       prev.includes(food) ? prev.filter((f) => f !== food) : [...prev, food],
     );
@@ -212,7 +226,7 @@ export function AiCourseRecommendModal({
         radiusKm,
         targetDate: targetDate ? targetDate : null,
         themeTags: selectedThemes,
-        foodCategories: selectedFoods,
+        foodCategories: hasFoodTheme ? selectedFoods : [],
         budgetPerPerson: isUnlimitedBudget ? 0 : sliderBudget,
         timeSlot,
         moodKeywords: selectedMoods,
@@ -615,12 +629,23 @@ export function AiCourseRecommendModal({
 
           {/* 3. Food Preferences */}
           <div className="space-y-2 border-t border-line/70 pt-5">
-            <span className="block text-xs font-extrabold text-foreground">
-              4. 선호하는 식사 메뉴 (선택)
-            </span>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="block text-xs font-extrabold text-foreground">
+                4. 선호하는 식사 메뉴 (선택)
+              </span>
+              {!hasFoodTheme && (
+                <span className="text-[11px] font-medium text-muted">
+                  &apos;맛집 투어&apos; 또는 &apos;어디든&apos; 테마 선택 시 반영
+                </span>
+              )}
+            </div>
+            <div
+              className={`flex flex-wrap gap-1.5 transition-opacity ${
+                hasFoodTheme ? "" : "opacity-60"
+              }`}
+            >
               {FOODS.map((food) => {
-                const active = selectedFoods.includes(food);
+                const active = hasFoodTheme && selectedFoods.includes(food);
                 return (
                   <button
                     key={food}

@@ -110,6 +110,24 @@ public class Place extends BaseTimeEntity {
 	@Column(name = "ai_enriched_at")
 	private Instant aiEnrichedAt;
 
+	@Column(name = "naver_blog_total")
+	private Integer naverBlogTotal;
+
+	@Column(name = "naver_sponsored_ratio")
+	private Double naverSponsoredRatio;
+
+	@Column(name = "naver_quality_score")
+	private Double naverQualityScore;
+
+	@Column(name = "naver_recent_ratio")
+	private Double naverRecentRatio;
+
+	@Column(name = "naver_comment_top", nullable = false)
+	private boolean naverCommentTop;
+
+	@Column(name = "naver_checked_at")
+	private Instant naverCheckedAt;
+
 	@Builder
 	private Place(
 			ExternalPlaceProvider externalProvider,
@@ -249,6 +267,39 @@ public class Place extends BaseTimeEntity {
 			updated.add(rangeHashtag);
 			updated.addAll(this.hashtags);
 			this.hashtags = updated.size() > 6 ? new ArrayList<>(updated.subList(0, 6)) : updated;
+		}
+	}
+
+	public void applyNaverQualityMetrics(
+			int blogTotal,
+			double sponsoredRatio,
+			double qualityScore,
+			Instant checkedAt
+	) {
+		applyNaverQualityMetrics(blogTotal, sponsoredRatio, 0.0, qualityScore, checkedAt);
+	}
+
+	public void applyNaverQualityMetrics(
+			int blogTotal,
+			double sponsoredRatio,
+			double recentRatio,
+			double qualityScore,
+			Instant checkedAt
+	) {
+		this.naverBlogTotal = Math.max(0, blogTotal);
+		this.naverSponsoredRatio = Math.max(0.0, Math.min(1.0, sponsoredRatio));
+		this.naverRecentRatio = Math.max(0.0, Math.min(1.0, recentRatio));
+		double boosted = this.naverCommentTop ? qualityScore + 12.0 : qualityScore;
+		this.naverQualityScore = Math.max(0.0, Math.min(100.0, boosted));
+		this.naverCheckedAt = checkedAt;
+	}
+
+	public void markNaverCommentTop() {
+		if (!this.naverCommentTop) {
+			this.naverCommentTop = true;
+			if (this.naverQualityScore != null) {
+				this.naverQualityScore = Math.min(100.0, this.naverQualityScore + 12.0);
+			}
 		}
 	}
 

@@ -6,13 +6,16 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **축제 클러스터 파티 SVG 아이콘 컬러 채우기 및 숫자 텍스트 검정색 전환 완료**
+- **현재 단계**: **네이버 지역 검색(`sort=comment`) 상권 핵심 매장 우선 수집 + 네이버 블로그(`display=60`·`postdate` 최근성·협찬/동명이인 보정) 품질 스코어링 고도화 완료**
 - **현재 상태**: 
-  - `CourseRouteMap.tsx`:
-    - 행사·축제 클러스터 숫자 뱃지의 선(라인)만 있던 파티 포퍼 SVG 아이콘을 생생한 핑크 컬러로 채우고(`fill-pink-500 text-pink-600`), 우측의 개수 숫자 텍스트를 또렷한 검정색(`text-zinc-900 font-black`)으로 변경하여 핀 및 지도 요소와 시각적 조화 극대화.
-    - 지도 하단 상세 카드에서 행사·축제 선택 시 긴 제목/날짜/버튼들로 인해 "행사·"와 "축제 안내", 날짜가 어색하게 줄바꿈되던 문제를 `whitespace-nowrap`과 `min-w-0 flex-1` 기반 전용 뱃지(`[🎉 행사·축제] 11-14 ~ 12-06`) 및 컴팩트 버튼 배치(`rounded-lg` 적용)로 완벽히 해결.
-  - 전체 모달 및 팝오버 (`ExploreClientView`, `AiCourseRecommendModal`, `PlacePickerModal`, `LocationPinPickerModal`, `AuthModals`, `DatePickerField`):
-    - 레퍼런스 스타일에 맞춰 모달 외곽 테두리를 각지면서 살짝만 둥근 **`rounded-lg` (8px)**로 일괄 적용.
+  - `V7__add_place_naver_recency_and_comment_top.sql` & `Place.java`:
+    - `places` 테이블에 최근 180일 블로그 비율(`naver_recent_ratio`) 및 네이버 지역 `sort=comment` 상위 선정 여부(`naver_comment_top`) 컬럼 추가, 상위 매장 `+12.0` 가산점(`100.0` 상한) 적용.
+  - `NaverBlogQualityClient.java` & `DefaultNaverBlogQualityClient.java`:
+    - `/v1/search/local.json` (`display=5`, `sort=comment`) 연동으로 WGS84 정수 좌표(`mapx`/`mapy ÷ 10^7`) 기반 상권별 댓글·리뷰 상위 핵심 매장을 능동 수집 (`searchPopularSpots`).
+    - `/v1/search/blog.json` 표본을 `30 → 60`으로 확대하고, 쿼리에 `동/읍/면 → 도로명 → 구/군/시` 순의 좁은 지역 토큰 및 3글자 이하 짧은 상호명 업종 힌트 적용, `postdate` 기반 최근 180일 활동성 보정 계수(`recencyMultiplier`) 반영(주관적 키워드 가점 없음).
+  - `PlaceService.java` & `PlaceQueryRepository.java` & `CourseService.java`:
+    - 장소 검색(`searchPlaces`)·음식 추천(`recommendFoods`) 시 네이버 `sort=comment` 상위 매장을 DB 기존 카카오 장소와 병합(반경 200m 내 상호 유사 매칭) 또는 신규(`NAVER`) 저장하고, 검색·코스 후보·음식 추천 정렬 우선순위에 반영.
+  - 이전 작업(`useModalScrollLock.ts`, `globals.css`, `PlaceQueryRepository.excludeFestivals` 등)도 정상 유지됨.
 
 ---
 
@@ -57,6 +60,36 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (네이버 지역 검색 `sort=comment` 핵심 매장 수집 & 블로그 `display=60`·`postdate` 최근성 고도화)
+- **DB·엔티티 확장 (`V7__add_place_naver_recency_and_comment_top.sql`, `Place.java`)**:
+  - `naver_recent_ratio`, `naver_comment_top` 컬럼 및 부분 인덱스 추가, `naverCommentTop` 매장 `+12.0` 품질 가산점(상한 100.0) 로직 구현.
+- **네이버 지역·블로그 검색 API v1 고도화 (`NaverBlogQualityClient.java`, `DefaultNaverBlogQualityClient.java`)**:
+  - `/v1/search/local.json` (`sort=comment`, `display=5`)로 상권별 핵심 매장을 수집하고 WGS84 정수 좌표(`mapx`/`mapy ÷ 10^7`)를 파싱해 장소 엔티티로 변환.
+  - `/v1/search/blog.json` 표본을 `60`건으로 확대하고, 좁은 `동`/`도로명` 쿼리·짧은 상호명 업종 힌트·주소 앵커 동시 출현 필터링·`postdate` 기반 최근 180일 활동성 보정 적용.
+- **수집·랭킹 연동 및 검증 (`PlaceService.java`, `PlaceQueryRepository.java`, `CourseService.java`, `DefaultNaverBlogQualityClientTest.java`)**:
+  - `searchPlaces` 및 `recommendFoods`에 Redis 캐시 기반 `sort=comment` 동기화·중복 병합 연동, `PlaceQueryRepository`와 `CourseService` 후보 정렬에 반영.
+  - `DefaultNaverBlogQualityClientTest`, `PlaceIntegrationTest`, `CourseIntegrationTest` Gradle 테스트 통과.
+
+### 2026-11-29 (모달 스크롤 잠금 & Chrome 스크롤바 완성 · 전시/축제 DB 조회 분리 · 네이버 블로그 검색 API 품질 스코어링 구현)
+- **모달 오픈 시 바깥 스크롤 잠금 & 우측 스크롤바 숨김 (`useModalScrollLock.ts`, `globals.css`, 전체 모달)**:
+  - 중첩 모달까지 지원하는 참조 카운터 기반 `useModalScrollLock` 적용 및 `padding-right` 보정으로 모달 열림 시 배경 스크롤 차단·루트 스크롤바 완전 숨김.
+  - Chromium에서 `scrollbar-width: thin`이 `::-webkit-scrollbar`를 덮어써 화살표가 남던 문제를 `@supports not selector(::-webkit-scrollbar)`로 분리해 순수 미니멀 `7px` 스크롤바 적용.
+- **전시·축제 DB 쿼리 분리 (`PlaceQueryRepository.java`, `ExploreClientView.tsx`)**:
+  - `전시·문화` 테마 조회 시 `excludeFestivals` 조건으로 DB 조회 단계부터 행사·축제(`event_start_date`/`event_end_date` 존재) 혼입 차단.
+- **네이버 블로그 API v1 리뷰 규모 & 협찬 필터링 스코어링 (`DefaultNaverBlogQualityClient.java`, `V6`, `PlaceService.java`, `CourseService.java`)**:
+  - 네이버 블로그 검색 API(`/v1/search/blog.json`, `display=30`)로 `total`과 표본 30건의 상호 일치율·협찬/체험단 비율을 분석해 `naver_quality_score` 산출(주관적 키워드 우대 없음).
+  - Virtual Thread 병렬 조회 + Redis 24h/DB 7d 캐싱 후 `CourseService` 후보 우선 선별 및 `PlaceService.recommendFoods` 정렬에 적용.
+
+### 2026-11-28 (현재 위치 기반 지도·핀 꽂기 초기화 · 추천 다중 테마/행사 엄격 필터링 · 심플 페이지 스크롤바 개선)
+- **현재 위치(`navigator.geolocation`) 기반 지도 & 핀 꽂기 초기화 (`geolocation.ts`, `ExploreClientView.tsx`, `CourseRouteMap.tsx`, `LocationPinPickerModal.tsx`)**:
+  - 위치 권한 허용 시 데이트 탐색 지도, 빈 코스 메이커 지도, 맞춤 데이트 코스 설계 `지도에서 핀 꽂기`가 성수역 고정 대신 사용자 현재 위치를 기준으로 자동 열리도록 개선(세션 캐시로 재오픈 시 즉시 반영, 거부 시 성수역 폴백).
+  - 지도 컨트롤에 '내 현재 위치로 이동' 버튼 추가.
+- **맞춤 데이트 코스 테마·행사 엄격 필터링 (`CourseService.java`, `course_generate_service.py`, `AiCourseRecommendModal.tsx`)**:
+  - `행사·축제` 미선택 시 `targetDate`가 있거나 `EXHIBITION` 카테고리 검색 시 행사·축제(`TourAPI`/`eventStartDate` 보유)가 후보에 섞여 추천되던 문제를 차단.
+  - 사용자가 복수 선택한 테마에 해당하는 카테고리만 후보 수집·균등 인터리빙·AI 프롬프트/폴백 조합에 사용하도록 수정하고, `맛집 투어`·`어디든` 미선택 시 기본 식사 메뉴가 끼어들지 않도록 UX 정리.
+- **심플한 우측 페이지 스크롤바 적용 (`globals.css`)**:
+  - `:where(*)` 저특이성 선택자와 `html` 스크롤바 설정으로 라이트/다크 모드 모두에 어울리는 얇고 깔끔한 `8px` 무채색 둥근 스크롤바 적용(모달 내부 숨김 유틸리티 유지).
 
 ### 2026-11-24 (축제 클러스터 파티 SVG 아이콘 컬러 채우기 및 숫자 텍스트 검정색 전환)
 - **CourseRouteMap.tsx 축제 클러스터 뱃지 시각 디자인 정밀 튜닝**:

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check, Loader2, Plus, Search, X } from "lucide-react";
 import { searchPlacesApi } from "@/features/places/places-api";
 import type { PlaceCategoryGroup, PlaceDetail } from "@/shared/api/types";
+import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 
 interface PlacePickerModalProps {
   existingPlaceIds: Set<number>;
@@ -34,6 +35,7 @@ export function PlacePickerModal({
   onAddPlace,
   onClose,
 }: PlacePickerModalProps) {
+  useModalScrollLock(true);
   const [keywordInput, setKeywordInput] = useState(initialKeyword);
   const [appliedKeyword, setAppliedKeyword] = useState(initialKeyword);
   const [category, setCategory] = useState<PlaceCategoryGroup | "ALL">("ALL");

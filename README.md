@@ -16,7 +16,27 @@
 
 ---
 
-## 2. 빠른 시작 (통합 실행 가이드)
+## 2. 현재 추천 · 품질 검증 아키텍처
+
+DayT의 장소 탐색과 AI 맞춤 데이트 코스 추천은 **외부 무료 API 수집 → 네이버 기반 객관적 품질 검증 → 테마 엄격 필터링 → Gemini AI 동선 설계** 4단계로 동작합니다.
+
+1. **다원 장소 수집 및 병합 (`backend/place`)**
+   - **카카오 로컬 API (`DefaultKakaoLocalClient`)**: 역·상권 키워드 및 좌표·반경(`radiusMeters`) 기반 주변 장소 기본 메타데이터 수집(`KAKAO`), PostGIS `ST_DWithin` 반경 조회 및 Redis 캐싱.
+   - **네이버 지역 검색 API (`/v1/search/local.json`, `sort=comment`)**: 상권별 댓글·리뷰 상위 핵심 매장을 우선 수집해 WGS84 좌표(`mapx`/`mapy ÷ 10^7`)를 파싱하고, 반경 `200m` 내 유사 상호의 기존 장소에 `naverCommentTop` 플래그(`+12.0` 가산점)를 병합하거나 `NAVER` 제공자로 신규 저장.
+   - **TourAPI (`TourApiClient`)**: 전국 행사·축제 일정을 DB에 동기화하며, `행사·축제` 테마를 명시 선택한 경우에만 `targetDate` 기준 진행 중인 축제를 추천 후보에 포함(`전시·문화` 단독 조회 시 DB 쿼리 단계 `excludeFestivals`로 혼입 차단).
+2. **블로그 기반 객관적 품질 스코어링 (`DefaultNaverBlogQualityClient`)**
+   - 유료 Google Places 과금 없이 네이버 블로그 검색 API(`/v1/search/blog.json`, `display=60`, `sort=sim`)를 Virtual Thread 병렬 호출 + Redis(24h)/PostgreSQL(7d) 캐싱으로 운영.
+   - **검색 정밀도 보강**: 광역 `구`보다 좁은 **동/읍/면 → 도로명 → 구/군/시** 순으로 지역 토큰을 우선 추출하고, 공백 제외 `3글자 이하` 상호명은 업종 힌트(`맛집`/`카페`/`전시`/`공방`)를 추가하며 지역 앵커 동시 출현 여부로 동명이인 노이즈를 제거.
+   - **점수 산출 기준**: 상호·지역 일치율(`relevanceRatio`)로 실리뷰 수를 보정하고, 표본 60건 내 협찬·체험단·광고 마커 비율(`sponsoredRatio`) 감점 및 `postdate` 기반 **최근 180일 활동성 비율**(`recentRatio`) 보정을 결합해 `naver_quality_score` 산출(주관적 감성 키워드 우대 없음).
+3. **테마 필터링 & 후보 우선순위 선별 (`CourseService`)**
+   - 사용자가 복수 선택한 테마(`DateTheme`)와 음식 카테고리·실내 조건에 부합하는 장소만 엄격 필터링한 뒤, `naverQualityScore` 및 `naverCommentTop` 기준 검증된 상위 풀을 우선 배치하고 상위 풀 내 가벼운 셔플로 코스 다양성을 확보.
+4. **Gemini AI 동선 조합 & 지도 렌더링 (`ai-service`, `web/`)**
+   - **`ai-service` (`gemini-3.8-flash`)**: 검증된 후보 경유지, 1인 예산, 시간대(`HALF_DAY`·`EVENING`·`ALL_DAY`), 무드 키워드를 조합해 최적 이동 동선·예상 2인 비용·체류 시간·방문 팁을 생성(AI 미응답 시 `CourseService` 폴백 동선 생성).
+   - **지도 타일 (`web/`)**: `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`가 유효하면 Google Maps JS API를, 미설정 환경에서는 `/api/map/tiles/[z]/[x]/[y]` 서버 프록시를 통해 OpenStreetMap(선택적 `CARTO_API_KEY` 설정 시 Carto Voyager) 타일을 렌더링.
+
+---
+
+## 3. 빠른 시작 (통합 실행 가이드)
 
 ### 사전 준비 (최초 1회)
 1. 루트 `.env.example`을 복사해 `.env` 파일을 생성하고 API 키 및 포트(`SERVER_PORT`, `AI_SERVER_PORT` 등)를 설정합니다.
@@ -38,7 +58,7 @@
 
 ---
 
-## 3. 주요 문서 바로가기
+## 4. 주요 문서 바로가기
 
 - **기획 요구사항 (PRD)**: [docs/prd.md](./docs/prd.md)
 - **데이터베이스 설계 (PostGIS ERD)**: [docs/erd.md](./docs/erd.md)

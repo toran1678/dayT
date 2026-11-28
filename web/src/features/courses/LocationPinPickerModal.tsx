@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Check, Crosshair, MapPin, Minus, Plus, X } from "lucide-react";
+import { Check, Crosshair, Loader2, LocateFixed, MapPin, Minus, Plus, X } from "lucide-react";
+import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
+import {
+  getCachedUserCoords,
+  requestUserLocation,
+} from "@/features/map/geolocation";
 import {
   clampZoom,
   containerPxToLatLng,
@@ -30,11 +35,13 @@ export function LocationPinPickerModal({
   onSelectLocation,
   onClose,
 }: LocationPinPickerModalProps) {
+  useModalScrollLock(true);
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 600, height: 420 });
 
-  const initialCenterLat = initialLat ?? DEFAULT_MAP_CENTER.lat;
-  const initialCenterLng = initialLng ?? DEFAULT_MAP_CENTER.lng;
+  const cachedUserCoords = initialLat == null || initialLng == null ? getCachedUserCoords() : null;
+  const initialCenterLat = initialLat ?? cachedUserCoords?.lat ?? DEFAULT_MAP_CENTER.lat;
+  const initialCenterLng = initialLng ?? cachedUserCoords?.lng ?? DEFAULT_MAP_CENTER.lng;
 
   const [viewport, setViewport] = useState<MapViewportState>({
     centerLat: initialCenterLat,
@@ -42,13 +49,38 @@ export function LocationPinPickerModal({
     zoom: 14,
   });
 
-  const [pinnedCoord, setPinnedCoord] = useState<{ lat: number; lng: number } | null>(
-    initialLat && initialLng ? { lat: initialLat, lng: initialLng } : { lat: initialCenterLat, lng: initialCenterLng },
-  );
+  const [pinnedCoord, setPinnedCoord] = useState<{ lat: number; lng: number } | null>({
+    lat: initialCenterLat,
+    lng: initialCenterLng,
+  });
+
+  const [isLocatingUser, setIsLocatingUser] = useState(false);
+  const hasUserInteractedRef = useRef(false);
 
   const [isDragging, setIsDragging] = useState(false);
   const [hasMovedFar, setHasMovedFar] = useState(false);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  // Center map & pin on user's current geolocation when opened without a pre-selected pin
+  useEffect(() => {
+    if (initialLat != null && initialLng != null) return;
+    let active = true;
+    setIsLocatingUser(true);
+    void requestUserLocation().then((coords) => {
+      if (!active) return;
+      setIsLocatingUser(false);
+      if (!coords || hasUserInteractedRef.current) return;
+      setViewport((prev) => ({
+        ...prev,
+        centerLat: coords.lat,
+        centerLng: coords.lng,
+      }));
+      setPinnedCoord({ lat: coords.lat, lng: coords.lng });
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialLat, initialLng]);
 
   // ResizeObserver for dynamic container dimension
   useEffect(() => {
@@ -93,6 +125,7 @@ export function LocationPinPickerModal({
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    hasUserInteractedRef.current = true;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     setIsDragging(true);
     setHasMovedFar(false);
@@ -137,10 +170,26 @@ export function LocationPinPickerModal({
   }, []);
 
   const handleResetToCurrentCenter = () => {
+    hasUserInteractedRef.current = true;
     setPinnedCoord({
       lat: viewport.centerLat,
       lng: viewport.centerLng,
     });
+  };
+
+  const handleMoveToMyLocation = async () => {
+    hasUserInteractedRef.current = true;
+    setIsLocatingUser(true);
+    const coords = await requestUserLocation({ forceRefresh: true });
+    setIsLocatingUser(false);
+    if (coords) {
+      setViewport((prev) => ({
+        ...prev,
+        centerLat: coords.lat,
+        centerLng: coords.lng,
+      }));
+      setPinnedCoord({ lat: coords.lat, lng: coords.lng });
+    }
   };
 
   const handleConfirm = () => {
@@ -295,12 +344,28 @@ export function LocationPinPickerModal({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                void handleMoveToMyLocation();
+              }}
+              title="내 현재 위치로 이동"
+              aria-label="내 현재 위치로 이동"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
+            >
+              {isLocatingUser ? (
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              ) : (
+                <LocateFixed className="h-4 w-4 text-primary" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
                 handleResetToCurrentCenter();
               }}
               title="지도 현재 중심에 핀 꽂기"
               className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface/95 text-foreground shadow-xs backdrop-blur-xs transition hover:bg-surface active:scale-95"
             >
-              <Crosshair className="h-4 w-4 text-primary" />
+              <Crosshair className="h-4 w-4 text-foreground" />
             </button>
           </div>
 

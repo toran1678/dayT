@@ -29,8 +29,23 @@ public class PlaceQueryRepository {
 			Integer maxPricePerPerson,
 			Boolean isIndoor,
 			int page,
-			int size
+			int size,
+			boolean excludeFestivals
 	) {
+		public SearchCriteria(
+				String keyword,
+				Double latitude,
+				Double longitude,
+				int radiusMeters,
+				PlaceCategoryGroup categoryGroup,
+				FoodCategory foodCategory,
+				Integer maxPricePerPerson,
+				Boolean isIndoor,
+				int page,
+				int size
+		) {
+			this(keyword, latitude, longitude, radiusMeters, categoryGroup, foodCategory, maxPricePerPerson, isIndoor, page, size, false);
+		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -63,6 +78,11 @@ public class PlaceQueryRepository {
 			params.put("categoryGroup", criteria.categoryGroup().name());
 		}
 
+		if (criteria.excludeFestivals()) {
+			sql.append(" AND p.event_start_date IS NULL AND p.event_end_date IS NULL");
+			sql.append(" AND (p.sub_category IS NULL OR p.sub_category != '축제·행사')");
+		}
+
 		if (criteria.foodCategory() != null) {
 			sql.append(" AND p.food_category = :foodCategory");
 			params.put("foodCategory", criteria.foodCategory().getLabel());
@@ -82,14 +102,18 @@ public class PlaceQueryRepository {
 				? "CASE WHEN p.avg_price_per_person IS NULL THEN 1 ELSE 0 END ASC, "
 				: "";
 
+		String naverPriorityPrefix = "CASE WHEN p.naver_comment_top THEN 0 ELSE 1 END ASC, ";
+
 		if (hasCoordinates) {
 			sql.append(" ORDER BY ")
 					.append(pricePriorityPrefix)
+					.append(naverPriorityPrefix)
 					.append("ST_Distance(p.location, CAST(ST_SetSRID(ST_MakePoint(:lng, :lat), 4326) AS geography)) ASC, p.id ASC");
 		}
 		else {
 			sql.append(" ORDER BY ")
 					.append(pricePriorityPrefix)
+					.append(naverPriorityPrefix)
 					.append("p.id ASC");
 		}
 

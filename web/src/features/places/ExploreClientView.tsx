@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { ApiError } from "@/shared/api/client";
+import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import type {
   FoodCategory,
   PlaceCategoryGroup,
@@ -46,6 +47,7 @@ import {
   type MapAreaSearchRequest,
   type RouteMapStop,
 } from "@/features/map/CourseRouteMap";
+import { requestUserLocation } from "@/features/map/geolocation";
 import { useDraftPlaces, writeDraftPlaces } from "./draft-course-storage";
 import { PlaceSpotlightCard } from "./PlaceSpotlightCard";
 import { searchPlacesApi } from "./places-api";
@@ -230,6 +232,24 @@ export function ExploreClientView() {
     longitude: number;
     label: string;
   } | null>(null);
+  const hasManualSearchRef = useRef(false);
+
+  // Initialize Explore view around user's current location when permission is granted
+  useEffect(() => {
+    let active = true;
+    void requestUserLocation().then((coords) => {
+      if (!active || !coords || hasManualSearchRef.current) return;
+      setIsLoadingPlaces(true);
+      setAppliedCoords({
+        latitude: coords.lat,
+        longitude: coords.lng,
+        label: "내 현재 위치",
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Subway station autocomplete hints dropdown state
   const [isSearchHintOpen, setIsSearchHintOpen] = useState(false);
@@ -277,6 +297,7 @@ export function ExploreClientView() {
   // Spotlight active selected spot & modal window state
   const [selectedPlaceId, setSelectedPlaceId] = useState<number | null>(null);
   const [isSpotlightModalOpen, setIsSpotlightModalOpen] = useState(false);
+  useModalScrollLock(isSpotlightModalOpen);
 
   // Draft Course Cart (Hydration-Safe)
   const draftPlaces = useDraftPlaces();
@@ -354,10 +375,12 @@ export function ExploreClientView() {
 
             filtered = filtered.filter((p) => {
               const isFestivalSpot = Boolean(
-                p.eventStartDate && p.eventEndDate && p.eventEndDate >= todayStr,
+                (p.eventStartDate && p.eventEndDate && p.eventEndDate >= todayStr) ||
+                  p.subCategory === "축제·행사",
               );
               const matchFestival = hasFestival && isFestivalSpot;
               const matchStandard =
+                !isFestivalSpot &&
                 standardCats.length > 0 &&
                 standardCats.includes(p.categoryGroup);
               return matchFestival || matchStandard;
@@ -437,6 +460,7 @@ export function ExploreClientView() {
 
   function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    hasManualSearchRef.current = true;
     setIsSearchHintOpen(false);
     const nextKw = keywordInput.trim() || appliedKeyword || "성수역";
     setIsLoadingPlaces(true);
@@ -451,6 +475,7 @@ export function ExploreClientView() {
   }
 
   function handleSelectHint(hint: SubwayStationHint) {
+    hasManualSearchRef.current = true;
     setKeywordInput(hint.name);
     setIsSearchHintOpen(false);
     setIsLoadingPlaces(true);
@@ -465,6 +490,7 @@ export function ExploreClientView() {
   }
 
   function handleSearchInMapArea(area: MapAreaSearchRequest) {
+    hasManualSearchRef.current = true;
     setIsLoadingPlaces(true);
     setSearchError(null);
     setMapPreviewMode("places");
