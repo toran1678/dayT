@@ -502,7 +502,7 @@ export function DiariesClientView() {
             </div>
 
             {/* Right: Photo Attachment Studio */}
-            <div className="space-y-3 rounded-md border border-line bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5">
+            <div className="space-y-3 bg-surface-subtle/60 p-4 sm:p-5 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-extrabold text-foreground">
@@ -615,7 +615,7 @@ export function DiariesClientView() {
         <div className="space-y-5">
           {/* Summary & Filter Toolbar */}
           {hasLoaded && diaries.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface px-4 py-3 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -763,7 +763,7 @@ export function DiariesClientView() {
                           <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                             <Link
                               href={`/courses/${entry.courseId}`}
-                              className="inline-flex max-w-full items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2.5 py-0.5 text-[10px] font-bold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                              className="inline-flex max-w-full items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[10px] font-bold text-foreground transition-colors hover:bg-primary-soft hover:text-primary"
                             >
                               <Route className="h-3 w-3 shrink-0 text-primary" />
                               <span className="truncate">{linkedTitle}</span>
@@ -798,7 +798,7 @@ export function DiariesClientView() {
                           <button
                             type="button"
                             onClick={() => openEditComposer(entry)}
-                            className="inline-flex items-center gap-1 rounded-xs border border-line bg-background px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:text-foreground"
+                            className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:text-foreground"
                           >
                             <Pencil className="h-3 w-3" />
                             <span>수정</span>
@@ -807,7 +807,7 @@ export function DiariesClientView() {
                             type="button"
                             disabled={deletingId === entry.id}
                             onClick={() => void handleDeleteDiary(entry)}
-                            className="inline-flex items-center gap-1 rounded-xs border border-line bg-background px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:hover:border-red-800/70 dark:hover:text-red-400"
+                            className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
                           >
                             <Trash2 className="h-3 w-3" />
                             <span>삭제</span>

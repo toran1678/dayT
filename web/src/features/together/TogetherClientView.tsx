@@ -382,7 +382,7 @@ export function TogetherClientView() {
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 self-start rounded-sm border border-line bg-surface px-3.5 py-1.5 text-xs font-bold text-foreground shadow-2xs sm:self-auto">
+        <div className="inline-flex items-center gap-2 self-start rounded-sm bg-surface-subtle px-3.5 py-1.5 text-xs font-bold text-foreground sm:self-auto">
           <Flame className="h-4 w-4 text-primary" />
           <span>
             {coupleStatus === "CONNECTED" ? "커플 연결됨 · " : "연결 대기 중 · "}
@@ -415,7 +415,7 @@ export function TogetherClientView() {
           {/* Pet Character Card (Bright & warm in Light mode, sleek in Dark mode) */}
           <div className="flex flex-col justify-between rounded-md border border-line bg-surface p-6 sm:p-8 text-foreground shadow-xs lg:col-span-6">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-xs border border-primary/20 bg-primary-soft px-3 py-1 text-[11px] font-bold text-primary">
+              <span className="inline-flex items-center gap-1.5 rounded-xs bg-primary-soft px-3 py-1 text-[11px] font-bold text-primary">
                 <Sparkles className="h-3.5 w-3.5" />
                 LEVEL {String(pet?.level ?? 1).padStart(2, "0")} ·{" "}
                 {pet?.name ?? stageMeta.stageLabel}
@@ -426,7 +426,7 @@ export function TogetherClientView() {
             </div>
 
             <div className="my-8 flex flex-col items-center text-center">
-              <div className="relative flex h-36 w-36 items-center justify-center rounded-md border border-line/70 bg-gradient-to-b from-primary/10 via-amber-100/30 to-surface-subtle dark:from-primary/20 dark:via-white/5 dark:to-surface-subtle shadow-2xs">
+              <div className="relative flex h-36 w-36 items-center justify-center rounded-md bg-gradient-to-b from-primary/10 via-amber-100/30 to-surface-subtle dark:from-primary/20 dark:via-white/5 dark:to-surface-subtle">
                 <PetStageIcon
                   characterType={pet?.characterType}
                   className="h-24 w-24 drop-shadow-sm"
@@ -443,7 +443,7 @@ export function TogetherClientView() {
             </div>
 
             <div className="space-y-4">
-              <div className="rounded-sm border border-line bg-surface-subtle/80 p-4">
+              <div className="border-t border-line/70 pt-4">
                 <div className="flex justify-between text-xs font-bold text-foreground">
                   <span>성장 경험치</span>
                   <span className="text-primary font-black">
@@ -462,7 +462,7 @@ export function TogetherClientView() {
                 type="button"
                 disabled={isCheckingIn || isAlreadyCheckedInToday}
                 onClick={() => void handleCheckInToday()}
-                className="flex w-full items-center justify-center gap-2 rounded-sm bg-primary py-3.5 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-muted disabled:border disabled:border-line"
+                className="flex w-full items-center justify-center gap-2 rounded-sm bg-primary py-3.5 text-sm font-extrabold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-muted"
               >
                 {isCheckingIn ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -506,7 +506,7 @@ export function TogetherClientView() {
               </div>
 
               {/* My Invite Code */}
-              <div className="mt-4 flex items-center justify-between rounded-sm border border-dashed border-primary/40 bg-primary-soft/40 px-4 py-3">
+              <div className="mt-4 flex items-center justify-between border-y border-dashed border-primary/35 bg-primary-soft/35 px-4 py-3">
                 <div>
                   <p className="text-[10px] font-bold text-muted">내 초대 코드</p>
                   <span className="font-mono text-base font-black tracking-[0.25em] text-foreground">
@@ -604,7 +604,7 @@ export function TogetherClientView() {
                 </Link>
               </div>
 
-              <div className="mt-4 space-y-2.5">
+              <div className="mt-4 divide-y divide-line/70 border-t border-line/70">
                 {missions.map((mission) => {
                   const isBusy = completingMissionId === mission.missionLogId;
                   return (
@@ -613,10 +613,10 @@ export function TogetherClientView() {
                       type="button"
                       disabled={mission.isCompleted || isBusy}
                       onClick={() => void handleCompleteMission(mission)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-sm border p-3.5 text-left transition-colors ${
+                      className={`flex w-full items-center justify-between gap-3 px-2 py-3 text-left transition-colors ${
                         mission.isCompleted
-                          ? "border-primary/25 bg-primary-soft/40"
-                          : "border-line bg-background hover:border-primary/45"
+                          ? "opacity-75"
+                          : "hover:bg-surface-subtle/65"
                       }`}
                     >
                       <div className="flex items-start gap-2.5">
@@ -646,7 +646,7 @@ export function TogetherClientView() {
                           </p>
                         </div>
                       </div>
-                      <span className="shrink-0 rounded-xs bg-surface px-2.5 py-1 text-[11px] font-extrabold text-primary">
+                      <span className="shrink-0 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-extrabold text-primary">
                         {mission.isCompleted
                           ? "완료됨"
                           : `+${mission.rewardExp} XP`}

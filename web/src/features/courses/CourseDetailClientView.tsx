@@ -21,6 +21,11 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { PlaceSpotlightCard } from "@/features/places/PlaceSpotlightCard";
+import {
+  useDraftPlaces,
+  writeDraftPlaces,
+} from "@/features/places/draft-course-storage";
 import {
   CourseRouteMap,
   type RouteMapStop,
@@ -36,6 +41,7 @@ import type {
   CourseDetail,
   DateTimeSlot,
   PlaceCategoryGroup,
+  PlaceDetail,
 } from "@/shared/api/types";
 import { CourseBuilderClientView } from "./CourseBuilderClientView";
 import { connectCourseCollabStomp } from "./collab-stomp-client";
@@ -95,6 +101,12 @@ export function CourseDetailClientView({
     () => searchParams.get("mode") === "edit",
   );
   const [focusedOrder, setFocusedOrder] = useState<number | null>(null);
+  const [spotlightPlace, setSpotlightPlace] = useState<PlaceDetail | null>(null);
+  const draftPlaces = useDraftPlaces();
+  const draftIdSet = useMemo(
+    () => new Set(draftPlaces.map((p) => p.id)),
+    [draftPlaces],
+  );
   const [copiedShare, setCopiedShare] = useState(false);
   const [isOpeningMaps, setIsOpeningMaps] = useState(false);
   const [isDownloadingKml, setIsDownloadingKml] = useState(false);
@@ -347,6 +359,14 @@ export function CourseDetailClientView({
     }
   }
 
+  function handleToggleDraft(place: PlaceDetail) {
+    if (draftIdSet.has(place.id)) {
+      writeDraftPlaces(draftPlaces.filter((p) => p.id !== place.id));
+    } else {
+      writeDraftPlaces([...draftPlaces, place]);
+    }
+  }
+
   async function handleDelete() {
     if (!course) return;
     if (!window.confirm(`'${course.title}' 코스를 삭제하시겠어요?`)) {
@@ -456,7 +476,7 @@ export function CourseDetailClientView({
       </div>
 
       {course.isCollabOpen && !isSharedPublicView && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface px-4 py-3 text-xs shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-primary bg-surface-subtle/75 px-4 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
               <span
@@ -488,7 +508,7 @@ export function CourseDetailClientView({
       <header className="flex flex-col justify-between gap-4 rounded-md border border-line bg-surface p-6 shadow-xs sm:flex-row sm:items-center sm:p-7">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2.5 py-0.5 text-[11px] font-bold text-foreground">
+            <span className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[11px] font-bold text-foreground">
               <span>
                 {course.sourceType === "AI_RECOMMENDED"
                   ? "추천 동선"
@@ -496,12 +516,12 @@ export function CourseDetailClientView({
               </span>
             </span>
             {course.timeSlot && (
-              <span className="rounded-xs bg-surface-subtle border border-line/60 px-2.5 py-0.5 text-[11px] font-medium text-muted">
+              <span className="rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted">
                 {TIME_SLOT_CLOCK[course.timeSlot].label}
               </span>
             )}
             {course.datePlanDate && (
-              <span className="inline-flex items-center gap-1 rounded-xs bg-primary-soft border border-primary/25 px-2.5 py-0.5 text-[11px] font-bold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
                 <Calendar className="h-3 w-3 text-primary" />
                 <span>{course.datePlanDate}</span>
               </span>
@@ -690,9 +710,17 @@ export function CourseDetailClientView({
 
                         <div className="mt-1.5 flex items-start justify-between gap-2">
                           <div>
-                            <h3 className="text-base font-extrabold text-foreground">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSpotlightPlace(step.place);
+                              }}
+                              title="장소 상세 정보 보기"
+                              className="block cursor-pointer text-left text-base font-extrabold text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                            >
                               {step.place.name}
-                            </h3>
+                            </button>
                             <p className="text-xs text-muted">
                               {step.place.address}
                             </p>
@@ -712,7 +740,7 @@ export function CourseDetailClientView({
                         </div>
 
                         {step.memo && (
-                          <p className="mt-2.5 rounded-sm bg-surface px-3 py-2 text-xs text-foreground/85">
+                          <p className="mt-2.5 border-l-2 border-primary/40 bg-surface px-3 py-2 text-xs text-foreground/85">
                             <strong className="mr-1.5 text-primary">메모</strong>
                             {step.memo}
                           </p>
@@ -721,7 +749,7 @@ export function CourseDetailClientView({
                     </div>
 
                     {!isLast && (
-                      <div className="mb-3 ml-12 inline-flex items-center gap-1.5 rounded-xs bg-surface-subtle px-3.5 py-1 text-[11px] font-semibold text-muted">
+                      <div className="mb-3 ml-12 inline-flex items-center gap-1.5 border-l-2 border-primary/30 pl-3 py-0.5 text-[11px] font-semibold text-muted">
                         <Footprints className="h-3 w-3 text-primary" />
                         <span>
                           도보 {step.travelMinutesToNext}분 (
@@ -744,6 +772,12 @@ export function CourseDetailClientView({
               connectRoute={true}
               activeOrder={focusedOrder}
               onSelectStop={(s) => setFocusedOrder(s.order)}
+              onOpenStopDetail={(stop) => {
+                const matched = course.places.find((s) => s.place.id === stop.id);
+                if (matched) {
+                  setSpotlightPlace(matched.place);
+                }
+              }}
               headerTitle={`확정 데이트 동선 (${course.places.length}곳)`}
               heightClassName="h-80 lg:h-96"
             />
@@ -784,6 +818,29 @@ export function CourseDetailClientView({
           </div>
         </aside>
       </div>
+
+      {spotlightPlace && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-2 backdrop-blur-xs animate-in fade-in duration-150 sm:p-5"
+          onClick={() => setSpotlightPlace(null)}
+        >
+          <div
+            className="relative max-h-[90dvh] w-full max-w-lg overflow-hidden rounded-sm shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="max-h-[90dvh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+              <PlaceSpotlightCard
+                place={spotlightPlace}
+                isSelectedInDraft={draftIdSet.has(spotlightPlace.id)}
+                onToggleDraft={handleToggleDraft}
+                onClose={() => setSpotlightPlace(null)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

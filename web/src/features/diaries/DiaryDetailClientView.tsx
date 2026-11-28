@@ -396,7 +396,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
               </div>
             </div>
 
-            <div className="space-y-3 rounded-md border border-line bg-surface-subtle/50 p-4 sm:p-5 lg:col-span-5">
+            <div className="space-y-3 bg-surface-subtle/60 p-4 sm:p-5 lg:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-extrabold text-foreground">
@@ -515,7 +515,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
             {diary.courseId !== null && linkedCourseTitle && (
               <Link
                 href={`/courses/${diary.courseId}`}
-                className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-3 py-0.5 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-3 py-0.5 text-xs font-bold text-foreground transition-colors hover:bg-primary-soft hover:text-primary"
               >
                 <Route className="h-3.5 w-3.5 text-primary" />
                 <span>{linkedCourseTitle}</span>

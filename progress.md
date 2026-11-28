@@ -6,10 +6,13 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **웹 전체 탭·공통 레이아웃 UI 과도한 라운드 축소, 장소 상세 모달 폴리싱 및 클러스터 겹침 방지 완료**
+- **현재 단계**: **코스 상세 모달 연동, 우측 상단 계정 라운드 복원 및 전체 UI 중첩 테두리→구분선 정리 완료**
 - **현재 상태**: 
-  - `web` 전체 탭 및 공통 셸(`ExploreClientView`, `CourseBuilderClientView`, `CourseRouteMap`, `MyCoursesClientView`, `CourseDetailClientView`, `DiariesClientView`, `DiaryDetailClientView`, `TogetherClientView`, `SettingsClientView`, `AuthModals`, `AppShell`, `DatePickerField`, 관련 모달 및 `page.tsx`):
-    - 카드·모달·지도 래퍼(`rounded-md`), 입력창·버튼·필터 칩(`rounded-sm`/`rounded-xs`)으로 과도한 `rounded-3xl`/`2xl`/`full` 라운드를 일괄 정리하고, 원형 마커·순번 배지·아바타·상태 점·토글 스위치 등 필요한 요소만 원형을 유지. 
+  - `CourseDetailClientView.tsx`: 코스 보관함 상세 타임라인의 장소 이름 클릭 시 `PlaceSpotlightCard` 상세 모달 오픈(`onOpenStopDetail` 지도 연동 및 Draft 코스 담기/해제 지원) 적용.
+  - `AppShell.tsx`: 우측 상단 계정 프로필 트리거(`HeaderProfileMenuInner`·폴백)에 둥근 알약 형태(`rounded-full`) 복원.
+  - `web` 전체 탭(`Explore`, `CourseBuilder`, `CourseDetail`, `MyCourses`, `Together`, `Diaries`, `Settings`, `CourseRouteMap`):
+    - 카드·입력창 등 꼭 필요한 외곽 경계만 남기고, 중첩 박스 테두리(`border`)를 구분선(`border-t`/`border-b`/`border-y`/`divide-y`/`border-l-2`)과 무테두리 톤 배경(`bg-surface-subtle`)으로 정리.
+    - 카드·모달·지도 래퍼(`rounded-md`), 입력창·버튼·필터 칩(`rounded-sm`/`rounded-xs`) 라운드 위계 유지. 
   - `CourseRouteMap.tsx`:
     - 클러스터링(`zoom <= 14`) 시 인접 클러스터 배지 고정점 반복 병합, 핀·상단 `"이 지역에서 다시 탐색"` 영역·타 클러스터 배지 간 다중 오프셋 충돌 회피 배치(회피 불가 시 기존 클러스터에 병합), 클러스터 배지·상단 버튼 영역을 라벨 충돌 박스(`occupiedPillBoxes`)에 포함시켜 클러스터끼리·클러스터-핀·클러스터-라벨이 겹치지 않도록 개선.
   - `PlaceSpotlightCard.tsx`, `ExploreClientView.tsx`, `CourseBuilderClientView.tsx`:
@@ -60,6 +63,12 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (코스 상세 장소 모달 연동 · 계정 필 복원 · 중첩 테두리→구분선 UI 정리)
+- **코스 보관함 상세 장소 모달 연동 (`CourseDetailClientView.tsx`)**:
+  - 코스 상세 타임라인의 장소명 버튼(호버 밑줄/포인터 적용) 및 지도 하단 정보 카드(`onOpenStopDetail`) 클릭 시 `PlaceSpotlightCard` 모달이 열리고 Draft 코스 담기/해제까지 동작하도록 구현.
+- **우측 상단 계정 프로필 필 복원 & 중첩 테두리 제거 (`AppShell.tsx`, `Explore`, `Courses`, `Diaries`, `Together`, `Settings`, `CourseRouteMap`)**:
+  - 상단 계정 메뉴 트리거는 `rounded-full` 알약형으로 복원하고, 필터·스텝 컨트롤·설정 행·미션 행·스펙 바 등 내부 중첩 `border`를 `border-t`/`border-b`/`border-y`/`divide-y`/`border-l-2` 구분선과 무테두리 톤 서피스(`bg-surface-subtle`)로 정리.
 
 ### 2026-11-29 (웹 전체 탭·레이아웃 과도한 라운드 축소 및 클러스터·모달 폴리싱)
 - **웹 전체 탭·모달·레이아웃 UI 라운드 정돈 (`AppShell`, `Explore`, `Courses`, `Diaries`, `Together`, `Settings`, `AuthModals`, `CourseRouteMap`, `DatePickerField`)**:

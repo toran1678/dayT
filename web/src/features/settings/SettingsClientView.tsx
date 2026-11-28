@@ -249,14 +249,14 @@ function SettingToggleRow({
   badgeText,
 }: SettingToggleRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/40 px-4 py-3.5">
+    <div className="flex items-center justify-between gap-4 border-b border-line/70 py-3.5 last:border-b-0">
       <div className="min-w-0 space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-foreground sm:text-sm">
             {title}
           </span>
           {badgeText && (
-            <span className="rounded-xs border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">
+            <span className="rounded-xs bg-surface-subtle px-2 py-0.5 text-[10px] font-semibold text-muted">
               {badgeText}
             </span>
           )}
@@ -288,9 +288,9 @@ function SettingToggleRow({
 
 function PreviewNoticeBanner({ text }: { text: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-sm border border-line bg-surface-subtle/60 px-3.5 py-2.5 text-xs text-muted">
+    <div className="flex items-center justify-between gap-3 border-l-2 border-primary bg-surface-subtle/65 px-3.5 py-2.5 text-xs text-muted">
       <span>{text}</span>
-      <span className="shrink-0 rounded-xs border border-primary/25 bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
+      <span className="shrink-0 rounded-xs bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
         향후 연동 예정
       </span>
     </div>
@@ -861,14 +861,14 @@ export function SettingsClientView() {
                 title="연동된 소셜 계정 및 보안"
                 description="계정 인증 제공자와 현재 세션 상태를 확인합니다."
                 rightNode={
-                  <span className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2.5 py-1 text-[10px] font-bold text-muted">
+                  <span className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[10px] font-bold text-muted">
                     <ShieldCheck className="h-3 w-3 text-primary" />
                     <span>보안 상태 정상</span>
                   </span>
                 }
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-sm border border-line bg-surface-subtle/40 p-4">
+                  <div className="rounded-sm bg-surface-subtle/60 p-4">
                     <p className="text-[11px] font-bold text-muted">
                       연동된 OAuth 인증
                     </p>
@@ -881,7 +881,7 @@ export function SettingsClientView() {
                         : "카카오 또는 구글 계정으로 3초 만에 연동할 수 있습니다."}
                     </p>
                   </div>
-                  <div className="rounded-sm border border-line bg-surface-subtle/40 p-4">
+                  <div className="rounded-sm bg-surface-subtle/60 p-4">
                     <p className="text-[11px] font-bold text-muted">
                       최근 접속 환경
                     </p>
@@ -904,7 +904,7 @@ export function SettingsClientView() {
                 description="시간대와 주변 환경에 맞춰 눈이 편안한 테마를 선택하세요."
                 rightNode={
                   mounted ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground">
                       {resolvedTheme === "dark" ? (
                         <>
                           <Moon className="h-3 w-3 text-primary" />
@@ -990,7 +990,7 @@ export function SettingsClientView() {
                     onToggle={() => setCompactTimeline((prev) => !prev)}
                   />
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-line bg-surface-subtle/40 px-4 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3.5">
                     <div>
                       <p className="text-xs font-bold text-foreground sm:text-sm">
                         경유지 간 이동 거리 표시 단위
@@ -999,7 +999,7 @@ export function SettingsClientView() {
                         동선 타임라인에 우선 표시할 이동 기준을 고릅니다.
                       </p>
                     </div>
-                    <div className="inline-flex rounded-sm border border-line bg-surface p-1">
+                    <div className="inline-flex rounded-sm bg-surface-subtle p-1">
                       <button
                         type="button"
                         onClick={() => setDistanceUnit("walk")}
@@ -1055,7 +1055,7 @@ export function SettingsClientView() {
                           className={`rounded-sm px-3.5 py-1.5 text-xs font-bold transition-colors ${
                             active
                               ? "bg-surface-dark text-white"
-                              : "border border-line bg-surface-subtle text-muted hover:text-foreground"
+                              : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                           }`}
                         >
                           {region}
@@ -1080,10 +1080,10 @@ export function SettingsClientView() {
                             setDefaultBudget(budget);
                             setPrefSavedNotice(false);
                           }}
-                          className={`rounded-sm border px-3 py-2 text-xs font-bold transition-colors ${
+                          className={`rounded-sm px-3 py-2 text-xs font-bold transition-colors ${
                             active
-                              ? "border-primary bg-primary-soft text-primary"
-                              : "border-line bg-surface-subtle/50 text-muted hover:text-foreground"
+                              ? "bg-primary-soft text-primary ring-1 ring-primary/35"
+                              : "bg-surface-subtle/70 text-muted hover:bg-line/50 hover:text-foreground"
                           }`}
                         >
                           {budget}
@@ -1108,10 +1108,10 @@ export function SettingsClientView() {
                             setDefaultTempo(tempo);
                             setPrefSavedNotice(false);
                           }}
-                          className={`rounded-sm border px-3 py-2.5 text-xs font-bold transition-colors ${
+                          className={`rounded-sm px-3 py-2.5 text-xs font-bold transition-colors ${
                             active
-                              ? "border-primary bg-primary-soft text-primary"
-                              : "border-line bg-surface-subtle/50 text-muted hover:text-foreground"
+                              ? "bg-primary-soft text-primary ring-1 ring-primary/35"
+                              : "bg-surface-subtle/70 text-muted hover:bg-line/50 hover:text-foreground"
                           }`}
                         >
                           {tempo}
@@ -1184,7 +1184,7 @@ export function SettingsClientView() {
                   onToggle={() => setShowHeaderPetBadge((prev) => !prev)}
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-line bg-surface-subtle/40 px-4 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3.5">
                   <div>
                     <p className="text-xs font-bold text-foreground sm:text-sm">
                       데이트 일기장 기본 공개 범위
@@ -1193,7 +1193,7 @@ export function SettingsClientView() {
                       새 일기를 작성할 때 기본으로 적용되는 열람 권한입니다.
                     </p>
                   </div>
-                  <div className="inline-flex rounded-sm border border-line bg-surface p-1">
+                  <div className="inline-flex rounded-sm bg-surface-subtle p-1">
                     <button
                       type="button"
                       onClick={() => setDiaryVisibility("couple")}
@@ -1266,15 +1266,15 @@ export function SettingsClientView() {
               title="데이터 · 관리"
               description="브라우저에 임시 저장된 코스 초안을 정리하거나 계정을 관리합니다."
             >
-              <div className="space-y-4">
+              <div className="divide-y divide-line/70">
                 {/* Real Local Draft Cache Reset */}
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-foreground sm:text-sm">
                         임시 담은 코스(Draft) 캐시 초기화
                       </span>
-                      <span className="rounded-xs border border-primary/25 bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
+                      <span className="rounded-xs bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary">
                         {draftPlaces.length}곳 저장됨
                       </span>
                     </div>
@@ -1295,20 +1295,20 @@ export function SettingsClientView() {
                 </div>
 
                 {draftClearedNotice && (
-                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                  <p className="inline-flex w-full items-center gap-1.5 py-3 text-xs font-bold text-primary">
                     <Check className="h-3.5 w-3.5" />
                     <span>브라우저에 저장된 임시 코스 초안을 모두 비웠습니다.</span>
                   </p>
                 )}
 
                 {/* Dummy Data Export Preview */}
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 py-4">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-foreground sm:text-sm">
                         내 데이트 코스 & 일기 데이터 내보내기
                       </span>
-                      <span className="rounded-xs border border-line bg-surface px-2 py-0.5 text-[10px] font-semibold text-muted">
+                      <span className="rounded-xs bg-surface-subtle px-2 py-0.5 text-[10px] font-semibold text-muted">
                         향후 지원
                       </span>
                     </div>
@@ -1328,14 +1328,14 @@ export function SettingsClientView() {
                 </div>
 
                 {exportPreviewNotice && (
-                  <p className="rounded-sm border border-line bg-surface-subtle px-3.5 py-2.5 text-xs font-semibold text-muted">
+                  <p className="border-l-2 border-primary bg-surface-subtle px-3.5 py-2.5 text-xs font-semibold text-muted">
                     데이터 아카이브 전체 내보내기는 추후 정식 지원 예정입니다. 개별 코스의 KML 내보내기는 코스 상세 페이지에서 바로 이용할 수 있습니다.
                   </p>
                 )}
 
                 {/* Logged-in Account Logout */}
                 {user && (
-                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
                     <div>
                       <p className="text-xs font-bold text-foreground sm:text-sm">
                         현재 계정 로그아웃

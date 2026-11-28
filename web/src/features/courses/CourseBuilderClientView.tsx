@@ -15,6 +15,7 @@ import {
   Map as MapIcon,
   Plus,
   Save,
+  Tag,
   Trash2,
   Wallet,
   X,
@@ -787,10 +788,10 @@ export function CourseBuilderClientView({
               </span>
               {isCollabEnabled && (
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-xs border px-2.5 py-0.5 text-[11px] font-bold ${
+                  className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-0.5 text-[11px] font-bold ${
                     collabStatus === "connected"
-                      ? "border-primary/20 bg-primary-soft text-primary"
-                      : "border-line bg-surface-subtle text-muted"
+                      ? "bg-primary-soft text-primary"
+                      : "bg-surface-subtle text-muted"
                   }`}
                 >
                   <span
@@ -889,8 +890,8 @@ export function CourseBuilderClientView({
         <div className="mt-6 space-y-4 border-t border-line/80 pt-4">
           {/* Row 1: Course Theme Tags */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-1.5 shrink-0 text-xs font-bold text-foreground sm:w-28">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            <div className="flex items-center gap-2.5 shrink-0 text-xs font-bold text-foreground sm:w-28">
+              <Tag className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>데이트 테마</span>
               <span className="text-[10px] text-muted font-normal sm:hidden">(복수 선택)</span>
             </div>
@@ -902,10 +903,10 @@ export function CourseBuilderClientView({
                     key={theme}
                     type="button"
                     onClick={() => handleToggleTheme(theme)}
-                    className={`inline-flex items-center rounded-sm border border-solid px-3 py-1 text-xs font-bold transition-all ${
+                    className={`inline-flex items-center rounded-sm px-3 py-1 text-xs font-bold transition-all ${
                       active
-                        ? "border-primary bg-primary text-white shadow-2xs"
-                        : "border-line bg-surface-subtle text-muted hover:border-primary/40 hover:text-foreground"
+                        ? "bg-primary text-white shadow-2xs"
+                        : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                     }`}
                   >
                     <span>#{formatDateThemeLabel(theme)}</span>
@@ -917,8 +918,8 @@ export function CourseBuilderClientView({
 
           {/* Row 2: Course Time Slot (Duration) */}
           <div className="flex flex-col gap-2 border-t border-line/60 pt-3 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-1.5 shrink-0 text-xs font-bold text-foreground sm:w-28">
-              <Clock className="h-3.5 w-3.5 text-primary" />
+            <div className="flex items-center gap-2.5 shrink-0 text-xs font-bold text-foreground sm:w-28">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>코스 시간대</span>
             </div>
             <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 flex-1">
@@ -935,7 +936,7 @@ export function CourseBuilderClientView({
                     className={`rounded-sm py-1.5 px-3 text-center text-xs font-bold transition-all sm:py-1 ${
                       active
                         ? "bg-primary text-white shadow-2xs"
-                        : "border border-line bg-surface-subtle text-muted hover:border-primary/40 hover:text-foreground"
+                        : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                     }`}
                   >
                     {slot.label}
@@ -953,8 +954,8 @@ export function CourseBuilderClientView({
             const isWeekendSelected = planDate === weekendIso;
             return (
               <div className="flex flex-col gap-2 border-t border-line/60 pt-3 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-1.5 shrink-0 text-xs font-bold text-foreground sm:w-28">
-                  <Calendar className="h-3.5 w-3.5 text-primary" />
+                <div className="flex items-center gap-2.5 shrink-0 text-xs font-bold text-foreground sm:w-28">
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
                   <span>데이트 예정일</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 flex-1">
@@ -971,10 +972,10 @@ export function CourseBuilderClientView({
                         prev === todayIso ? "" : todayIso,
                       )
                     }
-                    className={`rounded-sm border border-solid px-3 py-1 text-xs font-bold transition-colors ${
+                    className={`rounded-sm px-3 py-1 text-xs font-bold transition-colors ${
                       isTodaySelected
-                        ? "border-primary bg-primary text-white"
-                        : "border-line bg-surface-subtle text-muted hover:border-foreground/30 hover:text-foreground"
+                        ? "bg-primary text-white"
+                        : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                     }`}
                   >
                     오늘
@@ -986,10 +987,10 @@ export function CourseBuilderClientView({
                         prev === weekendIso ? "" : weekendIso,
                       )
                     }
-                    className={`rounded-sm border border-solid px-3 py-1 text-xs font-bold transition-colors ${
+                    className={`rounded-sm px-3 py-1 text-xs font-bold transition-colors ${
                       isWeekendSelected
-                        ? "border-primary bg-primary text-white"
-                        : "border-line bg-surface-subtle text-muted hover:border-foreground/30 hover:text-foreground"
+                        ? "bg-primary text-white"
+                        : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                     }`}
                   >
                     이번 주말
@@ -1008,7 +1009,7 @@ export function CourseBuilderClientView({
       </header>
 
       {/* Mobile View Switcher (< lg) */}
-      <div className="flex rounded-md border border-line bg-surface-subtle p-1 lg:hidden">
+      <div className="flex rounded-md bg-surface-subtle p-1 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileTab("timeline")}
@@ -1144,7 +1145,7 @@ export function CourseBuilderClientView({
                                   handleMoveStop(idx, -1);
                                 }}
                                 aria-label="위로 이동"
-                                className="rounded-sm border border-line bg-surface p-1.5 text-muted hover:text-foreground disabled:opacity-35"
+                                className="rounded-sm bg-surface-subtle p-1.5 text-muted hover:bg-line/50 hover:text-foreground disabled:opacity-35"
                               >
                                 <ArrowUp className="h-3.5 w-3.5" />
                               </button>
@@ -1156,7 +1157,7 @@ export function CourseBuilderClientView({
                                   handleMoveStop(idx, 1);
                                 }}
                                 aria-label="아래로 이동"
-                                className="rounded-sm border border-line bg-surface p-1.5 text-muted hover:text-foreground disabled:opacity-35"
+                                className="rounded-sm bg-surface-subtle p-1.5 text-muted hover:bg-line/50 hover:text-foreground disabled:opacity-35"
                               >
                                 <ArrowDown className="h-3.5 w-3.5" />
                               </button>
@@ -1167,7 +1168,7 @@ export function CourseBuilderClientView({
                                   handleRemoveStop(step.uid);
                                 }}
                                 aria-label="경유지 삭제"
-                                className="rounded-sm border border-line bg-surface p-1.5 text-muted hover:border-red-300 hover:text-red-600"
+                                className="rounded-sm bg-surface-subtle p-1.5 text-muted hover:bg-red-50 hover:text-red-600"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1189,8 +1190,8 @@ export function CourseBuilderClientView({
                             {step.place.address}
                           </p>
 
-                          {/* Time & Stay Duration Controls */}
-                          <div className="mt-3.5 space-y-3 rounded-sm border border-line/70 bg-surface/60 p-3">
+                          {/* Time & Stay Duration Controls (Clean Divider Layout) */}
+                          <div className="mt-3.5 space-y-3 border-t border-line/70 pt-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <label className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                                 <Clock className="h-3.5 w-3.5 text-primary" />
@@ -1211,7 +1212,7 @@ export function CourseBuilderClientView({
                                       e.target.value,
                                     )
                                   }
-                                  className="rounded-xs border border-line bg-background px-2.5 py-1 font-mono text-xs font-extrabold text-foreground shadow-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                                  className="rounded-xs border border-line bg-background px-2.5 py-1 font-mono text-xs font-extrabold text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                                 />
                                 <span className="text-[11px] text-muted">
                                   출발:{" "}
@@ -1256,7 +1257,7 @@ export function CourseBuilderClientView({
                                       className={`rounded-xs px-2.5 py-1 text-[11px] font-bold transition-colors ${
                                         isSelected
                                           ? "bg-primary text-white shadow-xs"
-                                          : "border border-line bg-background text-muted hover:border-primary/40 hover:text-foreground"
+                                          : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                                       }`}
                                     >
                                       {preset.label}
@@ -1267,7 +1268,7 @@ export function CourseBuilderClientView({
 
                               {/* Direct Custom Minute Input */}
                               <div
-                                className="flex items-center justify-between rounded-sm border border-line/80 bg-background px-3 py-1.5"
+                                className="flex items-center justify-between border-t border-dashed border-line/60 pt-2"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <span className="text-[11px] font-semibold text-muted">
@@ -1352,10 +1353,10 @@ export function CourseBuilderClientView({
                       {!isLast && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="mb-3 ml-10 inline-flex flex-wrap items-center gap-2.5 rounded-sm border border-line/70 bg-surface px-3 py-1.5 text-[11px] font-semibold text-muted shadow-2xs"
+                          className="mb-3 ml-10 inline-flex flex-wrap items-center gap-2.5 border-l-2 border-primary/35 pl-3 py-1 text-[11px] font-semibold text-muted"
                         >
                           {/* Segmented Mode Toggle */}
-                          <div className="inline-flex items-center rounded-xs border border-line bg-background p-0.5">
+                          <div className="inline-flex items-center rounded-xs bg-surface-subtle p-0.5">
                             <button
                               type="button"
                               onClick={() =>

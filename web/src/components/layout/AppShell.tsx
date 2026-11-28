@@ -352,7 +352,7 @@ function HeaderProfileMenuInner({
         onClick={() => setIsProfileMenuOpen((prev) => !prev)}
         aria-expanded={isProfileMenuOpen}
         aria-haspopup="menu"
-        className={`inline-flex items-center gap-1.5 rounded-sm border bg-surface py-1 pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors ${
+        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors ${
           isProfileMenuOpen || isOnSettings
             ? "border-primary/50"
             : "border-line hover:border-primary/40"
@@ -520,7 +520,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {user ? (
               <Suspense
                 fallback={
-                  <div className="inline-flex items-center gap-2 rounded-sm border border-line bg-surface py-1 pr-3 pl-1.5 text-xs font-bold text-foreground shadow-2xs">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1.5 text-xs font-bold text-foreground shadow-2xs">
                     <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-dark text-[10px] font-black text-white">
                       {user.nickname.slice(0, 1)}
                     </span>

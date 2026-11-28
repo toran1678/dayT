@@ -2365,7 +2365,7 @@ export function CourseRouteMap({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center gap-1 rounded-sm border border-line bg-surface-subtle p-1">
+          <div className="inline-flex items-center gap-1 rounded-sm bg-surface-subtle p-1">
             <Palette className="ml-2 mr-1 h-3.5 w-3.5 text-muted" />
             {(Object.keys(DAYT_MAP_THEMES) as DaytMapThemeId[]).map((key) => {
               const spec = DAYT_MAP_THEMES[key];
@@ -2398,9 +2398,9 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowSubwayLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-sm border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showSubwayLayer
-                ? "border-foreground/45 bg-surface text-foreground shadow-2xs"
-                : "border-line bg-surface/70 text-muted opacity-70 hover:text-foreground hover:opacity-100"
+            className={`inline-flex items-center gap-1.5 rounded-sm py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showSubwayLayer
+                ? "bg-surface text-foreground shadow-2xs ring-1 ring-foreground/20"
+                : "bg-transparent text-muted opacity-75 hover:bg-surface/70 hover:text-foreground hover:opacity-100"
               }`}
           >
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-sky-600 text-white">
@@ -2412,9 +2412,9 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowLandmarkLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-sm border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showLandmarkLayer
-                ? "border-foreground/45 bg-surface text-foreground shadow-2xs"
-                : "border-line bg-surface/70 text-muted opacity-70 hover:text-foreground hover:opacity-100"
+            className={`inline-flex items-center gap-1.5 rounded-sm py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showLandmarkLayer
+                ? "bg-surface text-foreground shadow-2xs ring-1 ring-foreground/20"
+                : "bg-transparent text-muted opacity-75 hover:bg-surface/70 hover:text-foreground hover:opacity-100"
               }`}
           >
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
@@ -2426,9 +2426,9 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowParkingLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-sm border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showParkingLayer
-                ? "border-foreground/45 bg-surface text-foreground shadow-2xs"
-                : "border-line bg-surface/70 text-muted opacity-70 hover:text-foreground hover:opacity-100"
+            className={`inline-flex items-center gap-1.5 rounded-sm py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showParkingLayer
+                ? "bg-surface text-foreground shadow-2xs ring-1 ring-foreground/20"
+                : "bg-transparent text-muted opacity-75 hover:bg-surface/70 hover:text-foreground hover:opacity-100"
               }`}
           >
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
@@ -2440,9 +2440,9 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowFestivalLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-sm border py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showFestivalLayer
-                ? "border-foreground/45 bg-surface text-foreground shadow-2xs"
-                : "border-line bg-surface/70 text-muted opacity-70 hover:text-foreground hover:opacity-100"
+            className={`inline-flex items-center gap-1.5 rounded-sm py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showFestivalLayer
+                ? "bg-surface text-foreground shadow-2xs ring-1 ring-foreground/20"
+                : "bg-transparent text-muted opacity-75 hover:bg-surface/70 hover:text-foreground hover:opacity-100"
               }`}
           >
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-pink-600 text-white">

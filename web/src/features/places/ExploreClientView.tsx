@@ -838,11 +838,11 @@ export function ExploreClientView() {
           <div className="rounded-md border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 rounded-xs bg-surface-subtle border border-line px-2.5 py-0.5 text-[11px] font-bold text-foreground">
-                  <Compass className="h-3 w-3 text-primary" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-primary">
+                  <Compass className="h-3 w-3" />
                   <span>지역 탐색</span>
                 </span>
-                <h2 className="mt-1.5 text-lg sm:text-xl font-black tracking-tight text-foreground truncate">
+                <h2 className="mt-1 text-lg sm:text-xl font-black tracking-tight text-foreground truncate">
                   {activeRegionDisplay}
                 </h2>
                 <p className="mt-0.5 text-xs font-bold text-primary">
@@ -857,7 +857,7 @@ export function ExploreClientView() {
                   <button
                     type="button"
                     onClick={handleSelectAllCategories}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-line bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted hover:text-foreground transition-colors mt-1"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted hover:bg-line/50 hover:text-foreground transition-colors mt-1"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>필터 초기화</span>
@@ -985,10 +985,10 @@ export function ExploreClientView() {
               )}
             </div>
 
-            {/* Radius & Budget Sliders in Compact Bento Grid */}
+            {/* Radius & Budget Sliders in Clean Divider Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               {/* Radius Slider */}
-              <div className="rounded-sm border border-line/70 bg-surface-subtle/50 p-3">
+              <div className="rounded-sm bg-surface-subtle/75 p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
                     <Compass className="h-3 w-3 text-primary" />
@@ -1032,7 +1032,7 @@ export function ExploreClientView() {
               </div>
 
               {/* Budget Slider */}
-              <div className="rounded-sm border border-line/70 bg-surface-subtle/50 p-3">
+              <div className="rounded-sm bg-surface-subtle/75 p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
                     <Wallet className="h-3 w-3 text-primary" />
@@ -1091,9 +1091,9 @@ export function ExploreClientView() {
                     setIsLoadingPlaces(true);
                     setIndoorOnly((prev) => !prev);
                   }}
-                  className={`inline-flex items-center gap-2 rounded-sm border border-solid px-2.5 py-1 text-xs font-bold transition-all shadow-2xs ${indoorOnly
-                      ? "border-primary bg-primary-soft text-primary"
-                      : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
+                  className={`inline-flex items-center gap-2 rounded-sm border border-solid px-2.5 py-1 text-xs font-bold transition-all ${indoorOnly
+                      ? "border-primary/40 bg-primary-soft text-primary"
+                      : "border-transparent bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                     }`}
                 >
                   <CloudRain
@@ -1119,9 +1119,9 @@ export function ExploreClientView() {
                 <button
                   type="button"
                   onClick={handleSelectAllCategories}
-                  className={`shrink-0 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${selectedCategories.length === 0
+                  className={`shrink-0 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 ${selectedCategories.length === 0
                       ? "border-surface-dark bg-surface-dark text-white"
-                      : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
+                      : "border-transparent bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                     }`}
                 >
                   전체
@@ -1136,9 +1136,9 @@ export function ExploreClientView() {
                       key={cat.code}
                       type="button"
                       onClick={() => handleToggleCategory(cat.code)}
-                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${isSelected
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 ${isSelected
                           ? `${cat.activeBorder} ${cat.activeBg} text-white`
-                          : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
+                          : "border-transparent bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                         }`}
                     >
                       <Icon
@@ -1151,7 +1151,7 @@ export function ExploreClientView() {
                 })}
               </div>
 
-              {/* Sub-Filter: Food Categories (Border/Background box removed, matching Category style 100%) */}
+              {/* Sub-Filter: Food Categories */}
               <div className="pt-2.5 border-t border-line/60 space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
                   <div className="flex items-center gap-1.5 font-bold text-muted">
@@ -1169,9 +1169,9 @@ export function ExploreClientView() {
                   <button
                     type="button"
                     onClick={() => setSelectedFoodCategories([])}
-                    className={`shrink-0 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${selectedFoodCategories.length === 0
+                    className={`shrink-0 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 ${selectedFoodCategories.length === 0
                         ? "border-surface-dark bg-surface-dark text-white"
-                        : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
+                        : "border-transparent bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                       }`}
                   >
                     음식 전체
@@ -1186,9 +1186,9 @@ export function ExploreClientView() {
                         key={food.category}
                         type="button"
                         onClick={() => handleToggleFoodCategory(food.category)}
-                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 shadow-2xs ${isFoodSelected
+                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-extrabold transition-colors duration-150 ${isFoodSelected
                             ? `${food.activeBorder} ${food.activeBg} text-white`
-                            : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
+                            : "border-transparent bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                           }`}
                       >
                         <FoodIcon
@@ -1247,7 +1247,7 @@ export function ExploreClientView() {
                       writeDraftPlaces([]);
                       setMapPreviewMode("places");
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-3 py-1.5 text-xs font-extrabold text-muted hover:border-red-300 hover:text-red-600 transition-colors shadow-2xs"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-surface-subtle px-3 py-1.5 text-xs font-extrabold text-muted hover:bg-red-50 hover:text-red-600 transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>전체 취소</span>
@@ -1266,7 +1266,7 @@ export function ExploreClientView() {
 
             {/* Empty State vs Draft Spots List */}
             {draftPlaces.length === 0 ? (
-              <div className="rounded-sm border border-dashed border-line bg-surface-subtle/50 p-6 text-center space-y-2">
+              <div className="rounded-sm bg-surface-subtle/60 p-6 text-center space-y-2">
                 <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary shadow-2xs">
                   <MapPin className="h-5 w-5" />
                 </div>
@@ -1278,14 +1278,14 @@ export function ExploreClientView() {
                 </p>
               </div>
             ) : (
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap gap-2 border-t border-line/60 pt-3">
                 {draftPlaces.map((dp, idx) => {
                   const visual = getStopCategoryVisual(dp.categoryGroup);
                   const CategoryIcon = visual.icon;
                   return (
                     <div
                       key={dp.id}
-                      className="group inline-flex items-center gap-2 rounded-sm border border-line bg-surface py-1 pl-1.5 pr-2 text-xs font-bold text-foreground shadow-2xs hover:border-primary transition-all"
+                      className="group inline-flex items-center gap-2 rounded-sm bg-surface-subtle/85 py-1.5 pl-2 pr-2 text-xs font-bold text-foreground hover:bg-primary-soft/55 transition-colors"
                     >
                       <button
                         type="button"
@@ -1403,7 +1403,7 @@ export function ExploreClientView() {
                             m === "draft" ? "places" : "draft",
                           )
                         }
-                        className="rounded-xs border border-line bg-surface-subtle px-2 py-0.5 text-[10px] font-bold text-muted hover:text-foreground"
+                        className="rounded-xs bg-surface-subtle px-2 py-0.5 text-[10px] font-bold text-muted hover:text-foreground"
                       >
                         {isShowingDraftRoute
                           ? "전체 스팟 보기"
