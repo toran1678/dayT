@@ -12,6 +12,7 @@ import {
   Loader2,
   MapPin,
   Maximize2,
+  MessageSquareQuote,
   PartyPopper,
   Phone,
   Plus,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import type { PlaceCategoryGroup, PlaceDetail } from "@/shared/api/types";
 import type { PlacePhotoItem } from "@/app/api/place-photos/route";
+import type { PlaceReviewItem } from "@/app/api/place-reviews/route";
 
 const CATEGORY_KO_LABELS: Record<PlaceCategoryGroup, string> = {
   RESTAURANT: "음식점",
@@ -117,6 +119,8 @@ export function PlaceSpotlightCard({
   const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [reviews, setReviews] = useState<PlaceReviewItem[]>([]);
+  const [reviewHighlights, setReviewHighlights] = useState<string[]>([]);
   const touchStartXRef = useRef<number | null>(null);
 
   const festivalStatus = useMemo(
@@ -174,7 +178,32 @@ export function PlaceSpotlightCard({
       }
     }
 
+    async function loadReviews() {
+      setReviews([]);
+      setReviewHighlights([]);
+      try {
+        const params = new URLSearchParams({
+          name: place.name,
+          address: place.address,
+        });
+        const res = await fetch(`/api/place-reviews?${params.toString()}`);
+        if (!active || !res.ok) return;
+        const data = (await res.json()) as {
+          reviews?: PlaceReviewItem[];
+          highlights?: string[];
+        };
+        if (!active) return;
+        setReviews(Array.isArray(data.reviews) ? data.reviews : []);
+        setReviewHighlights(
+          Array.isArray(data.highlights) ? data.highlights : [],
+        );
+      } catch {
+        // Ignore review fetch failures
+      }
+    }
+
     void loadPhotos();
+    void loadReviews();
     return () => {
       active = false;
     };
@@ -185,6 +214,7 @@ export function PlaceSpotlightCard({
     place.categoryGroup,
     place.foodCategory,
     place.thumbnailUrl,
+    place.externalPlaceId,
   ]);
 
   const activePhoto = photos[selectedPhotoIdx];
@@ -255,7 +285,7 @@ export function PlaceSpotlightCard({
     <>
       <article className="bg-surface text-foreground">
         {/* 1. Food & Store Photo Gallery Hero (Dark backing prevents white anti-aliasing corner bleed) */}
-        <div className="group relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-zinc-900">
+        <div className="group relative aspect-[16/10] sm:aspect-[2/1] max-h-[340px] w-full overflow-hidden bg-zinc-900">
           {isLoadingPhotos ? (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface-subtle text-muted">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -284,7 +314,7 @@ export function PlaceSpotlightCard({
                 unoptimized
                 referrerPolicy="no-referrer"
                 onError={handleMainImageError}
-                sizes="(max-width: 768px) 100vw, 560px"
+                sizes="(max-width: 768px) 100vw, 768px"
                 className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
               />
               {/* Gradient Overlay for badges readability */}
@@ -445,13 +475,6 @@ export function PlaceSpotlightCard({
             </button>
           </div>
 
-          {/* Summary description */}
-          {place.aiSummary && (
-            <p className="text-[13px] sm:text-sm leading-relaxed text-foreground/85">
-              {place.aiSummary}
-            </p>
-          )}
-
           {/* Festival Schedule Highlight Box */}
           {festivalStatus && (
             <div className="border border-line bg-surface-subtle/60 p-3.5 space-y-2 text-xs text-foreground">
@@ -536,9 +559,17 @@ export function PlaceSpotlightCard({
             </div>
           )}
 
-          {/* Hashtags */}
-          {place.hashtags.length > 0 && (
+          {/* Review-extracted Vibe Highlights & Hashtags */}
+          {(reviewHighlights.length > 0 || place.hashtags.length > 0) && (
             <div className="flex flex-wrap gap-1.5">
+              {reviewHighlights.map((hl) => (
+                <span
+                  key={hl}
+                  className="rounded-xs bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary"
+                >
+                  {hl}
+                </span>
+              ))}
               {place.hashtags.map((tag) => (
                 <span
                   key={tag}
@@ -547,6 +578,46 @@ export function PlaceSpotlightCard({
                   {tag}
                 </span>
               ))}
+            </div>
+          )}
+
+          {/* Organic Naver Blog Review Snippets (0 LLM tokens, cached) */}
+          {reviews.length > 0 && (
+            <div className="space-y-2 border-t border-line/70 pt-3">
+              <div className="flex items-center justify-between">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-foreground">
+                  <MessageSquareQuote className="h-3.5 w-3.5 text-primary" />
+                  <span>방문자 블로그 후기</span>
+                </p>
+                <span className="text-[10px] font-medium text-muted">
+                  광고·협찬 키워드 제외
+                </span>
+              </div>
+              <div className="divide-y divide-line/60">
+                {reviews.map((rev) => (
+                  <a
+                    key={rev.link}
+                    href={rev.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group/rev block py-2 first:pt-0 last:pb-0 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="line-clamp-1 text-xs font-bold text-foreground group-hover/rev:text-primary group-hover/rev:underline underline-offset-2">
+                        {rev.title}
+                      </p>
+                      <ExternalLink className="mt-0.5 h-3 w-3 shrink-0 text-muted group-hover/rev:text-primary" />
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted">
+                      {rev.excerpt}
+                    </p>
+                    <p className="mt-1 text-[10px] font-medium text-muted/80">
+                      {rev.bloggerName}
+                      {rev.postDate ? ` · ${rev.postDate}` : ""}
+                    </p>
+                  </a>
+                ))}
+              </div>
             </div>
           )}
 

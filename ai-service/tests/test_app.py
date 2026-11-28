@@ -129,6 +129,44 @@ def test_place_enrich_with_mocked_gemini() -> None:
         app.dependency_overrides.clear()
 
 
+def test_place_enrich_skips_gemini_when_no_real_snippets() -> None:
+    called = False
+
+    class GuardGemini:
+        is_configured = True
+
+        def generate_structured(self, **kwargs: Any) -> PlaceEnrichLlmOutput:
+            nonlocal called
+            called = True
+            raise AssertionError("Gemini must NOT be called when snippets are empty")
+
+    class EmptyCollector(ExternalPlaceCollector):
+        async def collect_place_snippets(self, **kwargs: Any) -> list[str]:
+            return []
+
+    app.dependency_overrides[get_place_enrich_service] = lambda: PlaceEnrichService(
+        gemini=GuardGemini(),  # type: ignore[arg-type]
+        collector=EmptyCollector(),
+    )
+    try:
+        response = client.post(
+            "/internal/ai/v1/places/enrich",
+            json={
+                "placeId": 99,
+                "name": "아싸구내식당매점",
+                "address": "인천 남동구 남동서로53번길 71",
+                "categoryGroup": "RESTAURANT",
+            },
+        )
+        assert response.status_code == 200
+        assert called is False
+        body = response.json()
+        assert body["oneLineSummary"] == ""
+        assert body["recommendedMenus"] == []
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_course_generate_filters_hallucinated_ids_and_builds_polyline() -> None:
     class FakeGemini:
         is_configured = True

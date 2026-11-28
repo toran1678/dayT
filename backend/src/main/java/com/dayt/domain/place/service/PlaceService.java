@@ -12,8 +12,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import com.dayt.domain.ai.client.AiServiceClient;
-import com.dayt.domain.ai.dto.InternalPlaceEnrichRequest;
 import com.dayt.domain.place.cache.PlaceSearchCacheStore;
 import com.dayt.domain.place.client.GooglePlacesPriceClient;
 import com.dayt.domain.place.client.GooglePlacesPriceClient.GooglePriceResult;
@@ -69,7 +67,6 @@ public class PlaceService {
 	private final GooglePlacesPriceClient googlePlacesPriceClient;
 	private final NaverBlogQualityClient naverBlogQualityClient;
 	private final PlaceSearchCacheStore cacheStore;
-	private final AiServiceClient aiServiceClient;
 
 	@Transactional
 	public PlaceSearchListResponse searchPlaces(
@@ -294,25 +291,6 @@ public class PlaceService {
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "요청하신 장소를 찾을 수 없습니다."));
 
 		enrichMissingGooglePrices(List.of(place));
-
-		if (place.getAiEnrichedAt() == null) {
-			aiServiceClient.enrichPlace(new InternalPlaceEnrichRequest(
-					place.getId(),
-					place.getName(),
-					place.getAddress(),
-					place.getCategoryGroup()
-			)).ifPresent(enriched -> {
-				place.applyAiEnrichment(
-						enriched.hashtags(),
-						enriched.recommendedMenus(),
-						enriched.avgPricePerPerson(),
-						enriched.isIndoor(),
-						enriched.oneLineSummary(),
-						Instant.now()
-				);
-				placeRepository.save(place);
-			});
-		}
 
 		return PlaceDetailResponse.from(place);
 	}

@@ -6,8 +6,10 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **코스 상세 모달 연동, 우측 상단 계정 라운드 복원 및 전체 UI 중첩 테두리→구분선 정리 완료**
+- **현재 단계**: **장소 상세 AI 한 줄 요약 제거 및 무료(0토큰) 방문자 블로그 후기 유지 적용 완료**
 - **현재 상태**: 
+  - `PlaceSpotlightCard.tsx`, `PlaceService.java`: 장소 상세 모달의 한 줄 요약(`aiSummary`) 출력 및 모달 오픈 시 온디맨드 요약 API(`getPlaceDetailApi` -> `aiServiceClient.enrichPlace`) 호출을 제거해 장소 상세 확인 시 AI 토큰 소모 0원 유지.
+  - `web` (`api/place-reviews/route.ts`, `PlaceSpotlightCard.tsx`): Next 서버 캐시 기반 광고·협찬 제외 네이버 블로그 후기(최대 3건)·규칙 추출 하이라이트 0토큰 노출 유지.
   - `CourseDetailClientView.tsx`: 코스 보관함 상세 타임라인의 장소 이름 클릭 시 `PlaceSpotlightCard` 상세 모달 오픈(`onOpenStopDetail` 지도 연동 및 Draft 코스 담기/해제 지원) 적용.
   - `AppShell.tsx`: 우측 상단 계정 프로필 트리거(`HeaderProfileMenuInner`·폴백)에 둥근 알약 형태(`rounded-full`) 복원.
   - `web` 전체 탭(`Explore`, `CourseBuilder`, `CourseDetail`, `MyCourses`, `Together`, `Diaries`, `Settings`, `CourseRouteMap`):
@@ -63,6 +65,16 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (장소 상세 AI 한 줄 요약 제거 · 방문자 블로그 후기 유지)
+- **장소 상세 요약 UI & 자동 AI 보강 트리거 제거 (`PlaceSpotlightCard.tsx`, `PlaceService.java`)**:
+  - `PlaceSpotlightCard`에서 한 줄 요약(`aiSummary`) 출력 및 모달 오픈 시 온디맨드 상세 조회(`getPlaceDetailApi`) 호출을 제거하고, `PlaceService.getPlaceDetail`의 `aiServiceClient.enrichPlace` 자동 호출을 제거해 장소 상세 확인 시 AI 토큰 소모를 완전히 없앰(`api/place-reviews` 방문자 블로그 후기·하이라이트는 0토큰으로 유지).
+
+### 2026-11-29 (저비용·무료 하이브리드 장소 요약 & 블로그 후기 스니펫 연동)
+- **AI 서비스 저토큰 온디맨드 보강 (`collector_service.py`, `place_enrich_service.py`, `test_app.py`)**:
+  - 네이버 블로그 검색에서 협찬·광고 및 장소 무관 글 제외 후 최대 3개(100자 이내)만 수집하고, 후기가 없을 경우 Gemini 호출을 건너뛰도록(0토큰) 최적화.
+- **무료 블로그 후기 API & 모달 온디맨드 캐시 연동 (`api/place-reviews/route.ts`, `PlaceSpotlightCard.tsx`)**:
+  - Next.js 서버 캐시(`use cache`, hours)로 광고 제외 블로그 후기 최대 3건과 규칙 추출 하이라이트를 토큰 0원으로 제공하고, 모달 오픈 시 `getPlaceDetailApi` 1회 DB 캐시 조회 연동 및 반복 템플릿 문구 숨김 처리.
 
 ### 2026-11-29 (코스 상세 장소 모달 연동 · 계정 필 복원 · 중첩 테두리→구분선 UI 정리)
 - **코스 보관함 상세 장소 모달 연동 (`CourseDetailClientView.tsx`)**:

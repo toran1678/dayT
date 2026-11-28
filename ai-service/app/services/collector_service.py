@@ -11,21 +11,80 @@ from app.schemas.internal_ai import PlaceCategoryGroup
 logger = logging.getLogger(__name__)
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
+_WHITESPACE_RE = re.compile(r"\s+")
+_NON_ALNUM_KO_RE = re.compile(r"[^0-9a-zA-Z가-힣\s]")
+
+_SPONSORED_MARKERS = (
+    "협찬",
+    "제공받",
+    "제공 받",
+    "무료제공",
+    "무료 제공",
+    "무료로 제공",
+    "서비스를 제공",
+    "식사권",
+    "원고료",
+    "소정의",
+    "초대받아",
+    "초대를 받아",
+    "지원받아",
+    "대가를",
+    "체험단",
+    "서포터즈",
+    "기자단",
+    "유료광고",
+    "#광고",
+    "[광고]",
+    "리뷰노트",
+    "미블",
+    "레뷰",
+    "디너의여왕",
+    "서울오빠",
+    "강남맛집",
+    "체리뷰",
+    "파블로",
+    "놀러와체험단",
+    "제품만을",
+)
 
 
 def _strip_html(text: str) -> str:
     cleaned = _HTML_TAG_RE.sub("", text)
-    return (
+    cleaned = (
         cleaned.replace("&quot;", '"')
         .replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
-        .strip()
+        .replace("&#39;", "'")
     )
+    return _WHITESPACE_RE.sub(" ", cleaned).strip()
+
+
+def _is_sponsored(text: str) -> bool:
+    lowered = text.lower()
+    return any(marker in lowered for marker in _SPONSORED_MARKERS)
+
+
+def _is_relevant_to_place(place_name: str, text: str) -> bool:
+    cleaned_name = _NON_ALNUM_KO_RE.sub(" ", place_name).strip()
+    compact_name = cleaned_name.replace(" ", "")
+    compact_text = _NON_ALNUM_KO_RE.sub("", text)
+    if len(compact_name) >= 2 and compact_name in compact_text:
+        return True
+    tokens = [t for t in cleaned_name.split() if len(t) >= 2]
+    if not tokens:
+        return True
+    return any(token in compact_text for token in tokens)
+
+
+def _truncate_snippet(text: str, max_len: int = 100) -> str:
+    if len(text) <= max_len:
+        return text
+    return text[: max_len - 1].rstrip() + "…"
 
 
 class ExternalPlaceCollector:
-    """[F-07] Collects Naver Blog review snippets & TourAPI public event/spot metadata."""
+    """[F-07] Collects non-sponsored Naver Blog review snippets & TourAPI spot metadata."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self._settings = settings or get_settings()
@@ -65,19 +124,15 @@ class ExternalPlaceCollector:
         }:
             snippets.extend(await self._fetch_tour_api_snippets(name))
 
-        if not snippets:
-            region_hint = " ".join(address.split()[:2]) if address else "서울 핫플"
-            snippets.append(
-                f"{region_hint}에 위치한 {name} ({category_group.value}) 데이트 방문 스팟."
-            )
-
-        return snippets[:6]
+        # Keep at most 3 concise snippets to bound LLM input tokens cleanly;
+        # return [] when no real external info exists so LLM enrichment is skipped (0 tokens).
+        return snippets[:3]
 
     async def _fetch_naver_blog_snippets(
         self, name: str, address: str
     ) -> list[str]:
         region = address.split()[1] if len(address.split()) > 1 else ""
-        query = f"{region} {name} 데이트 후기".strip()
+        query = f"{region} {name} 후기".strip()
         headers = {
             "X-Naver-Client-Id": self._settings.naver_client_id.strip(),
             "X-Naver-Client-Secret": self._settings.naver_client_secret.strip(),
@@ -86,7 +141,7 @@ class ExternalPlaceCollector:
             async with httpx.AsyncClient(timeout=3.5) as client:
                 resp = await client.get(
                     "https://openapi.naver.com/v1/search/blog.json",
-                    params={"query": query, "display": 5, "sort": "sim"},
+                    params={"query": query, "display": 8, "sort": "sim"},
                     headers=headers,
                 )
                 if resp.status_code != 200:
@@ -96,8 +151,16 @@ class ExternalPlaceCollector:
                 for item in items:
                     title = _strip_html(str(item.get("title", "")))
                     desc = _strip_html(str(item.get("description", "")))
-                    if title or desc:
-                        results.append(f"{title} - {desc}".strip(" -"))
+                    combined = f"{title} - {desc}".strip(" -")
+                    if not combined:
+                        continue
+                    if _is_sponsored(combined):
+                        continue
+                    if not _is_relevant_to_place(name, combined):
+                        continue
+                    results.append(_truncate_snippet(desc or title, 100))
+                    if len(results) >= 3:
+                        break
                 return results
         except Exception as exc:
             logger.debug("Naver blog snippet collection skipped: %s", exc)

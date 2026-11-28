@@ -88,7 +88,7 @@ export function PlacePickerModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-xl lg:max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="border-b border-line px-6 py-4">

@@ -228,7 +228,7 @@ export function LocationPinPickerModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-xl lg:max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

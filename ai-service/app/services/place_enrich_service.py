@@ -28,7 +28,7 @@ class PlaceEnrichLlmOutput(BaseModel):
     )
     is_indoor: bool = Field(description="실내 데이트 공간 여부 (실내면 true, 야외면 false)")
     one_line_summary: str = Field(
-        description="커플 데이트 관점의 핵심 매력 1줄 요약 (80자 이내)"
+        description="실제 후기에서 확인된 분위기·메뉴·특징 중심의 구체적 1줄 요약 (70자 이내, 상투적 문구 금지)"
     )
 
 
@@ -41,51 +41,45 @@ def _normalize_hashtag(tag: str) -> str:
 
 def _build_heuristic_enrichment(
     payload: InternalPlaceEnrichRequest,
+    *,
+    snippets: list[str] | None = None,
 ) -> InternalPlaceEnrichResponse:
     region = payload.address.split()[1] if len(payload.address.split()) > 1 else "서울"
     cat = payload.category_group
 
     if cat == PlaceCategoryGroup.CAFE:
-        tags = ["#감성_카페", "#디저트_맛집", "#대화하기_좋은", f"#{region}_데이트"]
-        menus = ["시그니처 필터 커피", "수제 계절 디저트"]
+        tags = ["#카페", f"#{region}_카페", "#실내_데이트"]
         price = None
         indoor = True
-        summary = f"{region}에서 여유로운 대화와 커피 타임을 즐기기 좋은 감성 카페 스팟입니다."
     elif cat == PlaceCategoryGroup.RESTAURANT:
-        tags = ["#분위기_맛집", "#데이트_다이닝", f"#{region}_핫플"]
-        menus = ["시그니처 2인 세트", "셰프 추천 메인 요리"]
+        tags = ["#음식점", f"#{region}_맛집", "#커플_식사"]
         price = None
         indoor = True
-        summary = f"깔끔한 플레이팅과 아늑한 무드로 커플 식사에 잘 어울리는 {region} 다이닝 공간입니다."
     elif cat == PlaceCategoryGroup.EXHIBITION:
-        tags = ["#실내_데이트", "#전시_관람", "#포토존_가득"]
-        menus = ["상설·기획 전시 관람", "아트숍 굿즈 코너"]
+        tags = ["#전시_문화", f"#{region}_전시", "#실내_데이트"]
         price = None
         indoor = True
-        summary = "날씨에 구애받지 않고 감각적인 전시와 사진을 남길 수 있는 문화 공간입니다."
     elif cat == PlaceCategoryGroup.ACTIVITY:
-        tags = ["#이색_체험", "#커플_클래스", "#추억_만들기"]
-        menus = ["커플 원데이 체험", "기념 포토 촬영"]
+        tags = ["#액티비티", "#이색_체험", "#실내_데이트"]
         price = None
         indoor = True
-        summary = "연인과 함께 직접 체험하며 특별한 추억을 쌓기 좋은 액티비티 스팟입니다."
     elif cat == PlaceCategoryGroup.PARK:
-        tags = ["#산책_코스", "#노을_명소", "#야외_힐링"]
-        menus = ["산책로 둘레길", "피크닉 포토 스팟"]
+        tags = ["#산책_코스", "#야외_힐링", f"#{region}_산책"]
         price = 0
         indoor = False
-        summary = f"도심 속 선선한 바람을 맞으며 나란히 걷기 좋은 {region} 산책 명소입니다."
     else:
-        tags = ["#데이트_스팟", f"#{region}_추천", "#분위기_좋은"]
-        menus = ["대표 인기 코스"]
+        tags = [f"#{region}_스팟", "#데이트"]
         price = None
         indoor = True
-        summary = f"{region} 데이트 동선에 자연스럽게 연결하기 좋은 매력적인 스팟입니다."
+
+    # Never fabricate fake food menus or repetitive canned blurbs when reviews are absent.
+    first_snippet = (snippets or [None])[0]
+    summary = first_snippet[:90].rstrip() if first_snippet else ""
 
     return InternalPlaceEnrichResponse(
         place_id=payload.place_id,
         hashtags=tags,
-        recommended_menus=menus,
+        recommended_menus=[],
         avg_price_per_person=price,
         is_indoor=indoor,
         one_line_summary=summary,
@@ -93,7 +87,7 @@ def _build_heuristic_enrichment(
 
 
 class PlaceEnrichService:
-    """[F-08] Enriches a place with Gemini (`gemini-3.8-flash`) structured tags & summary."""
+    """[F-08] Enriches a place once on-demand with Gemini (`gemini-3.8-flash`) only when real reviews exist."""
 
     def __init__(
         self,
@@ -112,18 +106,19 @@ class PlaceEnrichService:
             category_group=payload.category_group,
         )
 
-        if not self._gemini.is_configured:
-            return _build_heuristic_enrichment(payload)
+        # Skip Gemini completely (0 LLM tokens) when no real external reviews exist.
+        if not snippets or not self._gemini.is_configured:
+            return _build_heuristic_enrichment(payload, snippets=snippets)
 
-        joined_snippets = "\n".join(f"- {s}" for s in snippets)
+        compact_snippets = [s.strip()[:110] for s in snippets[:3] if s.strip()]
+        joined_snippets = "\n".join(f"- {s}" for s in compact_snippets)
         prompt = (
-            f"장소명: {payload.name}\n"
-            f"주소: {payload.address}\n"
-            f"카테고리: {payload.category_group.value}\n"
-            f"수집된 후기·참고 정보:\n{joined_snippets}\n\n"
-            "위 정보를 바탕으로 커플 데이트 코스에 활용할 정형 메타데이터(해시태그, 추천 메뉴/포인트, "
-            "1인 예상 비용, 실내 여부, 1줄 요약)를 한국어로 추출해주세요. "
-            "단, 수집된 참고 정보에 구체적인 메뉴 가격이나 관람료 숫자가 없으면 avg_price_per_person은 절대 추측하지 말고 null로 반환하세요."
+            f"장소:{payload.name}({payload.category_group.value}) / {payload.address}\n"
+            f"후기:\n{joined_snippets}\n"
+            "위 후기에 근거해 한국어 메타데이터를 추출하세요.\n"
+            "- one_line_summary: '인근에서 방문하기 좋은' 같은 뻔한 문구 없이 후기 속 분위기·대표메뉴·장점을 70자 이내 1줄로 요약\n"
+            "- recommended_menus: 후기에서 확인된 메뉴·포인트 최대 3개(없으면 빈 배열)\n"
+            "- avg_price_per_person: 후기에 명시된 가격이 없으면 반드시 null"
         )
 
         try:
@@ -131,8 +126,7 @@ class PlaceEnrichService:
                 prompt=prompt,
                 schema_cls=PlaceEnrichLlmOutput,
                 system_instruction=(
-                    "당신은 한국 커플 데이트 큐레이터 DayT의 장소 분석 엔진입니다. "
-                    "과장 없이 실용적이고 감각적인 한국어 요약을 JSON 스키마에 맞춰 반환하세요."
+                    "한국 장소 리뷰 요약기. 후기에 있는 사실만 간결하게 JSON으로 추출하세요."
                 ),
             )
             tags = [
@@ -141,7 +135,7 @@ class PlaceEnrichService:
                 if (normalized := _normalize_hashtag(raw))
             ][:5]
             if not tags:
-                tags = _build_heuristic_enrichment(payload).hashtags
+                tags = _build_heuristic_enrichment(payload, snippets=snippets).hashtags
 
             return InternalPlaceEnrichResponse(
                 place_id=payload.place_id,
@@ -157,5 +151,5 @@ class PlaceEnrichService:
                 payload.place_id,
                 exc,
             )
-            return _build_heuristic_enrichment(payload)
+            return _build_heuristic_enrichment(payload, snippets=snippets)
 

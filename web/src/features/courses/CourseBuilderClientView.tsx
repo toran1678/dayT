@@ -1573,7 +1573,7 @@ export function CourseBuilderClientView({
           onClick={() => setSpotlightPlace(null)}
         >
           <div
-            className="relative max-h-[90dvh] w-full max-w-lg overflow-hidden rounded-sm shadow-2xl"
+            className="relative max-h-[90dvh] w-full max-w-2xl lg:max-w-3xl overflow-hidden rounded-sm shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="max-h-[90dvh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
