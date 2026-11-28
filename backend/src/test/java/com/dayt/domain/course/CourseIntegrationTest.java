@@ -2,6 +2,10 @@ package com.dayt.domain.course;
 
 import java.nio.charset.StandardCharsets;
 
+import com.dayt.domain.course.service.CourseService;
+import com.dayt.domain.place.dto.PlaceDetailResponse;
+import com.dayt.domain.place.entity.ExternalPlaceProvider;
+import com.dayt.domain.place.entity.PlaceCategoryGroup;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -280,6 +284,90 @@ class CourseIntegrationTest {
 				.andExpect(jsonPath("$.totalDurationMinutes").isNumber())
 				.andExpect(jsonPath("$.places").isNotEmpty())
 				.andExpect(jsonPath("$.routePolyline").isNotEmpty());
+	}
+
+	@Test
+	@DisplayName("[F-06+] 단일 액티비티/감성카페 테마 추천 시 보조 동선 조합 및 반나절 카페 1곳·프랜차이즈 후순위·액티비티 버킷 분류 검증")
+	void recommendSingleThemeAndFranchiseDiversityGuards() {
+		PlaceDetailResponse indieCafe = new PlaceDetailResponse(
+				1L, ExternalPlaceProvider.KAKAO, "k-1", "성수 햇살 로스터리",
+				PlaceCategoryGroup.CAFE, null, "디저트카페", "서울 성동구",
+				37.544, 127.055, null, null, null, 10000, true,
+				java.util.List.of(), java.util.List.of(), null, null, null
+		);
+		PlaceDetailResponse starbucks = new PlaceDetailResponse(
+				2L, ExternalPlaceProvider.KAKAO, "k-2", "스타벅스 성수역점",
+				PlaceCategoryGroup.CAFE, null, "커피전문점", "서울 성동구",
+				37.544, 127.055, null, null, null, 7000, true,
+				java.util.List.of(), java.util.List.of(), null, null, null
+		);
+		PlaceDetailResponse megaCoffee = new PlaceDetailResponse(
+				3L, ExternalPlaceProvider.KAKAO, "k-3", "메가MGC커피 성수점",
+				PlaceCategoryGroup.CAFE, null, "테이크아웃커피", "서울 성동구",
+				37.544, 127.055, null, null, null, 4000, true,
+				java.util.List.of(), java.util.List.of(), null, null, null
+		);
+		PlaceDetailResponse bowling1 = new PlaceDetailResponse(
+				4L, ExternalPlaceProvider.KAKAO, "k-4", "성수 락볼링장",
+				PlaceCategoryGroup.ACTIVITY, null, "볼링장", "서울 성동구",
+				37.544, 127.055, null, null, null, 15000, true,
+				java.util.List.of(), java.util.List.of(), null, null, null
+		);
+		PlaceDetailResponse bowling2 = new PlaceDetailResponse(
+				5L, ExternalPlaceProvider.KAKAO, "k-5", "건대 스트라이크 볼링센터",
+				PlaceCategoryGroup.ACTIVITY, null, "볼링장", "서울 광진구",
+				37.544, 127.055, null, null, null, 15000, true,
+				java.util.List.of(), java.util.List.of(), null, null, null
+		);
+		PlaceDetailResponse workshop = new PlaceDetailResponse(
+				6L, ExternalPlaceProvider.KAKAO, "k-6", "아틀리에 센트 조향공방",
+				PlaceCategoryGroup.ACTIVITY, null, "향수공방", "서울 성동구",
+				37.544, 127.055, null, null, null, 38000, true,
+				java.util.List.of(), java.util.List.of(), null, null, null
+		);
+
+		assertThat(CourseService.cafeFranchisePenaltyTier(indieCafe)).isZero();
+		assertThat(CourseService.cafeFranchisePenaltyTier(starbucks)).isEqualTo(1);
+		assertThat(CourseService.cafeFranchisePenaltyTier(megaCoffee)).isEqualTo(2);
+
+		assertThat(CourseService.classifyActivityBucket(bowling1))
+				.isEqualTo("BOWLING")
+				.isEqualTo(CourseService.classifyActivityBucket(bowling2));
+		assertThat(CourseService.classifyActivityBucket(workshop)).isEqualTo("WORKSHOP");
+	}
+
+	@Test
+	@DisplayName("[F-06+] 단일 액티비티 테마 추천 API 호출 시 반나절 카페 1곳 이하 및 보조 동선 포함 검증")
+	void recommendSingleActivityThemeIncludesCompanionWithinCaps() throws Exception {
+		String token = loginDevUser("dev:single_theme_tester:단일테마");
+
+		String recommendBody = """
+				{
+				  "regionKeyword": "성수역",
+				  "themeTags": ["액티비티"],
+				  "budgetPerPerson": 50000,
+				  "timeSlot": "HALF_DAY",
+				  "moodKeywords": ["도보 이동 최소"]
+				}
+				""";
+
+		MvcResult res = mockMvc.perform(post("/api/v1/courses/recommend")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(recommendBody))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.places").isNotEmpty())
+				.andReturn();
+
+		JsonNode places = objectMapper.readTree(res.getResponse().getContentAsString(StandardCharsets.UTF_8)).get("places");
+		int cafeCount = 0;
+		for (JsonNode stop : places) {
+			if ("CAFE".equals(stop.get("place").get("categoryGroup").asText())) {
+				cafeCount++;
+			}
+		}
+		assertThat(cafeCount).isLessThanOrEqualTo(1);
+		assertThat(places.size()).isBetween(2, 3);
 	}
 
 	private String loginDevUser(String devAuthCode) throws Exception {

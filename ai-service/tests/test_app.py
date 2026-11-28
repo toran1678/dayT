@@ -246,3 +246,134 @@ def test_course_generate_strictly_filters_selected_themes_and_excludes_unrequest
         assert selected_ids == {204, 205}
     finally:
         app.dependency_overrides.clear()
+
+
+def test_course_generate_prioritizes_indie_cafes_and_caps_cafes_in_half_day_and_evening() -> None:
+    class FallbackGemini:
+        is_configured = False
+
+    app.dependency_overrides[get_course_generate_service] = (
+        lambda: CourseGenerateService(gemini=FallbackGemini())  # type: ignore[arg-type]
+    )
+    try:
+        mega = _sample_candidate(301, "메가MGC커피 성수점", "CAFE", 37.5445, 127.0558, 4000)
+        starbucks = _sample_candidate(302, "스타벅스 성수역점", "CAFE", 37.5446, 127.0559, 6500)
+        indie = _sample_candidate(303, "온기 로스터리 성수", "CAFE", 37.5450, 127.0540, 11000)
+        indie["subCategory"] = "디저트카페"
+        restaurant = _sample_candidate(304, "연무장 소바", "RESTAURANT", 37.5440, 127.0550, 18000)
+        exhibition = _sample_candidate(305, "성수 아트 갤러리", "EXHIBITION", 37.5455, 127.0530, 15000)
+
+        for slot in ("HALF_DAY", "EVENING"):
+            payload = {
+                "condition": {
+                    "regionKeyword": "성수역",
+                    "themeTags": ["감성 카페", "맛집 투어"],
+                    "foodCategories": ["일식"],
+                    "budgetPerPerson": 35000,
+                    "timeSlot": slot,
+                },
+                "candidatePlaces": [mega, starbucks, indie, restaurant, exhibition],
+            }
+            response = client.post("/internal/ai/v1/courses/generate", json=payload)
+            assert response.status_code == 200
+            places = response.json()["places"]
+            cafes = [p["place"] for p in places if p["place"]["categoryGroup"] == "CAFE"]
+            assert len(cafes) == 1
+            assert cafes[0]["id"] == 303
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_course_generate_blocks_duplicate_bowling_and_excess_cafe_from_llm_output() -> None:
+    class DuplicatePickingGemini:
+        is_configured = True
+
+        def generate_structured(self, **kwargs: Any) -> CourseSelectLlmOutput:
+            # Simulates Gemini picking 2 bowling alleys and 2 cafes in HALF_DAY
+            return CourseSelectLlmOutput(
+                suggested_title="성수 액티비티 & 카페 코스",
+                ai_reason="볼링과 카페를 연속으로 즐기는 코스",
+                selected_stops=[
+                    SelectedStopLlmItem(place_id=401, estimated_cost=30000, stay_minutes=70, memo="볼링 1"),
+                    SelectedStopLlmItem(place_id=402, estimated_cost=30000, stay_minutes=70, memo="볼링 2"),
+                    SelectedStopLlmItem(place_id=404, estimated_cost=18000, stay_minutes=60, memo="카페 1"),
+                    SelectedStopLlmItem(place_id=405, estimated_cost=16000, stay_minutes=60, memo="카페 2"),
+                ],
+            )
+
+    app.dependency_overrides[get_course_generate_service] = (
+        lambda: CourseGenerateService(gemini=DuplicatePickingGemini())  # type: ignore[arg-type]
+    )
+    try:
+        bowl1 = _sample_candidate(401, "성수 락볼링장", "ACTIVITY", 37.5441, 127.0551, 15000)
+        bowl1["subCategory"] = "볼링장"
+        bowl2 = _sample_candidate(402, "건대 스트라이크 볼링센터", "ACTIVITY", 37.5442, 127.0552, 15000)
+        bowl2["subCategory"] = "볼링장"
+        workshop = _sample_candidate(403, "성수 향수 조향공방", "ACTIVITY", 37.5448, 127.0545, 38000)
+        workshop["subCategory"] = "공방"
+        cafe1 = _sample_candidate(404, "성수 로스터리", "CAFE", 37.5449, 127.0523, 10000)
+        cafe2 = _sample_candidate(405, "투썸플레이스 성수점", "CAFE", 37.5440, 127.0560, 8000)
+        festival = _sample_candidate(406, "미요청 축제", "EXHIBITION", 37.5443, 127.0541, 0)
+        festival["subCategory"] = "축제·행사"
+        festival["eventStartDate"] = "2026-01-01"
+        festival["eventEndDate"] = "2026-12-31"
+
+        payload = {
+            "condition": {
+                "regionKeyword": "성수역",
+                "themeTags": ["액티비티"],
+                "budgetPerPerson": 50000,
+                "timeSlot": "HALF_DAY",
+            },
+            "candidatePlaces": [bowl1, bowl2, workshop, cafe1, cafe2, festival],
+        }
+        response = client.post("/internal/ai/v1/courses/generate", json=payload)
+        assert response.status_code == 200
+        selected_ids = [p["place"]["id"] for p in response.json()["places"]]
+        # Duplicate bowling (402), excess cafe (405), and unrequested festival (406) must NOT appear
+        assert 402 not in selected_ids
+        assert 405 not in selected_ids
+        assert 406 not in selected_ids
+        assert 401 in selected_ids
+        assert 404 in selected_ids
+        assert 403 in selected_ids
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_single_activity_theme_pairs_diverse_activity_with_companion_cafe_or_dining() -> None:
+    class FallbackGemini:
+        is_configured = False
+
+    app.dependency_overrides[get_course_generate_service] = (
+        lambda: CourseGenerateService(gemini=FallbackGemini())  # type: ignore[arg-type]
+    )
+    try:
+        bowl1 = _sample_candidate(501, "성수 볼링클럽", "ACTIVITY", 37.5441, 127.0551, 15000)
+        bowl2 = _sample_candidate(502, "성수 스타 볼링장", "ACTIVITY", 37.5442, 127.0552, 15000)
+        escape = _sample_candidate(503, "성수 키이스케이프 방탈출", "ACTIVITY", 37.5446, 127.0547, 25000)
+        cafe = _sample_candidate(504, "연무장 무드 카페", "CAFE", 37.5451, 127.0541, 11000)
+        festival = _sample_candidate(505, "주말 야시장 축제", "EXHIBITION", 37.5453, 127.0539, 0)
+        festival["eventStartDate"] = "2026-01-01"
+        festival["eventEndDate"] = "2026-12-31"
+
+        payload = {
+            "condition": {
+                "regionKeyword": "성수역",
+                "themeTags": ["액티비티"],
+                "budgetPerPerson": 50000,
+                "timeSlot": "HALF_DAY",
+            },
+            "candidatePlaces": [bowl1, bowl2, escape, cafe, festival],
+        }
+        response = client.post("/internal/ai/v1/courses/generate", json=payload)
+        assert response.status_code == 200
+        selected = response.json()["places"]
+        selected_ids = [p["place"]["id"] for p in selected]
+        assert len(selected_ids) == 3
+        assert 505 not in selected_ids
+        assert not (501 in selected_ids and 502 in selected_ids)
+        assert 503 in selected_ids
+        assert 504 in selected_ids
+    finally:
+        app.dependency_overrides.clear()

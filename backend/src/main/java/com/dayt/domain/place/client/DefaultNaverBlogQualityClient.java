@@ -176,6 +176,24 @@ public class DefaultNaverBlogQualityClient implements NaverBlogQualityClient {
 		if (query.isBlank()) {
 			return List.of();
 		}
+		List<NaverLocalSpot> primary = executeLocalSearch(query, categoryGroup, foodCategory);
+		if (categoryGroup == PlaceCategoryGroup.CAFE && primary.size() < 3) {
+			List<NaverLocalSpot> fallback = executeLocalSearch(areaKeyword.trim() + " 카페", categoryGroup, foodCategory);
+			if (!fallback.isEmpty()) {
+				Map<String, NaverLocalSpot> merged = new java.util.LinkedHashMap<>();
+				primary.forEach(spot -> merged.putIfAbsent(spot.externalPlaceId(), spot));
+				fallback.forEach(spot -> merged.putIfAbsent(spot.externalPlaceId(), spot));
+				return new ArrayList<>(merged.values());
+			}
+		}
+		return primary;
+	}
+
+	private List<NaverLocalSpot> executeLocalSearch(
+			String query,
+			PlaceCategoryGroup categoryGroup,
+			FoodCategory foodCategory
+	) {
 		try {
 			Map<String, Object> body = restClient.get()
 					.uri(uriBuilder -> uriBuilder
@@ -245,7 +263,7 @@ public class DefaultNaverBlogQualityClient implements NaverBlogQualityClient {
 			case RESTAURANT -> (foodCategory != null && foodCategory != FoodCategory.ETC)
 					? foodCategory.getLabel() + " 맛집"
 					: "맛집";
-			case CAFE -> "카페";
+			case CAFE -> "감성카페";
 			case EXHIBITION -> "전시 미술관";
 			case ACTIVITY -> "공방 체험";
 			case PARK -> "공원";

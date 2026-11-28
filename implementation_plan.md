@@ -31,22 +31,20 @@
 
 > _새로운 기능이나 단계(Phase) 구현에 착수할 때 에이전트가 아래 섹션을 현재 작업의 세부 설계(대상 파일, 구현 순서, 검증 방법)로 갱신합니다._
 
-- **현재 목표**: **전체 페이지 UI/UX 쇄신 (`design-taste-frontend` 기반 Anti-Slop 디자인 시스템 적용)**
+- **현재 목표**: **맞춤 데이트 코스 추천 품질·다양성 고도화 (감성 카페 우선, 시간대별 카페 상한, 액티비티 중복 방지, 단일/소수 테마 보완)**
 - **세부 구현 내역**:
-  1. **디자인 토큰 & 테마 현대화 (`web/src/app/globals.css`)**:
-     - figma.com / linear.app 수준의 감각적인 웜 미니멀 팔레트(`--background: #fbfbfa`, `--surface-subtle: #f4f3f0`, `--surface-dark: #141312`, `--primary: #e15536`, `--line: #eae7e1`) 확립
-     - 과도하게 부풀려진 `rounded-[28px]` 모서리를 정제된 `rounded-2xl` / `rounded-xl`로 정리하여 정밀한 제품 엣지 형성
-  2. **글로벌 레이아웃 & 네비게이션 개선 (`web/src/components/layout/AppShell.tsx`)**:
-     - 인위적인 Sparkles 장식을 걷어내고, 단단한 DayT 워드마크와 슬림하고 정돈된 세그먼트 네비게이션 탭으로 개편
-     - 모바일 플로팅 독도 미니멀하고 직관적인 블러 도킹 UI로 마감
-  3. **메인 데이트 탐색 뷰 개편 (`web/src/features/places/ExploreClientView.tsx`)**:
-     - 템플릿성 AI 문구("— PLAN YOUR DAY...")를 제거하고, 명확하고 감각적인 도시 데이트 탐색 에디토리얼 헤더 도입
-     - 검색바, 반경, 예산 슬라이더, 카테고리 필터를 단일 컨트롤 시스템으로 깔끔하게 매칭
-     - 담은 코스 패널을 정갈한 미니멀 코스 덱으로 정돈
-  4. **코스 보관함 페이지 개편 (`web/src/features/courses/MyCoursesClientView.tsx`)**:
-     - 뻔한 블로그형 그리드를 탈피하고, 다가오는 D-Day 일정과 루트 동선(1 → 2 → 3)이 한눈에 보이는 세련된 카드 그리드 구축
-  5. **코스 메이커 & 상세 뷰 개편 (`CourseBuilderClientView.tsx`, `CourseDetailClientView.tsx`)**:
-     - 조잡한 장식을 제거하고 지도와 동선 편집 타임라인이 군더더기 없이 조화되는 프로덕트 UI 완성
-  6. **커플 스페이스 & 데이트 일기장 개편 (`TogetherClientView.tsx`, `DiariesClientView.tsx`)**:
-     - 유치하지 않고 따뜻한 감성의 기념일 카운터, 펫 케어, 폴라로이드 감성의 사진 일기장 아카이브 뷰 정돈
-  7. **검증**: `npm run typecheck`, `npm run lint` 통과 확인 (0 error / 0 warning) 및 브라우저 렌더링 점검
+  1. **수집 쿼리 보강 (`DefaultKakaoLocalClient.java`, `DefaultNaverBlogQualityClient.java`)**:
+     - `CAFE` 조회 시 `감성카페`·`디저트카페`·`카페` 키워드 병행 수집으로 로컬/테마 카페 후보 풀 확보
+     - `ACTIVITY` 조회 시 `공방`·`방탈출`·`보드게임`·`볼링`·`원데이클래스` 등으로 검색 다양화
+  2. **감성 카페 Soft Penalty & 액티비티 세부 버킷 분산 (`CourseService.java`, `course_generate_service.py`)**:
+     - 저가/테이크아웃 프랜차이즈(Tier 1)와 일반 대형 프랜차이즈(Tier 2)를 완전 배제하지 않고 감점/후순위 배치(로컬 카페 우선, 부족 시 차선책 유지)
+     - `ACTIVITY`를 세부 버킷(`볼링`, `방탈출`, `공방`, `보드게임`, `클라이밍`, `사진`, `오락`)으로 분류해 후보 풀과 최종 선택에서 동일 업종 중복 방지
+  3. **시간대별 카테고리 상한 & 단일 테마 보조 동선 보완 (`CourseService.java`, `course_generate_service.py`)**:
+     - `HALF_DAY`·`EVENING` 시간대 `CAFE` 최대 1곳·`RESTAURANT` 최대 1곳(`ALL_DAY` 최대 2곳) 상한 적용 (LLM 프롬프트 + `_assemble_preview` 후처리 가드 + Java/Python 폴백 일관 적용)
+     - 1개 테마만 선택한 경우(`ANYWHERE`/`FESTIVAL` 제외) 주 테마 스팟과 중복되지 않는 보조 동선(`CAFE`/`RESTAURANT`) 후보를 보완 수집해 완성도 높은 코스 구성 (`행사·축제`는 명시 선택 시에만 포함 유지)
+  4. **추천 모달 카피 정리 (`AiCourseRecommendModal.tsx`)**:
+     - 시간대 라벨(`반나절 (2~3곳)`, `종일 (4~5곳)`) 및 테마 선택 보조 안내 문구 정돈
+  5. **테스트 & 검증**:
+     - `ai-service` pytest(프랜차이즈 후순위, 반나절/저녁 카페 1곳 제한, 볼링 중복 방지, 단일 테마 보조 동선, 기존 엄격 테마 필터링 회귀 검증)
+     - `backend` Gradle 테스트(`DefaultNaverBlogQualityClientTest`, `CourseIntegrationTest` + 신규 단위/통합 검증)
+     - `web` `npm run typecheck` 및 `npm run lint` 통과 확인

@@ -120,6 +120,113 @@ def _default_two_person_cost(place: PlaceDetail, budget_per_person: int = 0) -> 
     return 36000
 
 
+_LOW_COST_TAKEOUT_FRANCHISES = (
+    "메가커피",
+    "메가mgc",
+    "컴포즈",
+    "빽다방",
+    "더벤티",
+    "매머드",
+    "바나프레소",
+    "하삼동",
+    "우지커피",
+    "텐퍼센트",
+    "백억커피",
+    "카페인중독",
+    "만랩커피",
+    "감성커피",
+    "테이크아웃커피",
+)
+
+_MAINSTREAM_CAFE_FRANCHISES = (
+    "스타벅스",
+    "투썸플레이스",
+    "투썸",
+    "이디야",
+    "할리스",
+    "엔제리너스",
+    "파스쿠찌",
+    "탐앤탐스",
+    "카페베네",
+    "공차",
+    "커피빈",
+    "폴바셋",
+    "드롭탑",
+    "달콤커피",
+    "셀렉토커피",
+)
+
+
+def _cafe_franchise_tier(place: PlaceDetail) -> int:
+    if place.category_group != PlaceCategoryGroup.CAFE:
+        return 0
+    normalized = f"{place.name} {place.sub_category or ''}".lower().replace(" ", "")
+    if any(kw in normalized for kw in _LOW_COST_TAKEOUT_FRANCHISES):
+        return 2
+    if any(kw in normalized for kw in _MAINSTREAM_CAFE_FRANCHISES):
+        return 1
+    return 0
+
+
+def _activity_bucket(place: PlaceDetail) -> str:
+    combined = f"{place.name} {place.sub_category or ''}".lower().replace(" ", "")
+    if "볼링" in combined:
+        return "BOWLING"
+    if "방탈출" in combined:
+        return "ESCAPE"
+    if "보드게임" in combined:
+        return "BOARD_GAME"
+    if "클라이밍" in combined or "볼더링" in combined:
+        return "CLIMBING"
+    if any(kw in combined for kw in ("사진관", "포토", "네컷", "스튜디오")):
+        return "PHOTO"
+    if any(kw in combined for kw in ("오락", "스크린", "다트", "당구", "포켓볼", "사격", "vr")):
+        return "ARCADE"
+    if any(
+        kw in combined
+        for kw in (
+            "공방",
+            "원데이",
+            "클래스",
+            "도예",
+            "향수",
+            "조향",
+            "가죽",
+            "목공",
+            "비누",
+            "베이킹",
+            "플라워",
+            "터프팅",
+            "반지",
+            "공예",
+        )
+    ):
+        return "WORKSHOP"
+    return f"OTHER_{place.id}"
+
+
+def _max_cafe_count(slot: DateTimeSlot) -> int:
+    return 2 if slot == DateTimeSlot.ALL_DAY else 1
+
+
+def _max_restaurant_count(slot: DateTimeSlot) -> int:
+    return 2 if slot == DateTimeSlot.ALL_DAY else 1
+
+
+def _is_single_primary_theme(themes: set[DateTheme]) -> bool:
+    return (
+        len(themes) == 1
+        and DateTheme.ANYWHERE not in themes
+        and DateTheme.FESTIVAL not in themes
+    )
+
+
+def _matches_food_preference(place: PlaceDetail, cond: CourseRecommendRequest) -> bool:
+    if not cond.food_categories or place.category_group != PlaceCategoryGroup.RESTAURANT:
+        return True
+    return place.food_category is not None and place.food_category in cond.food_categories
+
+
 def _is_festival_place(place: PlaceDetail) -> bool:
     return (
         place.event_start_date is not None
@@ -147,14 +254,48 @@ def _matches_requested_themes(place: PlaceDetail, themes: set[DateTheme]) -> boo
     return place.category_group in allowed
 
 
+def _matches_allowed_pool(place: PlaceDetail, themes: set[DateTheme]) -> bool:
+    if _matches_requested_themes(place, themes):
+        return True
+    if _is_festival_place(place) or not _is_single_primary_theme(themes):
+        return False
+    if place.category_group in {PlaceCategoryGroup.CAFE, PlaceCategoryGroup.RESTAURANT}:
+        return True
+    return (
+        (DateTheme.CAFE in themes or DateTheme.FOOD_TOUR in themes)
+        and place.category_group == PlaceCategoryGroup.PARK
+    )
+
+
 def _interleave_candidates_by_category(
     candidates: list[PlaceDetail], limit: int = 30
 ) -> list[PlaceDetail]:
-    """Ensure multi-selected themes are fairly represented before slicing prompt candidates."""
+    """Ensure multi-selected themes and activity subtypes are fairly represented, with indie cafes first."""
     buckets: dict[str, list[PlaceDetail]] = {}
     for p in candidates:
         key = "FESTIVAL" if _is_festival_place(p) else p.category_group.value
         buckets.setdefault(key, []).append(p)
+
+    if PlaceCategoryGroup.CAFE.value in buckets:
+        buckets[PlaceCategoryGroup.CAFE.value].sort(key=_cafe_franchise_tier)
+
+    if PlaceCategoryGroup.ACTIVITY.value in buckets:
+        act_sub_buckets: dict[str, list[PlaceDetail]] = {}
+        for p in buckets[PlaceCategoryGroup.ACTIVITY.value]:
+            act_sub_buckets.setdefault(_activity_bucket(p), []).append(p)
+        mixed_activities: list[PlaceDetail] = []
+        sub_lists = list(act_sub_buckets.values())
+        sub_idx = 0
+        while True:
+            added = False
+            for lst in sub_lists:
+                if sub_idx < len(lst):
+                    mixed_activities.append(lst[sub_idx])
+                    added = True
+            if not added:
+                break
+            sub_idx += 1
+        buckets[PlaceCategoryGroup.ACTIVITY.value] = mixed_activities
 
     interleaved: list[PlaceDetail] = []
     bucket_lists = list(buckets.values())
@@ -191,28 +332,35 @@ def _score_candidate(place: PlaceDetail, cond: CourseRecommendRequest) -> float:
         score += 16.0
 
     themes = set(cond.theme_tags)
+    primary_bonus = 18.0 if _is_single_primary_theme(themes) else 0.0
     if DateTheme.CAFE in themes and place.category_group == PlaceCategoryGroup.CAFE:
-        score += 12.0
+        score += 12.0 + primary_bonus
     if (
         DateTheme.FOOD_TOUR in themes
         and place.category_group == PlaceCategoryGroup.RESTAURANT
     ):
-        score += 12.0
+        score += 12.0 + primary_bonus
     if (
         DateTheme.EXHIBITION in themes
         and place.category_group == PlaceCategoryGroup.EXHIBITION
         and not _is_festival_place(place)
     ):
-        score += 14.0
+        score += 14.0 + primary_bonus
     if (
         DateTheme.ACTIVITY in themes
         and place.category_group == PlaceCategoryGroup.ACTIVITY
     ):
-        score += 14.0
+        score += 14.0 + primary_bonus
     if DateTheme.WALK in themes and place.category_group == PlaceCategoryGroup.PARK:
-        score += 14.0
+        score += 14.0 + primary_bonus
     if DateTheme.FESTIVAL in themes and _is_festival_place(place):
         score += 25.0
+
+    franchise_tier = _cafe_franchise_tier(place)
+    if franchise_tier == 2:
+        score -= 45.0
+    elif franchise_tier == 1:
+        score -= 25.0
 
     if place.avg_price_per_person is not None and cond.budget_per_person > 0:
         if place.avg_price_per_person <= cond.budget_per_person:
@@ -228,10 +376,13 @@ def _build_greedy_fallback_selection(
     candidates: list[PlaceDetail],
 ) -> CourseSelectLlmOutput:
     theme_set = set(cond.theme_tags)
-    filtered = [p for p in candidates if _matches_requested_themes(p, theme_set)]
+    filtered = [p for p in candidates if _matches_allowed_pool(p, theme_set)]
     pool = filtered if filtered else candidates
 
     target_n = _target_stop_count(cond.time_slot, len(pool))
+    max_cafes = _max_cafe_count(cond.time_slot)
+    max_restaurants = _max_restaurant_count(cond.time_slot)
+
     scored = sorted(
         pool,
         key=lambda p: _score_candidate(p, cond),
@@ -240,6 +391,7 @@ def _build_greedy_fallback_selection(
 
     # Build round-robin preference matchers strictly from requested themes
     has_anywhere = not theme_set or DateTheme.ANYWHERE in theme_set
+    single_primary = _is_single_primary_theme(theme_set)
     matchers = []
     if has_anywhere or DateTheme.FOOD_TOUR in theme_set:
         matchers.append(
@@ -271,45 +423,85 @@ def _build_greedy_fallback_selection(
 
     chosen: list[PlaceDetail] = []
     used_ids: set[int] = set()
+    used_activity_buckets: set[str] = set()
+    cafe_count = 0
+    restaurant_count = 0
 
-    for matcher in matchers:
-        if len(chosen) >= target_n:
-            break
-        match = next(
-            (
-                p for p in scored
-                if p.id not in used_ids
-                and matcher(p)
-                and (
-                    p.category_group != PlaceCategoryGroup.RESTAURANT
-                    or not cond.food_categories
-                    or (p.food_category and p.food_category in cond.food_categories)
-                )
-            ),
-            None,
+    primary_passes = (
+        2
+        if single_primary
+        and any(
+            t in theme_set
+            for t in (DateTheme.ACTIVITY, DateTheme.EXHIBITION, DateTheme.WALK)
         )
-        if match:
-            chosen.append(match)
-            used_ids.add(match.id)
+        else 1
+    )
 
-    for candidate in scored:
-        if len(chosen) >= target_n:
-            break
-        # 사용자가 특정 음식 카테고리를 골랐다면, 일치하지 않는 다른 음식점은 절대 추가하지 않음
-        if (
-            cond.food_categories
-            and candidate.category_group == PlaceCategoryGroup.RESTAURANT
-            and (
-                candidate.food_category is None
-                or candidate.food_category not in cond.food_categories
+    for _ in range(primary_passes):
+        for matcher in matchers:
+            if len(chosen) >= target_n:
+                break
+            match = next(
+                (
+                    p
+                    for p in scored
+                    if p.id not in used_ids
+                    and matcher(p)
+                    and _matches_food_preference(p, cond)
+                    and not (
+                        p.category_group == PlaceCategoryGroup.CAFE
+                        and cafe_count >= max_cafes
+                    )
+                    and not (
+                        p.category_group == PlaceCategoryGroup.RESTAURANT
+                        and restaurant_count >= max_restaurants
+                    )
+                    and not (
+                        p.category_group == PlaceCategoryGroup.ACTIVITY
+                        and _activity_bucket(p) in used_activity_buckets
+                    )
+                ),
+                None,
             )
-        ):
-            continue
-        if candidate.id not in used_ids:
+            if match:
+                chosen.append(match)
+                used_ids.add(match.id)
+                if match.category_group == PlaceCategoryGroup.CAFE:
+                    cafe_count += 1
+                elif match.category_group == PlaceCategoryGroup.RESTAURANT:
+                    restaurant_count += 1
+                elif match.category_group == PlaceCategoryGroup.ACTIVITY:
+                    used_activity_buckets.add(_activity_bucket(match))
+
+    cafe_passes = (1, max_cafes) if max_cafes > 1 else (max_cafes,)
+    for pass_cafe_cap in cafe_passes:
+        for candidate in scored:
+            if len(chosen) >= target_n:
+                break
+            if candidate.id in used_ids or not _matches_food_preference(candidate, cond):
+                continue
+            if candidate.category_group == PlaceCategoryGroup.CAFE and cafe_count >= pass_cafe_cap:
+                continue
+            if (
+                candidate.category_group == PlaceCategoryGroup.RESTAURANT
+                and restaurant_count >= max_restaurants
+            ):
+                continue
+            if (
+                candidate.category_group == PlaceCategoryGroup.ACTIVITY
+                and _activity_bucket(candidate) in used_activity_buckets
+            ):
+                continue
             chosen.append(candidate)
             used_ids.add(candidate.id)
+            if candidate.category_group == PlaceCategoryGroup.CAFE:
+                cafe_count += 1
+            elif candidate.category_group == PlaceCategoryGroup.RESTAURANT:
+                restaurant_count += 1
+            elif candidate.category_group == PlaceCategoryGroup.ACTIVITY:
+                used_activity_buckets.add(_activity_bucket(candidate))
 
-    # 만약 목표 개수를 채우지 못했더라도 일치하지 않는 식당은 절대 추가하지 않음
+    # 만약 목표 개수를 채우지 못했더라도 일치하지 않는 식당·중복 업종은 억지로 추가하지 않음
     if not chosen:
         chosen = scored[:target_n]
 
@@ -357,13 +549,94 @@ def _assemble_preview(
     fallback_cond: CourseRecommendRequest,
     all_candidates: list[PlaceDetail],
 ) -> CourseRecommendationPreview:
-    # Anti-Hallucination Guard: strictly drop any place_id not present in candidate_map
+    # Anti-Hallucination & Composition Guard: drop missing IDs, excess cafes/restaurants, and duplicate activity subtypes
+    max_cafes = _max_cafe_count(fallback_cond.time_slot)
+    max_restaurants = _max_restaurant_count(fallback_cond.time_slot)
     valid_stops: list[SelectedStopLlmItem] = []
     seen_ids: set[int] = set()
+    used_activity_buckets: set[str] = set()
+    cafe_count = 0
+    restaurant_count = 0
+    dropped_for_diversity = 0
+
     for item in selection.selected_stops:
-        if item.place_id in candidate_map and item.place_id not in seen_ids:
-            valid_stops.append(item)
-            seen_ids.add(item.place_id)
+        if item.place_id not in candidate_map or item.place_id in seen_ids:
+            continue
+        place = candidate_map[item.place_id]
+        if place.category_group == PlaceCategoryGroup.CAFE and cafe_count >= max_cafes:
+            dropped_for_diversity += 1
+            continue
+        if (
+            place.category_group == PlaceCategoryGroup.RESTAURANT
+            and restaurant_count >= max_restaurants
+        ):
+            dropped_for_diversity += 1
+            continue
+        if place.category_group == PlaceCategoryGroup.ACTIVITY:
+            bucket = _activity_bucket(place)
+            if bucket in used_activity_buckets:
+                dropped_for_diversity += 1
+                continue
+            used_activity_buckets.add(bucket)
+
+        valid_stops.append(item)
+        seen_ids.add(item.place_id)
+        if place.category_group == PlaceCategoryGroup.CAFE:
+            cafe_count += 1
+        elif place.category_group == PlaceCategoryGroup.RESTAURANT:
+            restaurant_count += 1
+
+    if dropped_for_diversity > 0 and valid_stops:
+        target_refill = min(
+            _target_stop_count(fallback_cond.time_slot, len(all_candidates)),
+            len(valid_stops) + dropped_for_diversity,
+        )
+        scored_replacements = sorted(
+            all_candidates,
+            key=lambda p: _score_candidate(p, fallback_cond),
+            reverse=True,
+        )
+        for cand in scored_replacements:
+            if len(valid_stops) >= target_refill:
+                break
+            if cand.id in seen_ids or not _matches_food_preference(cand, fallback_cond):
+                continue
+            if cand.category_group == PlaceCategoryGroup.CAFE and cafe_count >= max_cafes:
+                continue
+            if (
+                cand.category_group == PlaceCategoryGroup.RESTAURANT
+                and restaurant_count >= max_restaurants
+            ):
+                continue
+            if (
+                cand.category_group == PlaceCategoryGroup.ACTIVITY
+                and _activity_bucket(cand) in used_activity_buckets
+            ):
+                continue
+
+            valid_stops.append(
+                SelectedStopLlmItem(
+                    place_id=cand.id,
+                    estimated_cost=_default_two_person_cost(
+                        cand, fallback_cond.budget_per_person
+                    ),
+                    stay_minutes=_default_stay_minutes(
+                        cand.category_group, fallback_cond.time_slot
+                    ),
+                    memo=(
+                        cand.ai_summary[:55]
+                        if cand.ai_summary
+                        else f"{cand.name} 시그니처 포인트 즐기기"
+                    ),
+                )
+            )
+            seen_ids.add(cand.id)
+            if cand.category_group == PlaceCategoryGroup.CAFE:
+                cafe_count += 1
+            elif cand.category_group == PlaceCategoryGroup.RESTAURANT:
+                restaurant_count += 1
+            elif cand.category_group == PlaceCategoryGroup.ACTIVITY:
+                used_activity_buckets.add(_activity_bucket(cand))
 
     if not valid_stops:
         fallback = _build_greedy_fallback_selection(fallback_cond, all_candidates)
@@ -448,7 +721,7 @@ class CourseGenerateService:
         cond = payload.condition
         theme_set = set(cond.theme_tags)
         filtered_candidates = [
-            p for p in raw_candidates if _matches_requested_themes(p, theme_set)
+            p for p in raw_candidates if _matches_allowed_pool(p, theme_set)
         ]
         if not filtered_candidates:
             raise AppError(
@@ -484,15 +757,21 @@ class CourseGenerateService:
             event_txt = ""
             if p.event_start_date and p.event_end_date:
                 event_txt = f" | [진행 중인 행사/축제 기간: {p.event_start_date} ~ {p.event_end_date}]"
+            cafe_hint = " | [대형/테이크아웃 프랜차이즈-후순위]" if _cafe_franchise_tier(p) > 0 else ""
+            act_hint = (
+                f" | 세부유형={_activity_bucket(p)}"
+                if p.category_group == PlaceCategoryGroup.ACTIVITY
+                else ""
+            )
             candidate_lines.append(
                 f"- id={p.id} | {p.name} | 분류={p.category_group.value}"
                 f"({p.food_category.value if p.food_category else p.sub_category or ''}) | "
-                f"{indoor_txt} | {price_txt}{event_txt} | 좌표=({p.latitude:.5f},{p.longitude:.5f}) | 태그=[{tags_txt}]"
+                f"{indoor_txt} | {price_txt}{event_txt}{cafe_hint}{act_hint} | 좌표=({p.latitude:.5f},{p.longitude:.5f}) | 태그=[{tags_txt}]"
             )
 
         slot_guide = {
             DateTimeSlot.ALL_DAY: "종일 코스 (목표 총 데이트 시간: 6~8시간 / 360~480분, 권장 경유지: 4~5곳, 장소별 체류 시간: 80~120분)",
-            DateTimeSlot.HALF_DAY: "반나절 코스 (목표 총 데이트 시간: 3~4시간 / 180~240분, 권장 경유지: 3곳, 장소별 체류 시간: 60~85분)",
+            DateTimeSlot.HALF_DAY: "반나절 코스 (목표 총 데이트 시간: 3~4시간 / 180~240분, 권장 경유지: 2~3곳, 장소별 체류 시간: 60~85분)",
             DateTimeSlot.EVENING: "저녁 무드 (목표 총 데이트 시간: 2~3시간 / 120~180분, 권장 경유지: 2~3곳, 장소별 체류 시간: 70~90분)",
         }.get(cond.time_slot, "맞춤 코스")
 
@@ -509,11 +788,20 @@ class CourseGenerateService:
         date_line = f"- 데이트 예정 일자: {cond.target_date}\n" if cond.target_date else ""
 
         theme_names = ", ".join(t.value for t in cond.theme_tags) if cond.theme_tags else "맞춤 코스"
-        festival_rule = (
-            "4. 데이트 테마에 '행사·축제'가 포함되어 있으므로 진행 중인 행사·축제 장소를 핵심 스팟으로 포함해 전후 동선과 자연스럽게 연결하세요.\n"
-            if DateTheme.FESTIVAL in theme_set
-            else f"4. 사용자가 선택한 테마({theme_names})에 해당하는 장소 유형들만 고르게 조합해 구성하고, 선택하지 않은 테마(특히 행사·축제 등)는 절대 포함하지 마세요.\n"
+        if DateTheme.FESTIVAL in theme_set:
+            festival_rule = "4. 데이트 테마에 '행사·축제'가 포함되어 있으므로 진행 중인 행사·축제 장소를 핵심 스팟으로 포함해 전후 동선과 자연스럽게 연결하세요.\n"
+        elif _is_single_primary_theme(theme_set):
+            festival_rule = (
+                f"4. 사용자가 핵심 테마로 '{theme_names}'를 선택했으므로 해당 테마 장소를 우선 배치하고, "
+                "남은 동선은 식사(최대 1곳)·감성 카페(최대 1곳) 등 보조 스팟과 자연스럽게 조합하세요(행사·축제는 제외).\n"
+            )
+        else:
+            festival_rule = f"4. 사용자가 선택한 테마({theme_names})에 해당하는 장소 유형들만 고르게 조합해 구성하고, 선택하지 않은 테마(특히 행사·축제 등)는 절대 포함하지 마세요.\n"
+
+        cafe_limit_txt = (
+            "가급적 1곳(최대 2곳)" if cond.time_slot == DateTimeSlot.ALL_DAY else "반드시 최대 1곳"
         )
+        rest_limit_txt = "최대 2곳" if cond.time_slot == DateTimeSlot.ALL_DAY else "최대 1곳"
 
         prompt = (
             f"[데이트 요청 조건]\n"
@@ -527,13 +815,16 @@ class CourseGenerateService:
             f"[검증된 실존 후보 장소 풀 (반드시 아래 id 중에서만 선택할 것)]\n"
             + "\n".join(candidate_lines)
             + "\n\n"
-            f"위 후보 장소 중 동선이 겹치거나 되돌아가지 않도록 {target_count}곳을 순서대로 골라주세요.\n"
+            f"위 후보 장소 중 동선이 겹치거나 되돌아가지 않도록 {target_count}곳 내외를 순서대로 골라주세요.\n"
             f"1. 식당을 고를 때는 사용자의 선호 음식 조건({food_req})을 최우선으로 엄격히 일치시키세요. 조건에 맞지 않는 다른 요리 종류(예: 동남아/양식/일식 등)의 식당을 식사 장소로 절대 선정하지 마세요.\n"
             f"2. 각 장소의 예상 비용(estimated_cost)은 제공된 1인 가격(또는 추정가)을 기준으로 2인 총 지출 금액으로 산출하고, "
             f"전체 장소의 예상 비용 합계가 사용자의 예산({budget_guide})에 잘 맞아떨어지도록(2인 총 예산의 75%~100% 수준) 메뉴/주문 수준을 고려해 합리적으로 작성하세요. 터무니없이 적은 금액으로 과소책정하지 마세요.\n"
             f"3. 선택한 시간대 가이드({slot_guide})의 목표 총 소요 시간 범위에 정확히 부합하도록 각 장소의 권장 체류 시간(stay_minutes)을 넉넉하고 현실감 있게 배정하세요.\n"
             f"{festival_rule}"
-            f"5. 목록에 없는 place_id는 절대 생성하지 마세요."
+            f"5. [다양성·감성 기준 엄수] 카페는 {cafe_limit_txt}, 식당은 {rest_limit_txt}만 포함하세요. "
+            f"카페를 고를 때는 스타벅스·투썸플레이스·메가커피 등 프랜차이즈(후순위 표기)보다 개성 있는 로컬·디저트·테마 감성 카페를 최우선으로 선정하고(적절한 로컬 카페가 없을 때만 프랜차이즈 허용), "
+            f"액티비티는 세부유형이 겹치지 않게(예: 볼링장 2곳, 방탈출 2곳 등 동일 업종 중복 절대 금지) 서로 다른 활동으로 구성하세요.\n"
+            f"6. 목록에 없는 place_id는 절대 생성하지 마세요."
         )
 
         try:

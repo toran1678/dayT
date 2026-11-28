@@ -103,8 +103,8 @@ const FOODS: FoodCategory[] = [
 ];
 
 const TIME_SLOTS: { code: DateTimeSlot; label: string }[] = [
-  { code: "HALF_DAY", label: "반나절 (3곳)" },
-  { code: "ALL_DAY", label: "종일 (4곳)" },
+  { code: "HALF_DAY", label: "반나절 (2~3곳)" },
+  { code: "ALL_DAY", label: "종일 (4~5곳)" },
   { code: "EVENING", label: "저녁 무드 (2~3곳)" },
 ];
 
@@ -603,6 +603,9 @@ export function AiCourseRecommendModal({
                   );
                 })}
               </div>
+              <p className="text-[11px] font-medium text-muted">
+                1개 테마만 골라도 식사·카페 동선을 함께 조합하고, 반나절·저녁은 카페 1곳 중심으로 구성해요.
+              </p>
             </div>
 
             <div className="space-y-2">

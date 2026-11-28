@@ -138,8 +138,9 @@ public class DefaultKakaoLocalClient implements KakaoLocalClient {
 						new QuerySpec(prefix + "식당", "FD6", PlaceCategoryGroup.RESTAURANT)
 				);
 				case CAFE -> List.of(
-						new QuerySpec(prefix + "카페", "CE7", PlaceCategoryGroup.CAFE),
-						new QuerySpec(prefix + "디저트", "CE7", PlaceCategoryGroup.CAFE)
+						new QuerySpec(prefix + "감성카페", "CE7", PlaceCategoryGroup.CAFE),
+						new QuerySpec(prefix + "디저트카페", "CE7", PlaceCategoryGroup.CAFE),
+						new QuerySpec(prefix + "카페", "CE7", PlaceCategoryGroup.CAFE)
 				);
 				case EXHIBITION -> List.of(
 						new QuerySpec(prefix + "전시", "CT1", PlaceCategoryGroup.EXHIBITION),
@@ -149,6 +150,8 @@ public class DefaultKakaoLocalClient implements KakaoLocalClient {
 				case ACTIVITY -> List.of(
 						new QuerySpec(prefix + "공방", null, PlaceCategoryGroup.ACTIVITY),
 						new QuerySpec(prefix + "방탈출", null, PlaceCategoryGroup.ACTIVITY),
+						new QuerySpec(prefix + "보드게임", null, PlaceCategoryGroup.ACTIVITY),
+						new QuerySpec(prefix + "원데이클래스", null, PlaceCategoryGroup.ACTIVITY),
 						new QuerySpec(prefix + "볼링", null, PlaceCategoryGroup.ACTIVITY)
 				);
 				case PARK -> List.of(
@@ -313,6 +316,15 @@ public class DefaultKakaoLocalClient implements KakaoLocalClient {
 		if ("CT1".equals(groupCode)) return PlaceCategoryGroup.EXHIBITION;
 
 		if (categoryName != null) {
+			if (categoryName.contains("공방") || categoryName.contains("체험")
+					|| categoryName.contains("보드게임") || categoryName.contains("방탈출")
+					|| categoryName.contains("볼링") || categoryName.contains("오락")
+					|| categoryName.contains("클래스") || categoryName.contains("클라이밍")
+					|| categoryName.contains("볼더링") || categoryName.contains("사격")
+					|| categoryName.contains("다트") || categoryName.contains("사진관")
+					|| categoryName.contains("공예") || categoryName.contains("소품")) {
+				return PlaceCategoryGroup.ACTIVITY;
+			}
 			if (categoryName.contains("음식점")) return PlaceCategoryGroup.RESTAURANT;
 			if (categoryName.contains("카페") || categoryName.contains("커피") || categoryName.contains("디저트")) {
 				return PlaceCategoryGroup.CAFE;
@@ -329,11 +341,7 @@ public class DefaultKakaoLocalClient implements KakaoLocalClient {
 					|| categoryName.contains("영화관") || categoryName.contains("아트")) {
 				return PlaceCategoryGroup.EXHIBITION;
 			}
-			if (categoryName.contains("공방") || categoryName.contains("체험")
-					|| categoryName.contains("보드게임") || categoryName.contains("방탈출")
-					|| categoryName.contains("볼링") || categoryName.contains("오락")
-					|| categoryName.contains("클래스") || categoryName.contains("스튜디오")
-					|| categoryName.contains("공예") || categoryName.contains("소품")) {
+			if (categoryName.contains("스튜디오")) {
 				return PlaceCategoryGroup.ACTIVITY;
 			}
 		}

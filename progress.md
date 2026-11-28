@@ -6,16 +6,17 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **네이버 지역 검색(`sort=comment`) 상권 핵심 매장 우선 수집 + 네이버 블로그(`display=60`·`postdate` 최근성·협찬/동명이인 보정) 품질 스코어링 고도화 완료**
+- **현재 단계**: **맞춤 데이트 코스 추천 품질·다양성 고도화 완료 (감성 카페 우선, 시간대별 카페 상한, 액티비티 중복 방지, 단일 테마 보조 동선)**
 - **현재 상태**: 
-  - `V7__add_place_naver_recency_and_comment_top.sql` & `Place.java`:
-    - `places` 테이블에 최근 180일 블로그 비율(`naver_recent_ratio`) 및 네이버 지역 `sort=comment` 상위 선정 여부(`naver_comment_top`) 컬럼 추가, 상위 매장 `+12.0` 가산점(`100.0` 상한) 적용.
-  - `NaverBlogQualityClient.java` & `DefaultNaverBlogQualityClient.java`:
-    - `/v1/search/local.json` (`display=5`, `sort=comment`) 연동으로 WGS84 정수 좌표(`mapx`/`mapy ÷ 10^7`) 기반 상권별 댓글·리뷰 상위 핵심 매장을 능동 수집 (`searchPopularSpots`).
-    - `/v1/search/blog.json` 표본을 `30 → 60`으로 확대하고, 쿼리에 `동/읍/면 → 도로명 → 구/군/시` 순의 좁은 지역 토큰 및 3글자 이하 짧은 상호명 업종 힌트 적용, `postdate` 기반 최근 180일 활동성 보정 계수(`recencyMultiplier`) 반영(주관적 키워드 가점 없음).
-  - `PlaceService.java` & `PlaceQueryRepository.java` & `CourseService.java`:
-    - 장소 검색(`searchPlaces`)·음식 추천(`recommendFoods`) 시 네이버 `sort=comment` 상위 매장을 DB 기존 카카오 장소와 병합(반경 200m 내 상호 유사 매칭) 또는 신규(`NAVER`) 저장하고, 검색·코스 후보·음식 추천 정렬 우선순위에 반영.
-  - 이전 작업(`useModalScrollLock.ts`, `globals.css`, `PlaceQueryRepository.excludeFestivals` 등)도 정상 유지됨.
+  - `DefaultKakaoLocalClient.java` & `DefaultNaverBlogQualityClient.java`:
+    - `CAFE` 수집 시 `감성카페`·`디저트카페`·`카페` 키워드 병행 수집 및 네이버 `sort=comment` 결과 부족 시 일반 `카페` 폴백 병합 지원.
+    - `ACTIVITY` 수집 시 `공방`·`방탈출`·`보드게임`·`원데이클래스`·`볼링`으로 검색 다각화 및 `보드게임`·`클라이밍`·`사진관` 등의 카테고리 분류 정확도 보강.
+  - `CourseService.java` & `course_generate_service.py`:
+    - 2티어 프랜차이즈 카페 Soft Penalty(저가/테이크아웃 우선 후순위, 일반 대형 프랜차이즈 후순위, 로컬 카페 부족 시에만 차선책 유지) 적용.
+    - `HALF_DAY`·`EVENING` 시간대 `CAFE`·`RESTAURANT` 각 최대 1곳(`ALL_DAY` 최대 2곳) 상한 및 액티비티 세부 버킷(`BOWLING`, `ESCAPE`, `BOARD_GAME`, `WORKSHOP`, `CLIMBING`, `PHOTO`, `ARCADE`) 중복 금지 가드(프롬프트 + `_assemble_preview` 후처리 + 백엔드/AI 폴백 일관 적용).
+    - 단일 테마(1개 선택, `ANYWHERE`/`FESTIVAL` 제외) 추천 시 주 테마 중심 + 보조 식사/카페 동선 보완(`행사·축제`는 명시 선택 시에만 포함 유지).
+  - `AiCourseRecommendModal.tsx`:
+    - 시간대 라벨(`반나절 (2~3곳)`, `종일 (4~5곳)`) 및 단일 테마/카페 1곳 안내 문구 반영.
 
 ---
 
@@ -60,6 +61,14 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (맞춤 데이트 코스 추천 다양성·감성 카페 우선·시간대별 상한 고도화)
+- **수집 다각화 (`DefaultKakaoLocalClient.java`, `DefaultNaverBlogQualityClient.java`)**:
+  - `CAFE` 조회 키워드에 `감성카페`·`디저트카페`를 우선 추가(네이버 지역 검색 결과 부족 시 `카페` 폴백 병합), `ACTIVITY` 조회 키워드를 `공방`·`방탈출`·`보드게임`·`원데이클래스`·`볼링`으로 확장하고 보드게임/방탈출 등이 카페로 오분류되지 않도록 분기 보완.
+- **프랜차이즈 후순위·시간대별 상한·액티비티 중복 방지 (`CourseService.java`, `course_generate_service.py`, `AiCourseRecommendModal.tsx`)**:
+  - 저가/테이크아웃 프랜차이즈(Tier 2) 및 대형 프랜차이즈(Tier 1) 카페를 완전 차단하지 않고 감점·후순위 배치해 로컬 감성 카페가 우선 추천되도록 개선.
+  - `HALF_DAY`·`EVENING`에서 카페·식당 각 최대 1곳(`ALL_DAY` 최대 2곳), 액티비티 세부 버킷(볼링·방탈출·공방·보드게임 등) 1일 중복 금지, 단일 테마 선택 시 보조 동선(`CAFE`/`RESTAURANT`) 조합 규칙을 AI 프롬프트·후처리 가드·백엔드 폴백에 모두 반영.
+  - `ai-service` pytest (`9 passed`), `backend` Gradle 테스트(`CourseIntegrationTest`, `DefaultNaverBlogQualityClientTest`, `PlaceIntegrationTest`), `web` `tsc --noEmit` 및 `AiCourseRecommendModal.tsx` ESLint 통과 확인.
 
 ### 2026-11-29 (네이버 지역 검색 `sort=comment` 핵심 매장 수집 & 블로그 `display=60`·`postdate` 최근성 고도화)
 - **DB·엔티티 확장 (`V7__add_place_naver_recency_and_comment_top.sql`, `Place.java`)**:
