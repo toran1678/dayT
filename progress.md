@@ -6,10 +6,12 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **장소 상세 AI 한 줄 요약 제거 및 무료(0토큰) 방문자 블로그 후기 유지 적용 완료**
+- **현재 단계**: **전국 1~3단계 행정구역(`depth1~3`) 및 도시철도역 통합 지역 검색 구축 완료**
 - **현재 상태**: 
-  - `PlaceSpotlightCard.tsx`, `PlaceService.java`: 장소 상세 모달의 한 줄 요약(`aiSummary`) 출력 및 모달 오픈 시 온디맨드 요약 API(`getPlaceDetailApi` -> `aiServiceClient.enrichPlace`) 호출을 제거해 장소 상세 확인 시 AI 토큰 소모 0원 유지.
-  - `web` (`api/place-reviews/route.ts`, `PlaceSpotlightCard.tsx`): Next 서버 캐시 기반 광고·협찬 제외 네이버 블로그 후기(최대 3건)·규칙 추출 하이라이트 0토큰 노출 유지.
+  - **사전 위·경도 시딩 (`V8__seed_search_regions.sql`)**: `code.go.kr` 법정동(`존재` & `depth1~3`) 5,351건의 위·경도를 카카오 주소 검색 API 1회 배치로 100% 사전 확보하고, `전체_도시철도역사정보_20260630.xlsx` 1,099개 역사를 환승 병합(`944`개)해 Flyway `V8`로 `search_regions` 테이블(`6,295`건) 일괄 적재(서버 재기동 시 LLM 토큰·외부 API 호출 0건).
+  - **백엔드 API (`GET /api/v1/places/regions/suggest`)**: `docs/api-spec.yaml`, `docs/erd.md` 반영 및 `SearchRegion`/`SearchRegionRepository`/`PlaceController`/`PlaceService` 구현, `radiusMeters` 상한 20km 확장 및 `extractNeighborhoodKeyword`(`\d+가` 단위 보존) 보완.
+  - **프론트 연동 (`useRegionSuggestions`, `RegionSuggestDropdown`, `ExploreClientView`, `AiCourseRecommendModal`)**: 탐색 탭 및 AI 맞춤 코스 설계 모달에 `인기 상권 + 전국 도시철도역 + 시/도·시/군/구·읍/면/동/가` 통합 자동완성 적용, 중복 지명(`강원특별자치도 고성군` / `경상남도 고성군`) 구분 표시 및 선택 시 사전 저장된 좌표·단계별 적정 반경 즉시 반영.
+  - 이전 작업(장소 상세 모달 AI 한 줄 요약 제거 & 무료 블로그 후기 유지, PC 모달 너비 확대, 코스 보관함 모달 연동 등) 정상 유지됨.
   - `CourseDetailClientView.tsx`: 코스 보관함 상세 타임라인의 장소 이름 클릭 시 `PlaceSpotlightCard` 상세 모달 오픈(`onOpenStopDetail` 지도 연동 및 Draft 코스 담기/해제 지원) 적용.
   - `AppShell.tsx`: 우측 상단 계정 프로필 트리거(`HeaderProfileMenuInner`·폴백)에 둥근 알약 형태(`rounded-full`) 복원.
   - `web` 전체 탭(`Explore`, `CourseBuilder`, `CourseDetail`, `MyCourses`, `Together`, `Diaries`, `Settings`, `CourseRouteMap`):
@@ -65,6 +67,14 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (전국 1~3단계 행정구역 & 도시철도역 통합 지역 검색 구축)
+- **사전 위·경도 시딩 및 Flyway 마이그레이션 (`V8__seed_search_regions.sql`, `docs/erd.md`)**:
+  - `code.go.kr` 법정동(`존재` & `depth1~3`) 5,351건 위·경도를 카카오 주소 검색 API 1회 배치로 사전 확보하고, `전체_도시철도역사정보_20260630.xlsx` 1,099개 역사를 944개 환승 통합 역으로 정제해 총 `6,295`건의 `search_regions` 테이블 시딩 완료(서버 재기동 시 추가 API/LLM 호출 0건).
+- **백엔드 지역 자동완성 API (`GET /api/v1/places/regions/suggest`, `docs/api-spec.yaml`, `PlaceIntegrationTest`)**:
+  - `SearchRegion`·`SearchRegionRepository`·`PlaceController`·`PlaceService` 구현(다중 토큰·중복 지명 구분·역명/행정명 접미사 매칭·`radiusMeters` 20km 확장 및 `extractNeighborhoodKeyword` 보완) 및 통합 테스트 통과.
+- **탐색 탭 & AI 코스 설계 모달 연동 (`useRegionSuggestions`, `RegionSuggestDropdown`, `ExploreClientView`, `AiCourseRecommendModal`)**:
+  - `openapi-typescript` 타입 재생성 후 탐색 탭과 코스 메이커 AI 설계 모달에 통합 자동완성 드롭다운 적용, 선택 시 사전 저장된 좌표와 단계별 적정 반경 즉시 반영.
 
 ### 2026-11-29 (장소 상세 AI 한 줄 요약 제거 · 방문자 블로그 후기 유지)
 - **장소 상세 요약 UI & 자동 AI 보강 트리거 제거 (`PlaceSpotlightCard.tsx`, `PlaceService.java`)**:

@@ -204,5 +204,37 @@ class PlaceIntegrationTest {
 		assertThat(placeRepository.findByExternalProviderAndExternalPlaceId(
 				ExternalPlaceProvider.TOUR_API, "tour_active_999")).isPresent();
 	}
+
+	@Test
+	@DisplayName("[F-02+] 전국 1~3단계 행정구역 및 도시철도역 사전 시딩 자동완성 검증")
+	void suggestSeededRegionsAndStations() throws Exception {
+		// 1. 중복 기초자치단체('고성군') 조회 시 강원·경남 모두 반환 및 좌표 포함 검증
+		mockMvc.perform(get("/api/v1/places/regions/suggest")
+						.param("query", "고성군")
+						.param("limit", "10"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
+				.andExpect(jsonPath("$[*].fullName").value(org.hamcrest.Matchers.hasItems("강원특별자치도 고성군", "경상남도 고성군")))
+				.andExpect(jsonPath("$[0].latitude").isNumber())
+				.andExpect(jsonPath("$[0].longitude").isNumber());
+
+		// 2. 전국 도시철도역('강남역') 조회 시 환승 노선 배지 포함 검증
+		mockMvc.perform(get("/api/v1/places/regions/suggest")
+						.param("query", "강남역")
+						.param("limit", "5"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].kind").value("STATION"))
+				.andExpect(jsonPath("$[0].name").value("강남역"))
+				.andExpect(jsonPath("$[0].lines.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
+
+		// 3. 3단계 읍/면/동('청운동') 조회 검증
+		mockMvc.perform(get("/api/v1/places/regions/suggest")
+						.param("query", "청운동")
+						.param("limit", "5"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].kind").value("REGION"))
+				.andExpect(jsonPath("$[0].depth").value(3))
+				.andExpect(jsonPath("$[0].fullName").value("서울특별시 종로구 청운동"));
+	}
 }
 

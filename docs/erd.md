@@ -228,6 +228,29 @@ erDiagram
   - `CREATE INDEX idx_places_hashtags ON places USING GIN (hashtags);` — 해시태그 포함 검색 최적화
   - `CREATE INDEX idx_places_category ON places (category_group, food_category);`
 
+#### `search_regions` (전국 1~3단계 행정구역 및 도시철도역 사전 시딩)
+| 컬럼명 | 타입 | 제약조건 | 설명 |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGSERIAL` | `PK` | 지역/역 고유 식별자 |
+| `kind` | `VARCHAR(20)` | `NOT NULL` | `'STATION'` (도시철도역) \| `'REGION'` (행정구역) |
+| `code` | `VARCHAR(40)` | `NULL` | 법정동코드 10자리 또는 역사 코드 |
+| `depth` | `SMALLINT` | `NOT NULL` | `0`(역), `1`(시/도), `2`(시/군/구), `3`(읍/면/동/가) |
+| `name` | `VARCHAR(100)` | `NOT NULL` | 짧은 명칭 (예: `'고성군'`, `'청운동'`, `'강남역'`) |
+| `full_name` | `VARCHAR(180)` | `NOT NULL` | 전체 구분명 (예: `'강원특별자치도 고성군'`, `'경상남도 고성군'`) |
+| `depth1` | `VARCHAR(40)` | `NULL` | 1단계 시/도 명칭 |
+| `depth2` | `VARCHAR(50)` | `NULL` | 2단계 시/군/구 명칭 |
+| `depth3` | `VARCHAR(50)` | `NULL` | 3단계 읍/면/동/가 명칭 |
+| `sub_label` | `VARCHAR(140)` | `NULL` | 상위 지역 또는 역사 도로명 주소 |
+| `lines_json` | `JSONB` | `NOT NULL`, `DEFAULT '[]'` | 지하철 노선/색상 배지 배열 (`[{label, color}]`) |
+| `latitude` | `DOUBLE PRECISION` | `NOT NULL` | 사전 적재 중심 위도 (`WGS84`) |
+| `longitude` | `DOUBLE PRECISION` | `NOT NULL` | 사전 적재 중심 경도 (`WGS84`) |
+| `priority` | `INTEGER` | `NOT NULL`, `DEFAULT 0` | 추천 정렬 가중치 |
+
+- **주요 인덱스**:
+  - `CREATE INDEX idx_search_regions_kind_depth ON search_regions (kind, depth);`
+  - `CREATE INDEX idx_search_regions_name_trgm ON search_regions USING GIN (name gin_trgm_ops);`
+  - `CREATE INDEX idx_search_regions_full_name_trgm ON search_regions USING GIN (full_name gin_trgm_ops);`
+
 ---
 
 ### 3.3 데이트 코스 도메인 (`courses`, `course_places`)

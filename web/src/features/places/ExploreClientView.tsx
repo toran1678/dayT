@@ -27,7 +27,6 @@ import {
   Search,
   Soup,
   Ticket,
-  TrainFront,
   Trash2,
   Trees,
   UtensilsCrossed,
@@ -51,10 +50,11 @@ import { requestUserLocation } from "@/features/map/geolocation";
 import { useDraftPlaces, writeDraftPlaces } from "./draft-course-storage";
 import { PlaceSpotlightCard } from "./PlaceSpotlightCard";
 import { searchPlacesApi } from "./places-api";
+import { RegionSuggestDropdown } from "./RegionSuggestDropdown";
 import {
-  searchSubwayStations,
-  type SubwayStationHint,
-} from "./subway-search-data";
+  useRegionSuggestions,
+  type UnifiedRegionOption,
+} from "./useRegionSuggestions";
 
 // Multi-selectable date spot categories with dedicated Lucide SVG icons and fixed 1px border geometry
 export type ExploreCategoryCode = PlaceCategoryGroup | "FESTIVAL";
@@ -196,7 +196,7 @@ const BUDGET_SLIDER_MIN = 10000;
 const BUDGET_SLIDER_UNLIMITED = 110000;
 const BUDGET_SLIDER_STEP = 10000;
 
-const RADIUS_STEPS = [500, 1000, 2000, 3000, 5000, 10000] as const;
+const RADIUS_STEPS = [500, 1000, 2000, 3000, 5000, 8000, 10000, 20000] as const;
 
 function findClosestRadiusStepIdx(meters: number): number {
   let bestIdx = 0;
@@ -303,11 +303,16 @@ export function ExploreClientView() {
     };
   }, []);
 
-  // Subway station autocomplete hints dropdown state
+  // Region & subway station autocomplete hints dropdown state
   const [isSearchHintOpen, setIsSearchHintOpen] = useState(false);
-  const [searchHints, setSearchHints] = useState<SubwayStationHint[]>([]);
   const [activeHintIdx, setActiveHintIdx] = useState<number>(-1);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const { options: searchHints, isLoading: isLoadingRegionHints } =
+    useRegionSuggestions({
+      query: keywordInput,
+      isOpen: isSearchHintOpen,
+      emptyFallbackQuery: "성수역",
+    });
 
   const [mapPreviewMode, setMapPreviewMode] = useState<"places" | "draft">(
     "places",
@@ -612,20 +617,38 @@ export function ExploreClientView() {
     }
   }
 
-  function handleSelectHint(hint: SubwayStationHint) {
+  function handleSelectHint(opt: UnifiedRegionOption) {
     hasManualSearchRef.current = true;
-    setKeywordInput(hint.name);
+    setKeywordInput(opt.fullName);
     setIsSearchHintOpen(false);
     setIsLoadingPlaces(true);
     setSearchError(null);
-    setAppliedCoords(null);
     setMapAreaBounds(null);
     setMapAreaRawRadius(null);
     setMapPreviewMode("places");
-    if (hint.name === appliedKeyword && appliedCoords === null) {
-      setReloadTick((n) => n + 1);
+
+    if (typeof opt.recommendedRadiusMeters === "number" && opt.recommendedRadiusMeters > 0) {
+      const idx = findClosestRadiusStepIdx(opt.recommendedRadiusMeters);
+      const nextRadius = RADIUS_STEPS[idx] ?? 2000;
+      committedRadiusRef.current = nextRadius;
+      setRadiusMeters(nextRadius);
+      setSliderDraftRadiusIdx(idx);
+    }
+
+    if (opt.latitude != null && opt.longitude != null) {
+      setAppliedKeyword(opt.name);
+      setAppliedCoords({
+        latitude: opt.latitude,
+        longitude: opt.longitude,
+        label: opt.fullName,
+      });
     } else {
-      setAppliedKeyword(hint.name);
+      setAppliedCoords(null);
+      if (opt.name === appliedKeyword && appliedCoords === null) {
+        setReloadTick((n) => n + 1);
+      } else {
+        setAppliedKeyword(opt.name);
+      }
     }
   }
 
@@ -635,7 +658,7 @@ export function ExploreClientView() {
     setSearchError(null);
     setMapPreviewMode("places");
     if (typeof area.radiusMeters === "number" && area.radiusMeters > 0) {
-      const clamped = Math.min(10000, Math.max(500, Math.round(area.radiusMeters)));
+      const clamped = Math.min(20000, Math.max(500, Math.round(area.radiusMeters)));
       committedRadiusRef.current = clamped;
       setRadiusMeters(clamped);
       setSliderDraftRadiusIdx(findClosestRadiusStepIdx(clamped));
@@ -874,15 +897,11 @@ export function ExploreClientView() {
                     type="text"
                     value={keywordInput}
                     onFocus={() => {
-                      setSearchHints(
-                        searchSubwayStations(keywordInput || "성수역"),
-                      );
                       setIsSearchHintOpen(true);
                     }}
                     onChange={(e) => {
                       const val = e.target.value;
                       setKeywordInput(val);
-                      setSearchHints(searchSubwayStations(val || "성수역"));
                       setIsSearchHintOpen(true);
                       setActiveHintIdx(-1);
                     }}
@@ -905,7 +924,7 @@ export function ExploreClientView() {
                         setIsSearchHintOpen(false);
                       }
                     }}
-                    placeholder="지하철역 또는 데이트 상권 검색 (예: 성수역, 홍대, 연남동)"
+                    placeholder="지역 또는 지하철역 검색"
                     className="w-full bg-transparent text-xs font-extrabold text-foreground outline-none placeholder:font-medium placeholder:text-muted/60"
                   />
                   <button
@@ -918,70 +937,15 @@ export function ExploreClientView() {
                 </div>
               </form>
 
-              {/* Subway Station Hints Dropdown */}
-              {isSearchHintOpen && searchHints.length > 0 && (
-                <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-md border border-primary/20 bg-surface/98 p-1.5 shadow-[0_12px_36px_rgba(24,24,27,0.12)] backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-150">
-                  <div className="px-2.5 py-1 text-[10px] font-extrabold text-muted flex items-center justify-between border-b border-line/60 mb-1">
-                    <span>전국 주요 역 및 데이트 상권 추천 검색</span>
-                    <span className="text-[9px] font-normal text-muted/80">
-                      방향키 이동 · Enter 선택
-                    </span>
-                  </div>
-                  <div className="max-h-60 overflow-y-auto space-y-0.5">
-                    {searchHints.map((hint, idx) => {
-                      const isFocused = idx === activeHintIdx;
-                      return (
-                        <button
-                          key={hint.id}
-                          type="button"
-                          onMouseEnter={() => setActiveHintIdx(idx)}
-                          onClick={() => handleSelectHint(hint)}
-                          className={`w-full flex items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left transition-colors ${isFocused
-                              ? "bg-primary-soft text-primary font-black"
-                              : "text-foreground hover:bg-surface-subtle"
-                            }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              style={{
-                                backgroundColor:
-                                  hint.lines[0]?.color ?? "#0EA5E9",
-                              }}
-                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white shadow-2xs"
-                            >
-                              {hint.kind === "area" ? (
-                                <MapPin className="h-3 w-3" />
-                              ) : (
-                                <TrainFront className="h-3 w-3" />
-                              )}
-                            </span>
-                            <span className="text-xs font-extrabold truncate">
-                              {hint.name}
-                            </span>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {hint.lines.map((l) => (
-                                <span
-                                  key={l.label}
-                                  style={{
-                                    borderColor: `${l.color}40`,
-                                    color: l.color,
-                                    backgroundColor: `${l.color}15`,
-                                  }}
-                                  className="rounded border px-1.5 py-0.2 text-[9px] font-bold"
-                                >
-                                  {l.label}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                          <span className="text-[10px] text-muted shrink-0 truncate max-w-36">
-                            {hint.areaHint}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+              {/* Unified National Subway Stations & depth1~3 Region Hints Dropdown */}
+              {isSearchHintOpen && (
+                <RegionSuggestDropdown
+                  options={searchHints}
+                  activeIdx={activeHintIdx}
+                  isLoading={isLoadingRegionHints}
+                  onHoverIdx={setActiveHintIdx}
+                  onSelect={handleSelectHint}
+                />
               )}
             </div>
 
@@ -1027,7 +991,7 @@ export function ExploreClientView() {
                 />
                 <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted">
                   <span>500m (최소)</span>
-                  <span>10km (최대)</span>
+                  <span>20km (최대)</span>
                 </div>
               </div>
 

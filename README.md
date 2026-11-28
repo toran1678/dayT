@@ -16,9 +16,9 @@
 
 ---
 
-## 2. 현재 추천 · 품질 검증 아키텍처
+## 2. 추천 · 품질 검증 아키텍처
 
-DayT의 장소 탐색과 AI 맞춤 데이트 코스 추천은 **외부 무료 API 수집 → 네이버 기반 객관적 품질 검증 → 테마 엄격 필터링 → Gemini AI 동선 설계** 4단계로 동작합니다.
+DayT의 장소 탐색과 AI 맞춤 데이트 코스 추천은 **외부 API 수집 → 네이버 기반 품질 검증 → 테마 필터링 → Gemini AI 동선 설계** 4단계로 동작합니다.
 
 1. **다원 장소 수집 및 병합 (`backend/place`)**
    - **카카오 로컬 API (`DefaultKakaoLocalClient`)**: 역·상권 키워드 및 좌표·반경(`radiusMeters`) 기반 주변 장소 수집(`KAKAO`), PostGIS `ST_DWithin` 반경 조회 및 Redis 캐싱. 카페는 `감성카페`·`디저트카페`·`카페`, 액티비티는 `공방`·`방탈출`·`보드게임`·`원데이클래스`·`볼링`으로 다각화해 수집.
@@ -60,10 +60,41 @@ DayT의 장소 탐색과 AI 맞춤 데이트 코스 추천은 **외부 무료 AP
 
 ---
 
-## 4. 주요 문서 바로가기
+## 4. 지역 · 도시철도역 시드 데이터 (`search_regions`)
+
+지역·지하철역 자동완성 API(`GET /api/v1/places/regions/suggest`)는 전국 1~3단계 행정구역(시/도·시/군/구·읍/면/동/가) **5,351건**과 도시철도역 **944개**(총 **6,295건**) 데이터를 기반으로 동작합니다.
+
+* **초기 데이터 자동 적재**: 백엔드 기동 시 Flyway([V8__seed_search_regions.sql](./backend/src/main/resources/db/migration/V8__seed_search_regions.sql))가 `search_regions` 테이블과 좌표를 자동으로 적재합니다.
+* **시드 데이터 재생성 (`scratch/build_search_regions_seed.py`)**: 행정구역 개편이나 신규 노선 추가 시 아래 절차로 V8 SQL을 다시 생성할 수 있습니다.
+  1. **원본 파일 준비 (`scratch/seed/`)** *(파일명이 달라도 `.txt`, `.xlsx` 자동 탐색, `--txt` / `--xlsx` 인자로 직접 지정 가능)*:
+     * **법정동코드 전체자료 (`*.txt`)**: [행정표준코드관리시스템(code.go.kr)](https://www.code.go.kr) → `[코드검색] > 법정동 > 자료 다운로드` (`존재` 상태 및 `depth1~3`만 자동 필터링, `CP949`/`EUC-KR`/`UTF-8` 지원)
+     * **전국도시철도역사정보표준데이터 (`*.xlsx`)**: [공공데이터포털(data.go.kr)](https://www.data.go.kr) 또는 [철도산업정보센터(data.kric.go.kr)](https://data.kric.go.kr)에서 다운로드 (위도·경도·환승노선 포함)
+  2. 루트 `.env`에 `KAKAO_REST_API_KEY` 설정
+  3. 프로젝트 루트에서 스크립트 실행:
+     ```powershell
+     # 파싱 건수 사전 점검 (외부 API 호출 없음)
+     ai-service\.venv\Scripts\python.exe scratch\build_search_regions_seed.py --dry-run
+
+     # 위·경도 배치 수집 및 Flyway V8 SQL 생성
+     ai-service\.venv\Scripts\python.exe scratch\build_search_regions_seed.py
+     ```
+  * 수집 중간 결과는 `scratch/seed/region_coords_cache.jsonl`에 기록되어 중단 후 재실행 시 이어받기가 지원됩니다.
+  * 이미 마이그레이션이 완료된 로컬 DB에 변경분 재적용이 필요하면 `docker compose down -v`로 볼륨을 초기화하거나 새 마이그레이션 버전(`V9__...`)으로 반영합니다.
+
+---
+
+## 5. 주요 문서 바로가기
 
 - **기획 요구사항 (PRD)**: [docs/prd.md](./docs/prd.md)
 - **데이터베이스 설계 (PostGIS ERD)**: [docs/erd.md](./docs/erd.md)
 - **단일 API 계약 명세 (OpenAPI 3.0)**: [docs/api-spec.yaml](./docs/api-spec.yaml)
 - **구현 계획서**: [implementation_plan.md](./implementation_plan.md)
 - **진행 현황 & 작업 로그**: [progress.md](./progress.md)
+
+---
+
+## 6. 공공데이터 출처
+
+* **행정구역(법정동코드) 데이터**: 행정안전부 행정표준코드관리시스템([code.go.kr](https://www.code.go.kr))
+* **도시철도 역사 데이터**: 국가철도공단 · 공공데이터포털([data.go.kr](https://www.data.go.kr)) 『전국도시철도역사정보표준데이터』
+* **전국 행사·축제 데이터**: 한국관광공사 국문 관광정보 서비스(`TourAPI KorService2`)

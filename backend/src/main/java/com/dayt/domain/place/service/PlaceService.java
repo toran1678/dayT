@@ -24,6 +24,7 @@ import com.dayt.domain.place.client.NaverBlogQualityClient.NaverQualityResult;
 import com.dayt.domain.place.dto.FoodRecommendationResponse;
 import com.dayt.domain.place.dto.PlaceDetailResponse;
 import com.dayt.domain.place.dto.PlaceSearchListResponse;
+import com.dayt.domain.place.dto.SearchRegionItemResponse;
 import com.dayt.domain.place.entity.ExternalPlaceProvider;
 import com.dayt.domain.place.entity.FoodCategory;
 import com.dayt.domain.place.entity.Place;
@@ -31,6 +32,7 @@ import com.dayt.domain.place.entity.PlaceCategoryGroup;
 import com.dayt.domain.place.repository.PlaceQueryRepository;
 import com.dayt.domain.place.repository.PlaceQueryRepository.SearchCriteria;
 import com.dayt.domain.place.repository.PlaceRepository;
+import com.dayt.domain.place.repository.SearchRegionRepository;
 import com.dayt.global.error.BusinessException;
 import com.dayt.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -67,6 +69,14 @@ public class PlaceService {
 	private final GooglePlacesPriceClient googlePlacesPriceClient;
 	private final NaverBlogQualityClient naverBlogQualityClient;
 	private final PlaceSearchCacheStore cacheStore;
+	private final SearchRegionRepository searchRegionRepository;
+
+	@Transactional(readOnly = true)
+	public List<SearchRegionItemResponse> suggestRegions(String query, int limit) {
+		return searchRegionRepository.suggest(query, limit).stream()
+				.map(SearchRegionItemResponse::from)
+				.toList();
+	}
 
 	@Transactional
 	public PlaceSearchListResponse searchPlaces(
@@ -110,8 +120,8 @@ public class PlaceService {
 			int size,
 			boolean excludeFestivals
 	) {
-		if (radiusMeters < 100 || radiusMeters > 10000) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "검색 반경(radiusMeters)은 100m 이상 10,000m 이하여야 합니다.");
+		if (radiusMeters < 100 || radiusMeters > 20000) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "검색 반경(radiusMeters)은 100m 이상 20,000m 이하여야 합니다.");
 		}
 		if (page < 0 || size < 1 || size > 100) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "페이징 파라미터가 올바르지 않습니다.");
@@ -583,9 +593,9 @@ public class PlaceService {
 			if ((part.endsWith("구") || part.endsWith("군")) && gu == null) {
 				gu = part;
 			}
-			else if ((part.endsWith("동") || part.endsWith("읍") || part.endsWith("면"))
+			else if ((part.endsWith("동") || part.endsWith("읍") || part.endsWith("면") || part.endsWith("가"))
 					&& !part.endsWith("특별시") && !part.endsWith("광역시")) {
-				dong = part.replaceFirst("\\d+가$", "");
+				dong = part;
 				break;
 			}
 		}
@@ -612,6 +622,13 @@ public class PlaceService {
 		GeoPoint preset = KNOWN_ANCHORS.get(keyword);
 		if (preset != null) {
 			return Optional.of(preset);
+		}
+		List<com.dayt.domain.place.entity.SearchRegion> seededMatches = searchRegionRepository.suggest(keyword, 1);
+		if (!seededMatches.isEmpty()) {
+			var top = seededMatches.getFirst();
+			if (top.getFullName().equalsIgnoreCase(keyword) || top.getName().equalsIgnoreCase(keyword)) {
+				return Optional.of(new GeoPoint(top.getLatitude(), top.getLongitude()));
+			}
 		}
 		return kakaoLocalClient.resolveLocationByKeyword(keyword);
 	}

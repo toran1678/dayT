@@ -25,6 +25,9 @@ export type CoupleSummary = Schemas["CoupleSummary"];
 export type PlaceDetail = Schemas["PlaceDetail"];
 export type PlaceSearchListResponse = Schemas["PlaceSearchListResponse"];
 export type FoodRecommendationResponse = Schemas["FoodRecommendationResponse"];
+export type SearchRegionKind = Schemas["SearchRegionKind"];
+export type SearchRegionLineBadge = Schemas["SearchRegionLineBadge"];
+export type SearchRegionItem = Schemas["SearchRegionItem"];
 
 export type CoursePlaceRequestItem = Schemas["CoursePlaceRequestItem"];
 export type CourseUpsertRequest = Schemas["CourseUpsertRequest"];

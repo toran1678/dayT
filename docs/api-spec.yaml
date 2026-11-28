@@ -199,7 +199,7 @@ paths:
             type: integer
             default: 1500
             minimum: 100
-            maximum: 10000
+            maximum: 20000
         - name: categoryGroup
           in: query
           required: false
@@ -274,6 +274,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FoodRecommendationResponse'
+
+  /api/v1/places/regions/suggest:
+    get:
+      tags: [Places]
+      summary: 전국 1~3단계 행정구역 및 도시철도역 자동완성 조회
+      parameters:
+        - name: query
+          in: query
+          required: false
+          description: "지역명 또는 지하철역 검색어 (예: 고성군, 강원 고성, 청운동, 강남역)"
+          schema:
+            type: string
+            default: ""
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 12
+            minimum: 1
+            maximum: 30
+      responses:
+        '200':
+          description: 매칭된 행정구역/지하철역 추천 목록 반환
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchRegionItem'
 
   /api/v1/places/{placeId}:
     get:
@@ -1025,6 +1055,53 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlaceDetail'
+
+    SearchRegionKind:
+      type: string
+      enum: [STATION, REGION]
+
+    SearchRegionLineBadge:
+      type: object
+      required: [label, color]
+      properties:
+        label:
+          type: string
+        color:
+          type: string
+
+    SearchRegionItem:
+      type: object
+      required: [id, kind, depth, name, fullName, lines, latitude, longitude, recommendedRadiusMeters]
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          $ref: '#/components/schemas/SearchRegionKind'
+        code:
+          type: string
+          nullable: true
+        depth:
+          type: integer
+        name:
+          type: string
+        fullName:
+          type: string
+        subLabel:
+          type: string
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchRegionLineBadge'
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        recommendedRadiusMeters:
+          type: integer
 
     # --- Courses ---
     CoursePlaceRequestItem:

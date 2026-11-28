@@ -353,6 +353,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/places/regions/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 전국 1~3단계 행정구역 및 도시철도역 자동완성 조회 */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 지역명 또는 지하철역 검색어 (예: 고성군, 강원 고성, 청운동, 강남역) */
+                    query?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 매칭된 행정구역/지하철역 추천 목록 반환 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchRegionItem"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/places/{placeId}": {
         parameters: {
             query?: never;
@@ -1248,6 +1288,28 @@ export interface components {
             /** @example 예산 2만 원 내외로 바삭하고 든든하게 즐기기 좋은 일식 메뉴예요. */
             reason: string;
             places: components["schemas"]["PlaceDetail"][];
+        };
+        /** @enum {string} */
+        SearchRegionKind: "STATION" | "REGION";
+        SearchRegionLineBadge: {
+            label: string;
+            color: string;
+        };
+        SearchRegionItem: {
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["SearchRegionKind"];
+            code?: string | null;
+            depth: number;
+            name: string;
+            fullName: string;
+            subLabel?: string | null;
+            lines: components["schemas"]["SearchRegionLineBadge"][];
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            recommendedRadiusMeters: number;
         };
         CoursePlaceRequestItem: {
             /** Format: int64 */

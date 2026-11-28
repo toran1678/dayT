@@ -27,10 +27,11 @@ import {
 } from "@/components/ui/DatePickerField";
 import { useAuth } from "@/features/auth/AuthContext";
 import { formatDurationKo } from "@/features/map/geo-utils";
+import { RegionSuggestDropdown } from "@/features/places/RegionSuggestDropdown";
 import {
-  searchSubwayStations,
-  type SubwayStationHint,
-} from "@/features/places/subway-search-data";
+  useRegionSuggestions,
+  type UnifiedRegionOption,
+} from "@/features/places/useRegionSuggestions";
 import { ApiError } from "@/shared/api/client";
 import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import type {
@@ -130,14 +131,22 @@ export function AiCourseRecommendModal({
     lat: number;
     lng: number;
   } | null>(null);
+  const [selectedRegionCoords, setSelectedRegionCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const [radiusKm, setRadiusKm] = useState<number>(2.5);
   const [isPinPickerOpen, setIsPinPickerOpen] = useState<boolean>(false);
 
-  // Autocomplete hints state for 전국 상권/지하철역
+  // Autocomplete hints state for 전국 행정구역·지하철역·상권
   const [isSearchHintOpen, setIsSearchHintOpen] = useState(false);
-  const [searchHints, setSearchHints] = useState<SubwayStationHint[]>([]);
   const [activeHintIdx, setActiveHintIdx] = useState<number>(-1);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const { options: searchHints, isLoading: isLoadingRegionHints } =
+    useRegionSuggestions({
+      query: regionKeyword,
+      isOpen: isSearchHintOpen,
+    });
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -174,6 +183,27 @@ export function AiCourseRecommendModal({
 
   const hasFoodTheme =
     selectedThemes.includes("맛집 투어") || selectedThemes.includes("어디든");
+
+  function applySelectedRegionOption(chosen: UnifiedRegionOption) {
+    setRegionKeyword(chosen.fullName);
+    setSelectedPoint(null);
+    setSelectedRegionCoords(
+      chosen.latitude != null && chosen.longitude != null
+        ? { lat: chosen.latitude, lng: chosen.longitude }
+        : null,
+    );
+    if (typeof chosen.recommendedRadiusMeters === "number") {
+      const km = Math.min(
+        10.0,
+        Math.max(
+          0.5,
+          Math.round((chosen.recommendedRadiusMeters / 1000) * 2) / 2,
+        ),
+      );
+      setRadiusKm(km);
+    }
+    setIsSearchHintOpen(false);
+  }
 
   function toggleTheme(theme: DateTheme) {
     setSelectedThemes((prev) =>
@@ -222,8 +252,8 @@ export function AiCourseRecommendModal({
     try {
       const result = await recommendCourse(authenticatedFetch, {
         regionKeyword: regionKeyword.trim(),
-        latitude: selectedPoint?.lat ?? null,
-        longitude: selectedPoint?.lng ?? null,
+        latitude: selectedPoint?.lat ?? selectedRegionCoords?.lat ?? null,
+        longitude: selectedPoint?.lng ?? selectedRegionCoords?.lng ?? null,
         radiusKm,
         targetDate: targetDate ? targetDate : null,
         themeTags: selectedThemes,
@@ -327,14 +357,13 @@ export function AiCourseRecommendModal({
                   type="text"
                   value={regionKeyword}
                   onFocus={() => {
-                    setSearchHints(searchSubwayStations(regionKeyword));
                     setIsSearchHintOpen(true);
                   }}
                   onChange={(e) => {
                     const val = e.target.value;
                     setRegionKeyword(val);
                     setSelectedPoint(null);
-                    setSearchHints(searchSubwayStations(val));
+                    setSelectedRegionCoords(null);
                     setIsSearchHintOpen(true);
                     setActiveHintIdx(-1);
                   }}
@@ -352,86 +381,25 @@ export function AiCourseRecommendModal({
                       );
                     } else if (e.key === "Enter" && activeHintIdx >= 0) {
                       e.preventDefault();
-                      const chosen = searchHints[activeHintIdx];
-                      setRegionKeyword(chosen.name);
-                      setSelectedPoint(null);
-                      setIsSearchHintOpen(false);
+                      applySelectedRegionOption(searchHints[activeHintIdx]);
                     } else if (e.key === "Escape") {
                       setIsSearchHintOpen(false);
                     }
                   }}
-                  placeholder="지하철역 또는 데이트 상권 검색 (예: 성수역, 구월동, 서면, 동성로 등)"
+                  placeholder="지역 또는 지하철역 검색"
                   className="w-full bg-transparent text-xs sm:text-sm font-extrabold text-foreground outline-none placeholder:font-medium placeholder:text-muted/60"
                 />
               </div>
 
-              {/* Autocomplete Hints Dropdown */}
-              {isSearchHintOpen && searchHints.length > 0 && (
-                <div className="absolute left-0 right-0 top-full z-40 mt-1.5 overflow-hidden rounded-md border border-primary/25 bg-surface/98 p-1.5 shadow-[0_12px_36px_rgba(24,24,27,0.15)] backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-150">
-                  <div className="px-2.5 py-1 text-[10px] font-extrabold text-muted flex items-center justify-between border-b border-line/60 mb-1">
-                    <span>전국 주요 지하철역 및 상권 추천 검색</span>
-                    <span className="text-[9px] font-normal text-muted/80">
-                      방향키 이동 · Enter 선택
-                    </span>
-                  </div>
-                  <div className="max-h-56 overflow-y-auto space-y-0.5">
-                    {searchHints.map((hint, idx) => {
-                      const isFocused = idx === activeHintIdx;
-                      return (
-                        <button
-                          key={hint.id}
-                          type="button"
-                          onMouseEnter={() => setActiveHintIdx(idx)}
-                          onClick={() => {
-                            setRegionKeyword(hint.name);
-                            setSelectedPoint(null);
-                            setIsSearchHintOpen(false);
-                          }}
-                          className={`w-full flex items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left transition-colors ${isFocused
-                              ? "bg-primary-soft text-primary font-black"
-                              : "text-foreground hover:bg-surface-subtle"
-                            }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              style={{
-                                backgroundColor:
-                                  hint.lines[0]?.color ?? "#F05454",
-                              }}
-                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white shadow-2xs"
-                            >
-                              {hint.kind === "area" ? (
-                                <MapPin className="h-3 w-3" />
-                              ) : (
-                                <TrainFront className="h-3 w-3" />
-                              )}
-                            </span>
-                            <span className="text-xs font-extrabold truncate">
-                              {hint.name}
-                            </span>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {hint.lines.map((l) => (
-                                <span
-                                  key={l.label}
-                                  style={{
-                                    borderColor: `${l.color}40`,
-                                    color: l.color,
-                                  }}
-                                  className="rounded border bg-surface px-1 py-0.2 text-[9px] font-black"
-                                >
-                                  {l.label}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                          <span className="hidden sm:inline text-[11px] font-medium text-muted truncate max-w-[200px]">
-                            {hint.areaHint}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+              {/* Unified National Subway Stations & depth1~3 Region Hints Dropdown */}
+              {isSearchHintOpen && (
+                <RegionSuggestDropdown
+                  options={searchHints}
+                  activeIdx={activeHintIdx}
+                  isLoading={isLoadingRegionHints}
+                  onHoverIdx={setActiveHintIdx}
+                  onSelect={applySelectedRegionOption}
+                />
               )}
             </div>
 
@@ -443,6 +411,7 @@ export function AiCourseRecommendModal({
                   onClick={() => {
                     setRegionKeyword(chip);
                     setSelectedPoint(null);
+                    setSelectedRegionCoords(null);
                     setIsSearchHintOpen(false);
                   }}
                   className={`rounded-sm px-3 py-1 text-xs font-bold ${regionKeyword === chip && !selectedPoint
@@ -874,6 +843,7 @@ export function AiCourseRecommendModal({
           radiusKm={radiusKm}
           onSelectLocation={(lat, lng, label) => {
             setSelectedPoint({ lat, lng });
+            setSelectedRegionCoords(null);
             setRegionKeyword(label);
           }}
           onClose={() => setIsPinPickerOpen(false)}

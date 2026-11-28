@@ -3,6 +3,7 @@ package com.dayt.domain.place.controller;
 import com.dayt.domain.place.dto.FoodRecommendationResponse;
 import com.dayt.domain.place.dto.PlaceDetailResponse;
 import com.dayt.domain.place.dto.PlaceSearchListResponse;
+import com.dayt.domain.place.dto.SearchRegionItemResponse;
 import com.dayt.domain.place.entity.FoodCategory;
 import com.dayt.domain.place.entity.PlaceCategoryGroup;
 import com.dayt.domain.place.service.PlaceService;
@@ -63,6 +64,14 @@ public class PlaceController {
 				latitude,
 				longitude,
 				budgetPerPerson));
+	}
+
+	@Operation(summary = "전국 1~3단계 행정구역 및 도시철도역 자동완성 조회")
+	@GetMapping("/regions/suggest")
+	public ResponseEntity<java.util.List<SearchRegionItemResponse>> suggestRegions(
+			@RequestParam(name = "query", defaultValue = "") String query,
+			@RequestParam(name = "limit", defaultValue = "12") int limit) {
+		return ResponseEntity.ok(placeService.suggestRegions(query, limit));
 	}
 
 	@Operation(summary = "장소 상세 정보 및 AI 해시태그 요약 조회")

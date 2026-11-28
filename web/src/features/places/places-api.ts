@@ -5,6 +5,7 @@ import type {
   PlaceCategoryGroup,
   PlaceDetail,
   PlaceSearchListResponse,
+  SearchRegionItem,
 } from "@/shared/api/types";
 
 export interface PlaceSearchQueryParams {
@@ -102,6 +103,19 @@ export function fetchFestivalsInBoundsApi(
     limit: params.limit,
   });
   return apiFetch<PlaceDetail[]>(`/api/v1/places/festivals${qs}`, {
+    method: "GET",
+  });
+}
+
+export function suggestRegionsApi(
+  query: string,
+  limit = 12,
+): Promise<SearchRegionItem[]> {
+  const qs = buildQueryString({
+    query: query.trim() || undefined,
+    limit,
+  });
+  return apiFetch<SearchRegionItem[]>(`/api/v1/places/regions/suggest${qs}`, {
     method: "GET",
   });
 }
