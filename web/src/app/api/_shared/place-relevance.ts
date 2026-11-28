@@ -1,6 +1,7 @@
 export interface PlaceAreaInfo {
   district: string;
   roadOrDong: string;
+  primaryDong: string;
   narrowHints: string[];
 }
 
@@ -55,11 +56,19 @@ const OFF_TOPIC_NOISE_KEYWORDS = [
   "코스닥",
   "시노펙스",
   "일반음식점",
+  "요식업 중앙회",
+  "업소현황",
+  "신규 음식점",
   "가맹점",
   "입점현황",
   "사용처",
   "전체 리스트",
   "등록현황",
+  "현황 리스트",
+  "추천 리스트",
+  "뉴스몰아보기",
+  "체육쿠폰",
+  "환급대상",
   "최근 수정 시각",
   "고구려",
   "특수전전단",
@@ -192,21 +201,91 @@ export function normalizeAlnumKo(text: string): string {
 }
 
 /**
+ * Resolves legal/administrative dong names (e.g. "선학동") from coordinates using
+ * Kakao's free coord2regioncode API when road-name addresses omit the dong.
+ */
+export async function resolveLocalDongs(
+  kakaoKey: string | null | undefined,
+  lat?: number,
+  lng?: number,
+): Promise<string[]> {
+  if (!kakaoKey || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return [];
+  }
+  try {
+    const res = await fetch(
+      `https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${lng}&y=${lat}`,
+      {
+        headers: { Authorization: `KakaoAK ${kakaoKey}` },
+        signal: AbortSignal.timeout(2200),
+      },
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      documents?: Array<{ region_3depth_name?: string }>;
+    };
+    const dongs = new Set<string>();
+    for (const doc of data.documents ?? []) {
+      const dong = doc.region_3depth_name?.trim();
+      if (dong && dong.length >= 2) {
+        dongs.add(dong);
+      }
+    }
+    return Array.from(dongs);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Generates clean spacing variants for mixed Korean/Latin names (e.g. "카페D플라워" -> "카페 D플라워").
+ */
+export function buildPlaceNameSearchVariants(cleanName: string): string[] {
+  const spaced = cleanName
+    .replace(/([가-힣])([A-Za-z0-9])/g, "$1 $2")
+    .replace(/([A-Za-z0-9])([가-힣])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim();
+  return Array.from(new Set([cleanName, spaced].filter(Boolean)));
+}
+
+/**
+ * Checks whether a short place name (<= 3 chars) appears as a standalone name rather
+ * than a substring inside a different store/noun (e.g. "소운" inside "소운당").
+ */
+export function containsStandaloneShortName(
+  text: string,
+  cleanName: string,
+): boolean {
+  const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(
+    `(?:^|[^0-9a-zA-Z가-힣])${escaped}(?:$|[^0-9a-zA-Z가-힣]|(?:에서|으로|까지|부터|은|는|이|가|을|를|의|에|도|로|와|과|랑|만|야|아|점|카페|식당|집)(?:$|[^0-9a-zA-Z가-힣]))`,
+    "i",
+  );
+  return pattern.test(text);
+}
+
+/**
  * Extracts narrow local area tokens (e.g. sigungu / dong / road name) while
  * deliberately excluding top-level metropolitan names ("인천", "서울") that
  * cause false positives like "인천공항에서 발리 길리...".
  */
-export function extractPlaceArea(address: string): PlaceAreaInfo {
+export function extractPlaceArea(
+  address: string,
+  extraDongs: string[] = [],
+): PlaceAreaInfo {
   const tokens = address.split(/\s+/).filter(Boolean);
   const district = tokens.length >= 2 ? tokens[1] : "";
   let roadOrDong = "";
   const narrowHints: string[] = [];
 
-  for (const tok of tokens.slice(1, 4)) {
+  const allLocalTokens = [...tokens.slice(1, 4), ...extraDongs];
+  for (const tok of allLocalTokens) {
     if (/^\d+(-\d+)?$/.test(tok)) continue;
     const roadBase = tok.replace(/\d+번길$/, "").replace(/(로|길)$/, "").trim();
     const adminBase = tok
       .replace(/(시|구|군|동|읍|면|\d+가)$/, "")
+      .replace(/\d+$/, "")
       .trim();
 
     for (const candidate of [tok, roadBase, adminBase]) {
@@ -220,9 +299,15 @@ export function extractPlaceArea(address: string): PlaceAreaInfo {
     }
   }
 
+  const primaryDong =
+    extraDongs[0] ??
+    tokens.slice(2, 4).find((t) => /(동|읍|면|\d+가)$/.test(t)) ??
+    "";
+
   return {
     district,
     roadOrDong,
+    primaryDong,
     narrowHints: Array.from(new Set(narrowHints)),
   };
 }
@@ -306,6 +391,7 @@ export function isStrictRelevantText({
   categoryGroup,
   foodCategory,
   subCategory,
+  extraDongs = [],
 }: {
   placeName: string;
   address: string;
@@ -313,12 +399,20 @@ export function isStrictRelevantText({
   categoryGroup?: string;
   foodCategory?: string;
   subCategory?: string;
+  extraDongs?: string[];
 }): boolean {
   const cleanName = cleanPlaceName(placeName);
   const cleanNameNorm = normalizeAlnumKo(cleanName);
   const textNorm = normalizeAlnumKo(text);
 
   if (cleanNameNorm.length >= 2 && !textNorm.includes(cleanNameNorm)) {
+    return false;
+  }
+  if (
+    cleanNameNorm.length >= 2 &&
+    cleanNameNorm.length <= 3 &&
+    !containsStandaloneShortName(text, cleanName)
+  ) {
     return false;
   }
   if (isOffTopicNoise(text, cleanNameNorm)) {
@@ -328,7 +422,7 @@ export function isStrictRelevantText({
     return false;
   }
 
-  const area = extractPlaceArea(address);
+  const area = extractPlaceArea(address, extraDongs);
   const narrowMatched = hasNarrowRegionMatch(textNorm, area);
 
   // Short/ambiguous names (<= 4 chars like "길리", "소운") require BOTH local area + category context

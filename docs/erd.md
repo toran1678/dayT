@@ -76,6 +76,7 @@ erDiagram
         date event_start_date "축제/전시 시작일"
         date event_end_date "축제/전시 종료일"
         timestamptz ai_enriched_at
+        timestamptz google_price_checked_at "구글 1인 예상 비용 1회 조회 일시"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -219,6 +220,7 @@ erDiagram
 | `event_start_date` | `DATE` | `NULL` | 전시·축제 시작일 (상시 매장은 `NULL`) |
 | `event_end_date` | `DATE` | `NULL` | 전시·축제 종료일 (상시 매장은 `NULL`) |
 | `ai_enriched_at` | `TIMESTAMPTZ` | `NULL` | Gemini 요약 파이프라인 최종 실행 일시 |
+| `google_price_checked_at` | `TIMESTAMPTZ` | `NULL` | Google Places 1인 예상 비용 조회 완료 일시 (중복 호출 방지) |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | 등록 일시 |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | 수정 일시 |
 

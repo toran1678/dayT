@@ -1,7 +1,9 @@
 import { cacheLife } from "next/cache";
 import { readServerSecret } from "@/shared/server/root-env";
 import {
+  buildPlaceNameSearchVariants,
   cleanPlaceName,
+  containsStandaloneShortName,
   extractPlaceArea,
   hasConflictingRegionOrBranch,
   hasNarrowRegionMatch,
@@ -9,6 +11,7 @@ import {
   isSponsoredText,
   isStrictRelevantText,
   normalizeAlnumKo,
+  resolveLocalDongs,
   stripHtmlAndEntities,
   type PlaceAreaInfo,
 } from "@/app/api/_shared/place-relevance";
@@ -16,7 +19,7 @@ import {
 export interface PlacePhotoItem {
   url: string;
   thumbnailUrl: string;
-  source: "KAKAO" | "CURATED" | "TOUR_API";
+  source: "KAKAO" | "NAVER" | "TOUR_API";
   caption?: string;
 }
 
@@ -61,53 +64,6 @@ interface ScoredPhoto {
   item: PlacePhotoItem;
 }
 
-const CATEGORY_CURATED_PHOTOS: Record<string, string[]> = {
-  RESTAURANT: [
-    "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80",
-  ],
-  CAFE: [
-    "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1559925393-8be0ec4767c8?auto=format&fit=crop&w=800&q=80",
-  ],
-  EXHIBITION: [
-    "https://images.unsplash.com/photo-1561214115-f2f134cc4912?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1536924940846-227afb31e2a5?auto=format&fit=crop&w=800&q=80",
-  ],
-  ACTIVITY: [
-    "https://images.unsplash.com/photo-1528722828814-77b9b83aafb2?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=800&q=80",
-  ],
-  PARK: [
-    "https://images.unsplash.com/photo-1519331379826-f10be5486c6f?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
-  ],
-  FOOD_일식: [
-    "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1611143669185-af224c5e3252?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80",
-  ],
-  FOOD_양식: [
-    "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
-  ],
-  FOOD_한식: [
-    "https://images.unsplash.com/photo-1590301157890-4810ed352733?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1498654896293-37aacf113fd9?auto=format&fit=crop&w=800&q=80",
-  ],
-  FOOD_고기: [
-    "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
-  ],
-};
-
 const BLOCKED_URL_PATTERNS = [
   "alba.kr",
   "albamon.com",
@@ -124,6 +80,12 @@ const BLOCKED_URL_PATTERNS = [
   "gmarket.co.kr",
   "11st.co.kr",
   "smartstore",
+  "shop-phinf.pstatic.net",
+  "shop1.phinf.naver.net",
+  "shop2.phinf.naver.net",
+  "shopping-phinf.pstatic.net",
+  "feelway.com",
+  "artbox.co.kr",
   "dq-files.gcdn.ntruss.com",
   "ucloudbiz.olleh.com",
   "zumst.com",
@@ -169,33 +131,44 @@ function extractNaverBlogKey(url: string): string | null {
 async function fetchVerifiedNaverBlogKeys(
   clientId: string,
   clientSecret: string,
-  query: string,
+  queries: string[],
   placeName: string,
   address: string,
   categoryGroup: string,
   foodCategory?: string,
   subCategory?: string,
+  extraDongs: string[] = [],
 ): Promise<Set<string>> {
   const keys = new Set<string>();
-  try {
-    const params = new URLSearchParams({
-      query: `${query} 후기`,
-      display: "10",
-      sort: "sim",
-    });
-    const res = await fetch(
-      `https://openapi.naver.com/v1/search/blog.json?${params.toString()}`,
-      {
-        headers: {
-          "X-Naver-Client-Id": clientId,
-          "X-Naver-Client-Secret": clientSecret,
-        },
-        signal: AbortSignal.timeout(3000),
-      },
-    );
-    if (!res.ok) return keys;
-    const data = (await res.json()) as NaverBlogSearchResponse;
-    for (const item of data.items ?? []) {
+  const responses = await Promise.all(
+    queries.map(async (query) => {
+      try {
+        const params = new URLSearchParams({
+          query,
+          display: "10",
+          sort: "sim",
+        });
+        const res = await fetch(
+          `https://openapi.naver.com/v1/search/blog.json?${params.toString()}`,
+          {
+            headers: {
+              "X-Naver-Client-Id": clientId,
+              "X-Naver-Client-Secret": clientSecret,
+            },
+            signal: AbortSignal.timeout(3000),
+          },
+        );
+        if (!res.ok) return [] as NaverBlogSearchItem[];
+        const data = (await res.json()) as NaverBlogSearchResponse;
+        return Array.isArray(data.items) ? data.items : [];
+      } catch {
+        return [] as NaverBlogSearchItem[];
+      }
+    }),
+  );
+
+  for (const items of responses) {
+    for (const item of items) {
       const combined = stripHtmlAndEntities(
         `${item.title ?? ""} ${item.description ?? ""}`,
       );
@@ -207,6 +180,7 @@ async function fetchVerifiedNaverBlogKeys(
           categoryGroup,
           foodCategory,
           subCategory,
+          extraDongs,
         })
       ) {
         continue;
@@ -214,8 +188,6 @@ async function fetchVerifiedNaverBlogKeys(
       const key = extractNaverBlogKey(item.link ?? "");
       if (key) keys.add(key);
     }
-  } catch {
-    // Ignore blog cross-check failure
   }
   return keys;
 }
@@ -225,6 +197,7 @@ async function fetchNaverVerifiedPhotos({
   clientSecret,
   queries,
   placeName,
+  cleanName,
   cleanNameNorm,
   address,
   area,
@@ -233,6 +206,7 @@ async function fetchNaverVerifiedPhotos({
   clientSecret: string;
   queries: string[];
   placeName: string;
+  cleanName: string;
   cleanNameNorm: string;
   address: string;
   area: PlaceAreaInfo;
@@ -286,6 +260,13 @@ async function fetchNaverVerifiedPhotos({
       if (cleanNameNorm.length >= 2 && !titleNorm.includes(cleanNameNorm)) {
         continue;
       }
+      if (
+        cleanNameNorm.length >= 2 &&
+        cleanNameNorm.length <= 3 &&
+        !containsStandaloneShortName(title, cleanName)
+      ) {
+        continue;
+      }
 
       const trusted = isTrustedPlaceUrl(link);
       const narrowRegionMatch = hasNarrowRegionMatch(titleNorm, area);
@@ -309,7 +290,7 @@ async function fetchNaverVerifiedPhotos({
         item: {
           url: link,
           thumbnailUrl: thumb,
-          source: "KAKAO",
+          source: "NAVER",
           caption: title || undefined,
         },
       });
@@ -321,32 +302,41 @@ async function fetchNaverVerifiedPhotos({
 
 async function fetchKakaoVerifiedPhotos(
   apiKey: string,
-  query: string,
+  queries: string[],
   verifiedBlogKeys: Set<string>,
-  requireVerifiedBlogOnly: boolean,
 ): Promise<ScoredPhoto[]> {
+  if (verifiedBlogKeys.size === 0) {
+    return [];
+  }
   const results: ScoredPhoto[] = [];
-  try {
-    const params = new URLSearchParams({
-      query,
-      sort: "accuracy",
-      page: "1",
-      size: "15",
-    });
 
-    const res = await fetch(
-      `https://dapi.kakao.com/v2/search/image?${params.toString()}`,
-      {
-        headers: { Authorization: `KakaoAK ${apiKey}` },
-        signal: AbortSignal.timeout(3500),
-      },
-    );
+  const docLists = await Promise.all(
+    queries.map(async (query) => {
+      try {
+        const params = new URLSearchParams({
+          query,
+          sort: "accuracy",
+          page: "1",
+          size: "15",
+        });
 
-    if (!res.ok) return results;
+        const res = await fetch(
+          `https://dapi.kakao.com/v2/search/image?${params.toString()}`,
+          {
+            headers: { Authorization: `KakaoAK ${apiKey}` },
+            signal: AbortSignal.timeout(3500),
+          },
+        );
+        if (!res.ok) return [] as KakaoImageDocument[];
+        const data = (await res.json()) as KakaoImageSearchResponse;
+        return Array.isArray(data.documents) ? data.documents : [];
+      } catch {
+        return [] as KakaoImageDocument[];
+      }
+    }),
+  );
 
-    const data = (await res.json()) as KakaoImageSearchResponse;
-    const docs = Array.isArray(data.documents) ? data.documents : [];
-
+  for (const docs of docLists) {
     for (const doc of docs) {
       const imgUrl = (doc.image_url ?? "").trim();
       const docUrl = (doc.doc_url ?? "").trim();
@@ -358,15 +348,15 @@ async function fetchKakaoVerifiedPhotos(
       if (width < 360 || height < 270) continue;
       if (Math.max(width / height, height / width) > 2.0) continue;
 
-      const trusted = isTrustedPlaceUrl(imgUrl) || isTrustedPlaceUrl(docUrl);
       const blogKey = extractNaverBlogKey(docUrl);
       const verifiedBlog = Boolean(blogKey && verifiedBlogKeys.has(blogKey));
 
-      if (requireVerifiedBlogOnly && !verifiedBlog) continue;
-      if (!trusted && !verifiedBlog) continue;
+      // Kakao Image API omits image titles, so only accept images whose doc_url
+      // matches a strictly verified Naver blog review of this exact place.
+      if (!verifiedBlog) continue;
 
       results.push({
-        score: trusted ? 5 : 4,
+        score: 4,
         item: {
           url: imgUrl,
           thumbnailUrl: doc.thumbnail_url || imgUrl,
@@ -375,18 +365,18 @@ async function fetchKakaoVerifiedPhotos(
         },
       });
     }
-  } catch {
-    // Ignore Kakao image fetch failure
   }
   return results;
 }
 
-async function getCachedPlacePhotos(
+async function getCachedPlacePhotosV4(
   placeName: string,
   address: string,
   categoryGroup: string,
   foodCategory?: string,
   subCategory?: string,
+  lat?: number,
+  lng?: number,
 ): Promise<PlacePhotoItem[]> {
   "use cache";
   cacheLife("hours");
@@ -399,27 +389,65 @@ async function getCachedPlacePhotos(
   const naverId = readServerSecret("NAVER_CLIENT_ID");
   const naverSecret = readServerSecret("NAVER_CLIENT_SECRET");
 
+  const extraDongs = await resolveLocalDongs(kakaoKey, lat, lng);
   const cleanName = cleanPlaceName(placeName);
   const cleanNameNorm = normalizeAlnumKo(cleanName);
-  const area = extractPlaceArea(address);
-  const primaryQuery = area.district
-    ? `${area.district} ${cleanName}`
-    : cleanName;
-  const subHint = subCategory || foodCategory || "";
-  const secondaryQuery = subHint ? `${primaryQuery} ${subHint}` : primaryQuery;
-  const naverQueries = Array.from(new Set([primaryQuery, secondaryQuery]));
+  const nameVariants = buildPlaceNameSearchVariants(cleanName);
+  const area = extractPlaceArea(address, extraDongs);
+  const localArea = area.primaryDong || area.district;
+  const subHint = subCategory || foodCategory || (categoryGroup === "CAFE" ? "카페" : "");
+
+  const blogQueries = Array.from(
+    new Set(
+      [
+        localArea ? `${localArea} ${cleanName} 후기` : `${cleanName} 후기`,
+        localArea ? `${localArea} ${cleanName}` : cleanName,
+        area.district && area.district !== localArea
+          ? `${area.district} ${cleanName} 후기`
+          : "",
+        nameVariants[1] && localArea ? `${localArea} ${nameVariants[1]}` : "",
+      ].filter(Boolean),
+    ),
+  ).slice(0, 3);
+
+  const naverImgQueries = Array.from(
+    new Set(
+      [
+        localArea ? `${localArea} ${cleanName}` : cleanName,
+        subHint && localArea && !cleanName.includes(subHint)
+          ? `${localArea} ${cleanName} ${subHint}`
+          : "",
+        nameVariants[1] && localArea ? `${localArea} ${nameVariants[1]}` : "",
+        area.district && area.district !== localArea
+          ? `${area.district} ${cleanName}`
+          : "",
+      ].filter(Boolean),
+    ),
+  ).slice(0, 3);
+
+  const kakaoImgQueries = Array.from(
+    new Set(
+      [
+        localArea ? `${localArea} ${cleanName}` : cleanName,
+        area.district && area.district !== localArea
+          ? `${area.district} ${cleanName}`
+          : "",
+      ].filter(Boolean),
+    ),
+  ).slice(0, 2);
 
   const verifiedBlogKeys =
     naverId && naverSecret
       ? await fetchVerifiedNaverBlogKeys(
           naverId,
           naverSecret,
-          primaryQuery,
+          blogQueries,
           placeName,
           address,
           categoryGroup,
           foodCategory,
           subCategory,
+          extraDongs,
         )
       : new Set<string>();
 
@@ -428,20 +456,16 @@ async function getCachedPlacePhotos(
       ? fetchNaverVerifiedPhotos({
           clientId: naverId,
           clientSecret: naverSecret,
-          queries: naverQueries,
+          queries: naverImgQueries,
           placeName,
+          cleanName,
           cleanNameNorm,
           address,
           area,
         })
       : Promise.resolve([]),
     kakaoKey
-      ? fetchKakaoVerifiedPhotos(
-          kakaoKey,
-          primaryQuery,
-          verifiedBlogKeys,
-          cleanNameNorm.length <= 4,
-        )
+      ? fetchKakaoVerifiedPhotos(kakaoKey, kakaoImgQueries, verifiedBlogKeys)
       : Promise.resolve([]),
   ]);
 
@@ -458,22 +482,7 @@ async function getCachedPlacePhotos(
     if (uniqueVerified.length >= 6) break;
   }
 
-  if (uniqueVerified.length > 0) {
-    return uniqueVerified;
-  }
-
-  const curatedKey = foodCategory
-    ? `FOOD_${foodCategory}`
-    : categoryGroup || "RESTAURANT";
-  const curatedList =
-    CATEGORY_CURATED_PHOTOS[curatedKey] ?? CATEGORY_CURATED_PHOTOS.RESTAURANT;
-
-  return curatedList.slice(0, 3).map((url) => ({
-    url,
-    thumbnailUrl: url,
-    source: "CURATED" as const,
-    caption: foodCategory ? `${foodCategory} 추천` : placeName,
-  }));
+  return uniqueVerified;
 }
 
 export async function GET(request: Request) {
@@ -483,18 +492,24 @@ export async function GET(request: Request) {
   const category = searchParams.get("category")?.trim() || "RESTAURANT";
   const foodCategory = searchParams.get("foodCategory")?.trim() || undefined;
   const subCategory = searchParams.get("subCategory")?.trim() || undefined;
+  const latRaw = searchParams.get("lat");
+  const lngRaw = searchParams.get("lng");
+  const lat = latRaw ? Number(latRaw) : undefined;
+  const lng = lngRaw ? Number(lngRaw) : undefined;
 
   if (!name) {
     return Response.json({ photos: [] }, { status: 400 });
   }
 
   try {
-    const photos = await getCachedPlacePhotos(
+    const photos = await getCachedPlacePhotosV4(
       name,
       address,
       category,
       foodCategory,
       subCategory,
+      Number.isFinite(lat) ? lat : undefined,
+      Number.isFinite(lng) ? lng : undefined,
     );
     return Response.json({ photos });
   } catch {

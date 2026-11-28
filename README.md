@@ -45,6 +45,14 @@ DayT의 장소 탐색과 AI 맞춤 데이트 코스 추천은 **외부 API 수�
 2. Docker Desktop이 실행 중인지 확인합니다. (상세 인프라 설정은 [infra-setup.md](./infra-setup.md) 참고)
 3. `ai-service/` 가상환경(`.venv`) 및 `web/` 의존성(`npm install`)을 설치합니다.
 
+> **⚠️ Google Places API (`GOOGLE_PLACES_API_KEY`) 사용 및 과금 주의사항**
+> - **자동 활성화 기본값**: `.env`에 `GOOGLE_PLACES_API_KEY`가 설정되어 있으면 `dayt.google-places.enabled` 기본값이 **`true`** 이므로, 백엔드(`DefaultGooglePlacesPriceClient`)가 장소 검색·음식 추천·상세 조회 시 `1인 예상 비용` 보강을 위해 Google Places API (New) `/v1/places:searchText` (`places.priceRange`, `places.priceLevel` 포함 → **Text Search Enterprise 티어, 월 1,000건 무료 / 초과 시 자동 종량제 전환**)를 자동 호출합니다.
+> - **DB 영구 캐시 (`places.google_price_checked_at`)**: 한 번 Google Places로 조회한 장소는 가격 유무와 관계없이 `google_price_checked_at` 타임스탬프와 `avg_price_per_person`을 PostgreSQL에 영구 저장하므로, Redis가 초기화되거나 시간이 지나도 같은 장소를 다시 조회할 때는 재호출하지 않습니다.
+> - **완전 비활성화 방법 (호출 0건 고정)**: `1인 예상 비용` 자동 조회를 원치 않거나 무료 한도 초과를 원천 차단하려면 `.env`에 아래 설정을 명시하세요(`.env.example` 기본값도 `false`로 설정되어 있으며, 기능을 켜려면 `true`로 변경).
+>   ```env
+>   GOOGLE_PLACES_ENABLED=false
+>   ```
+
 ### 방법 A: 원클릭 PowerShell 스크립트 실행 (권장)
 프로젝트 루트에서 아래 명령어 한 줄로 Docker 인프라(`PostGIS`, `Redis`)와 3개 서버(`backend`, `ai-service`, `web`)를 한 번에 실행합니다.
 

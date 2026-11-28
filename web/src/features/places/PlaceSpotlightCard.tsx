@@ -60,26 +60,6 @@ function formatFestivalStatus(startDate?: string | null, endDate?: string | null
   };
 }
 
-const FALLBACK_CATEGORY_PHOTOS: Record<string, string> = {
-  RESTAURANT:
-    "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80",
-  CAFE: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=800&q=80",
-  EXHIBITION:
-    "https://images.unsplash.com/photo-1561214115-f2f134cc4912?auto=format&fit=crop&w=800&q=80",
-  ACTIVITY:
-    "https://images.unsplash.com/photo-1528722828814-77b9b83aafb2?auto=format&fit=crop&w=800&q=80",
-  PARK: "https://images.unsplash.com/photo-1519331379826-f10be5486c6f?auto=format&fit=crop&w=800&q=80",
-  FOOD_일식:
-    "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=80",
-  FOOD_양식:
-    "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80",
-  FOOD_한식:
-    "https://images.unsplash.com/photo-1590301157890-4810ed352733?auto=format&fit=crop&w=800&q=80",
-  FOOD_고기:
-    "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80",
-  ETC: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
-};
-
 function KakaoSymbol() {
   return (
     <svg
@@ -146,6 +126,7 @@ export function PlaceSpotlightCard({
 
     async function loadPhotos() {
       setIsLoadingPhotos(true);
+      setPhotos([]);
       setSelectedPhotoIdx(0);
       setFailedUrls({});
       try {
@@ -169,6 +150,13 @@ export function PlaceSpotlightCard({
         if (place.subCategory) {
           params.set("subCategory", place.subCategory);
         }
+        if (
+          typeof place.latitude === "number" &&
+          typeof place.longitude === "number"
+        ) {
+          params.set("lat", String(place.latitude));
+          params.set("lng", String(place.longitude));
+        }
 
         const res = await fetch(`/api/place-photos?${params.toString()}`);
 
@@ -181,12 +169,9 @@ export function PlaceSpotlightCard({
             return;
           }
         }
-        if (initialPhotos.length > 0) {
-          setPhotos(initialPhotos);
-          return;
-        }
+        setPhotos(initialPhotos);
       } catch {
-        // Fallback handled below
+        // Empty state handled cleanly when no verified photo exists
       } finally {
         if (active) {
           setIsLoadingPhotos(false);
@@ -208,6 +193,13 @@ export function PlaceSpotlightCard({
         }
         if (place.subCategory) {
           params.set("subCategory", place.subCategory);
+        }
+        if (
+          typeof place.latitude === "number" &&
+          typeof place.longitude === "number"
+        ) {
+          params.set("lat", String(place.latitude));
+          params.set("lng", String(place.longitude));
         }
         const res = await fetch(`/api/place-reviews?${params.toString()}`);
         if (!active || !res.ok) return;
@@ -239,55 +231,62 @@ export function PlaceSpotlightCard({
     place.subCategory,
     place.thumbnailUrl,
     place.externalPlaceId,
+    place.latitude,
+    place.longitude,
   ]);
 
-  const activePhoto = photos[selectedPhotoIdx];
+  const visiblePhotos = useMemo(
+    () =>
+      photos.filter(
+        (photo) =>
+          !(
+            failedUrls[photo.url] &&
+            (!photo.thumbnailUrl || failedUrls[photo.thumbnailUrl])
+          ),
+      ),
+    [photos, failedUrls],
+  );
 
-  // Resolve best image URL with triple-safety fallback:
-  // 1. Original image URL (with referrerPolicy="no-referrer")
-  // 2. Kakao thumbnail URL (always hosted on Kakao CDN, never blocked)
-  // 3. Category/food curated Unsplash image
-  const resolvedMainImageUrl = useMemo(() => {
-    const fallbackCurated =
-      (place.foodCategory
-        ? FALLBACK_CATEGORY_PHOTOS[`FOOD_${place.foodCategory}`]
-        : null) ??
-      FALLBACK_CATEGORY_PHOTOS[place.categoryGroup] ??
-      FALLBACK_CATEGORY_PHOTOS.RESTAURANT;
+  const safeSelectedIdx = Math.min(
+    selectedPhotoIdx,
+    Math.max(visiblePhotos.length - 1, 0),
+  );
+  const activePhoto = visiblePhotos[safeSelectedIdx];
 
-    if (!activePhoto) return fallbackCurated;
-
-    if (activePhoto.url && !failedUrls[activePhoto.url]) {
-      return activePhoto.url;
-    }
-    if (activePhoto.thumbnailUrl && !failedUrls[activePhoto.thumbnailUrl]) {
-      return activePhoto.thumbnailUrl;
-    }
-    return fallbackCurated;
-  }, [activePhoto, failedUrls, place.categoryGroup, place.foodCategory]);
-
-  const resolvePhotoUrl = (photo: PlacePhotoItem | undefined) => {
-    if (!photo) return resolvedMainImageUrl;
+  const resolvePhotoUrl = (photo: PlacePhotoItem | undefined): string | null => {
+    if (!photo) return null;
     if (photo.url && !failedUrls[photo.url]) return photo.url;
-    if (photo.thumbnailUrl && !failedUrls[photo.thumbnailUrl]) return photo.thumbnailUrl;
-    return resolvedMainImageUrl;
+    if (photo.thumbnailUrl && !failedUrls[photo.thumbnailUrl]) {
+      return photo.thumbnailUrl;
+    }
+    return null;
   };
 
+  const resolvedMainImageUrl = useMemo(
+    () => resolvePhotoUrl(activePhoto),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activePhoto, failedUrls],
+  );
+
   useEffect(() => {
-    if (!isLightboxOpen) return;
+    if (!isLightboxOpen || !resolvedMainImageUrl) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.stopPropagation();
         setIsLightboxOpen(false);
-      } else if (e.key === "ArrowLeft" && photos.length > 1) {
-        setSelectedPhotoIdx((idx) => (idx > 0 ? idx - 1 : photos.length - 1));
-      } else if (e.key === "ArrowRight" && photos.length > 1) {
-        setSelectedPhotoIdx((idx) => (idx < photos.length - 1 ? idx + 1 : 0));
+      } else if (e.key === "ArrowLeft" && visiblePhotos.length > 1) {
+        setSelectedPhotoIdx((idx) =>
+          idx > 0 ? idx - 1 : visiblePhotos.length - 1,
+        );
+      } else if (e.key === "ArrowRight" && visiblePhotos.length > 1) {
+        setSelectedPhotoIdx((idx) =>
+          idx < visiblePhotos.length - 1 ? idx + 1 : 0,
+        );
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isLightboxOpen, photos.length]);
+  }, [isLightboxOpen, resolvedMainImageUrl, visiblePhotos.length]);
 
   function handleMainImageError() {
     if (activePhoto) {
@@ -305,11 +304,19 @@ export function PlaceSpotlightCard({
     }
   }
 
+  const hasVisiblePhoto = !isLoadingPhotos && Boolean(resolvedMainImageUrl);
+
   return (
     <>
       <article className="bg-surface text-foreground">
-        {/* 1. Food & Store Photo Gallery Hero (Dark backing prevents white anti-aliasing corner bleed) */}
-        <div className="group relative aspect-[16/10] sm:aspect-[2/1] max-h-[340px] w-full overflow-hidden bg-zinc-900">
+        {/* 1. Food & Store Photo Gallery Hero (or clean Empty State when no verified photo exists) */}
+        <div
+          className={`group relative aspect-[16/10] sm:aspect-[2/1] max-h-[340px] w-full overflow-hidden ${
+            hasVisiblePhoto
+              ? "bg-zinc-900"
+              : "bg-surface-subtle border-b border-line/70"
+          }`}
+        >
           {isLoadingPhotos ? (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface-subtle text-muted">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -317,7 +324,7 @@ export function PlaceSpotlightCard({
                 가게 & 음식 사진 불러오는 중...
               </span>
             </div>
-          ) : (
+          ) : resolvedMainImageUrl ? (
             <div
               role="button"
               tabIndex={0}
@@ -345,14 +352,14 @@ export function PlaceSpotlightCard({
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/35" />
 
               {/* Left / Right Carousel Buttons */}
-              {photos.length > 1 && (
+              {visiblePhotos.length > 1 && (
                 <>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedPhotoIdx((idx) =>
-                        idx > 0 ? idx - 1 : photos.length - 1,
+                        idx > 0 ? idx - 1 : visiblePhotos.length - 1,
                       );
                     }}
                     className="absolute left-2.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm bg-black/55 text-white backdrop-blur-xs transition hover:bg-black/80"
@@ -365,7 +372,7 @@ export function PlaceSpotlightCard({
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedPhotoIdx((idx) =>
-                        idx < photos.length - 1 ? idx + 1 : 0,
+                        idx < visiblePhotos.length - 1 ? idx + 1 : 0,
                       );
                     }}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm bg-black/55 text-white backdrop-blur-xs transition hover:bg-black/80"
@@ -382,15 +389,34 @@ export function PlaceSpotlightCard({
                   <Maximize2 className="h-2.5 w-2.5" />
                   <span>사진 크게 보기</span>
                 </span>
-                {photos.length > 1 && (
+                {visiblePhotos.length > 1 && (
                   <span className="inline-flex items-center gap-1 rounded-xs bg-black/60 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-xs">
                     <ImageIcon className="h-3 w-3" />
                     <span>
-                      {selectedPhotoIdx + 1} / {photos.length}
+                      {safeSelectedIdx + 1} / {visiblePhotos.length}
                     </span>
                   </span>
                 )}
               </div>
+            </div>
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center px-6 pt-8 pb-4 text-center">
+              <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-sm border border-line/80 bg-surface text-muted shadow-2xs">
+                <ImageIcon className="h-4.5 w-4.5" />
+              </div>
+              <p className="text-xs sm:text-[13px] font-bold text-foreground">
+                사진을 찾을 수 없어요
+              </p>
+              <a
+                href={kakaoMapUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-3 py-1.5 text-[11px] font-bold text-foreground shadow-2xs transition hover:border-foreground/30 hover:bg-surface/80"
+              >
+                <KakaoSymbol />
+                <span>카카오맵에서 실제 사진 보기</span>
+                <ExternalLink className="h-3 w-3 text-muted" />
+              </a>
             </div>
           )}
 
@@ -431,9 +457,9 @@ export function PlaceSpotlightCard({
         </div>
 
         {/* 1.1 Photo Thumbnail Strip (aligned to equal left/right body edges) */}
-        {photos.length > 1 && (
+        {visiblePhotos.length > 1 && (
           <div className="flex gap-2 overflow-x-auto border-b border-line/70 px-5 py-2.5 sm:px-6">
-            {photos.map((photo, idx) => {
+            {visiblePhotos.map((photo, idx) => {
               const thumbSrc =
                 photo.thumbnailUrl && !failedUrls[photo.thumbnailUrl]
                   ? photo.thumbnailUrl
@@ -443,7 +469,7 @@ export function PlaceSpotlightCard({
                   key={`${photo.url}-${idx}`}
                   type="button"
                   onClick={() => setSelectedPhotoIdx(idx)}
-                  className={`relative h-11 w-15 shrink-0 cursor-pointer overflow-hidden transition-all ${selectedPhotoIdx === idx
+                  className={`relative h-11 w-15 shrink-0 cursor-pointer overflow-hidden transition-all ${safeSelectedIdx === idx
                       ? "ring-2 ring-primary opacity-100"
                       : "opacity-60 hover:opacity-100"
                     }`}
@@ -662,7 +688,7 @@ export function PlaceSpotlightCard({
       </article>
 
       {/* Fullscreen Uncropped Image Lightbox (Desktop & Mobile Swipe Support) */}
-      {isLightboxOpen && (
+      {isLightboxOpen && resolvedMainImageUrl && (
         <div
           role="dialog"
           aria-modal="true"
@@ -679,9 +705,9 @@ export function PlaceSpotlightCard({
               <p className="truncate text-sm font-extrabold text-white">
                 {place.name}
               </p>
-              {photos.length > 0 && (
+              {visiblePhotos.length > 0 && (
                 <p className="text-[11px] font-medium text-white/70">
-                  {selectedPhotoIdx + 1} / {photos.length}
+                  {safeSelectedIdx + 1} / {visiblePhotos.length}
                 </p>
               )}
             </div>
@@ -702,18 +728,18 @@ export function PlaceSpotlightCard({
               touchStartXRef.current = e.touches[0]?.clientX ?? null;
             }}
             onTouchEnd={(e) => {
-              if (touchStartXRef.current === null || photos.length <= 1) return;
+              if (touchStartXRef.current === null || visiblePhotos.length <= 1) return;
               const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
               const delta = endX - touchStartXRef.current;
               touchStartXRef.current = null;
               if (Math.abs(delta) >= 45) {
                 if (delta < 0) {
                   setSelectedPhotoIdx((idx) =>
-                    idx < photos.length - 1 ? idx + 1 : 0,
+                    idx < visiblePhotos.length - 1 ? idx + 1 : 0,
                   );
                 } else {
                   setSelectedPhotoIdx((idx) =>
-                    idx > 0 ? idx - 1 : photos.length - 1,
+                    idx > 0 ? idx - 1 : visiblePhotos.length - 1,
                   );
                 }
               }
@@ -722,7 +748,7 @@ export function PlaceSpotlightCard({
             <div className="relative h-full w-full">
               <Image
                 src={resolvedMainImageUrl}
-                alt={`${place.name} 전체 사진 ${selectedPhotoIdx + 1}`}
+                alt={`${place.name} 전체 사진 ${safeSelectedIdx + 1}`}
                 fill
                 unoptimized
                 referrerPolicy="no-referrer"
@@ -732,14 +758,14 @@ export function PlaceSpotlightCard({
               />
             </div>
 
-            {photos.length > 1 && (
+            {visiblePhotos.length > 1 && (
               <>
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedPhotoIdx((idx) =>
-                      idx > 0 ? idx - 1 : photos.length - 1,
+                      idx > 0 ? idx - 1 : visiblePhotos.length - 1,
                     );
                   }}
                   aria-label="이전 전체 사진"
@@ -752,7 +778,7 @@ export function PlaceSpotlightCard({
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedPhotoIdx((idx) =>
-                      idx < photos.length - 1 ? idx + 1 : 0,
+                      idx < visiblePhotos.length - 1 ? idx + 1 : 0,
                     );
                   }}
                   aria-label="다음 전체 사진"
@@ -765,32 +791,36 @@ export function PlaceSpotlightCard({
           </div>
 
           {/* Bottom Thumbnail Strip */}
-          {photos.length > 1 && (
+          {visiblePhotos.length > 1 && (
             <div
               className="flex items-center justify-center gap-2 overflow-x-auto px-4 py-3 sm:py-4"
               onClick={(e) => e.stopPropagation()}
             >
-              {photos.map((photo, idx) => (
-                <button
-                  key={`lb-${photo.url}-${idx}`}
-                  type="button"
-                  onClick={() => setSelectedPhotoIdx(idx)}
-                  className={`relative h-12 w-16 shrink-0 cursor-pointer overflow-hidden transition-all ${selectedPhotoIdx === idx
-                      ? "ring-2 ring-white opacity-100"
-                      : "opacity-50 hover:opacity-90"
-                    }`}
-                >
-                  <Image
-                    src={resolvePhotoUrl(photo)}
-                    alt={`전체 썸네일 ${idx + 1}`}
-                    fill
-                    unoptimized
-                    referrerPolicy="no-referrer"
-                    sizes="64px"
-                    className="object-cover"
-                  />
-                </button>
-              ))}
+              {visiblePhotos.map((photo, idx) => {
+                const lbThumbSrc = resolvePhotoUrl(photo);
+                if (!lbThumbSrc) return null;
+                return (
+                  <button
+                    key={`lb-${photo.url}-${idx}`}
+                    type="button"
+                    onClick={() => setSelectedPhotoIdx(idx)}
+                    className={`relative h-12 w-16 shrink-0 cursor-pointer overflow-hidden transition-all ${safeSelectedIdx === idx
+                        ? "ring-2 ring-white opacity-100"
+                        : "opacity-50 hover:opacity-90"
+                      }`}
+                  >
+                    <Image
+                      src={lbThumbSrc}
+                      alt={`전체 썸네일 ${idx + 1}`}
+                      fill
+                      unoptimized
+                      referrerPolicy="no-referrer"
+                      sizes="64px"
+                      className="object-cover"
+                    />
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

@@ -128,6 +128,9 @@ public class Place extends BaseTimeEntity {
 	@Column(name = "naver_checked_at")
 	private Instant naverCheckedAt;
 
+	@Column(name = "google_price_checked_at")
+	private Instant googlePriceCheckedAt;
+
 	@Builder
 	private Place(
 			ExternalPlaceProvider externalProvider,
@@ -268,6 +271,10 @@ public class Place extends BaseTimeEntity {
 			updated.addAll(this.hashtags);
 			this.hashtags = updated.size() > 6 ? new ArrayList<>(updated.subList(0, 6)) : updated;
 		}
+	}
+
+	public void markGooglePriceChecked(Instant checkedAt) {
+		this.googlePriceCheckedAt = checkedAt;
 	}
 
 	public void applyNaverQualityMetrics(

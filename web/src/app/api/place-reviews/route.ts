@@ -1,10 +1,12 @@
 import { cacheLife } from "next/cache";
 import { readServerSecret } from "@/shared/server/root-env";
 import {
+  buildPlaceNameSearchVariants,
   cleanPlaceName,
   extractPlaceArea,
   isSponsoredText,
   isStrictRelevantText,
+  resolveLocalDongs,
   stripHtmlAndEntities,
 } from "@/app/api/_shared/place-relevance";
 
@@ -59,12 +61,14 @@ function extractRuleHighlights(reviews: PlaceReviewItem[]): string[] {
   return matched;
 }
 
-async function getCachedPlaceReviews(
+async function getCachedPlaceReviewsV3(
   placeName: string,
   address: string,
   categoryGroup?: string,
   foodCategory?: string,
   subCategory?: string,
+  lat?: number,
+  lng?: number,
 ): Promise<{ reviews: PlaceReviewItem[]; highlights: string[] }> {
   "use cache";
   cacheLife("hours");
@@ -75,22 +79,35 @@ async function getCachedPlaceReviews(
     return { reviews: [], highlights: [] };
   }
 
+  const kakaoKey = readServerSecret(
+    "KAKAO_REST_API_KEY",
+    "KAKAO_CLIENT_ID",
+    "NEXT_PUBLIC_KAKAO_CLIENT_ID",
+  );
+  const extraDongs = await resolveLocalDongs(kakaoKey, lat, lng);
   const cleanName = cleanPlaceName(placeName);
-  const area = extractPlaceArea(address);
+  const nameVariants = buildPlaceNameSearchVariants(cleanName);
+  const area = extractPlaceArea(address, extraDongs);
+  const localArea = area.primaryDong || area.district;
   const hint = subCategory || foodCategory || (categoryGroup === "CAFE" ? "카페" : "");
-  const primaryQuery = area.district
-    ? `${area.district} ${cleanName} 후기`
-    : `${cleanName} 후기`;
-  const secondaryQuery =
-    hint && area.district
-      ? `${area.district} ${cleanName} ${hint} 후기`
-      : null;
+
+  const queries = Array.from(
+    new Set(
+      [
+        localArea ? `${localArea} ${cleanName} 후기` : `${cleanName} 후기`,
+        localArea ? `${localArea} ${cleanName}` : cleanName,
+        area.district && area.district !== localArea
+          ? `${area.district} ${cleanName} 후기`
+          : "",
+        hint && localArea && !cleanName.includes(hint)
+          ? `${localArea} ${cleanName} ${hint} 후기`
+          : "",
+        nameVariants[1] && localArea ? `${localArea} ${nameVariants[1]} 후기` : "",
+      ].filter(Boolean),
+    ),
+  ).slice(0, 3);
 
   try {
-    const queries = secondaryQuery
-      ? [primaryQuery, secondaryQuery]
-      : [primaryQuery];
-
     const responses = await Promise.all(
       queries.map(async (query) => {
         const params = new URLSearchParams({
@@ -135,6 +152,7 @@ async function getCachedPlaceReviews(
             categoryGroup,
             foodCategory,
             subCategory,
+            extraDongs,
           })
         ) {
           continue;
@@ -170,18 +188,24 @@ export async function GET(request: Request) {
   const category = searchParams.get("category")?.trim() || undefined;
   const foodCategory = searchParams.get("foodCategory")?.trim() || undefined;
   const subCategory = searchParams.get("subCategory")?.trim() || undefined;
+  const latRaw = searchParams.get("lat");
+  const lngRaw = searchParams.get("lng");
+  const lat = latRaw ? Number(latRaw) : undefined;
+  const lng = lngRaw ? Number(lngRaw) : undefined;
 
   if (!name) {
     return Response.json({ reviews: [], highlights: [] }, { status: 400 });
   }
 
   try {
-    const result = await getCachedPlaceReviews(
+    const result = await getCachedPlaceReviewsV3(
       name,
       address,
       category,
       foodCategory,
       subCategory,
+      Number.isFinite(lat) ? lat : undefined,
+      Number.isFinite(lng) ? lng : undefined,
     );
     return Response.json(result);
   } catch {

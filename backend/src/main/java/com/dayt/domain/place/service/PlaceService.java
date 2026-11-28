@@ -313,7 +313,10 @@ public class PlaceService {
 		List<Place> targets = places.stream()
 				.filter(p -> p.getId() != null
 						&& p.getAvgPricePerPerson() == null
+						&& p.getGooglePriceCheckedAt() == null
 						&& p.getCategoryGroup() != PlaceCategoryGroup.PARK
+						&& p.getEventStartDate() == null
+						&& p.getEventEndDate() == null
 						&& !cacheStore.isGooglePriceChecked(p.getId()))
 				.limit(12)
 				.toList();
@@ -343,14 +346,16 @@ public class PlaceService {
 				})
 				.toList();
 
+		Instant checkedAt = Instant.now();
 		for (LookupTask task : tasks) {
 			Optional<GooglePriceResult> priceOpt = task.future().join();
 			Place place = task.place();
 			cacheStore.markGooglePriceChecked(place.getId());
-			priceOpt.ifPresent(result -> {
-				place.applyVerifiedPrice(result.avgPricePerPerson(), result.rangeHashtag());
-				placeRepository.save(place);
-			});
+			place.markGooglePriceChecked(checkedAt);
+			priceOpt.ifPresent(result ->
+					place.applyVerifiedPrice(result.avgPricePerPerson(), result.rangeHashtag())
+			);
+			placeRepository.save(place);
 		}
 	}
 
