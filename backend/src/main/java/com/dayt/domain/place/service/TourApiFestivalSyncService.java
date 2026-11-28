@@ -4,6 +4,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
@@ -33,6 +35,7 @@ public class TourApiFestivalSyncService implements ApplicationRunner {
 
 	private static final String TOUR_API_FESTIVAL_URL = "https://apis.data.go.kr/B551011/KorService2/searchFestival2";
 	private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
+	private static final ZoneId SEOUL_ZONE = ZoneId.of("Asia/Seoul");
 
 	private final PlaceRepository placeRepository;
 	private final ObjectMapper objectMapper = new ObjectMapper();
@@ -52,7 +55,13 @@ public class TourApiFestivalSyncService implements ApplicationRunner {
 	}
 
 	@Override
+	@Transactional
 	public void run(ApplicationArguments args) {
+		int deleted = cleanupExpiredFestivals();
+		if (deleted > 0) {
+			log.info("[TourAPI Sync] Removed {} expired festival/event places on startup.", deleted);
+		}
+
 		if (!isConfigured()) {
 			log.info(
 					"[TourAPI Sync] TOUR_API_SERVICE_KEY is not configured or placeholder. Skipping startup festival sync.");
@@ -66,12 +75,29 @@ public class TourApiFestivalSyncService implements ApplicationRunner {
 			log.info(
 					"[TourAPI Sync] Festival places in DB are fewer than 20. Initiating automatic TourAPI KorService2 sync...");
 			try {
-				int synced = syncAllFestivals(2026);
+				int synced = syncAllFestivals(LocalDate.now(SEOUL_ZONE).getYear());
 				log.info("[TourAPI Sync] Completed startup TourAPI festival sync. Synced {} places.", synced);
 			} catch (Exception e) {
 				log.error("[TourAPI Sync] Startup festival sync encountered error: {}", e.getMessage(), e);
 			}
 		}
+	}
+
+	@Scheduled(cron = "0 10 0 * * *", zone = "Asia/Seoul")
+	@Transactional
+	public void scheduledCleanupAndSync() {
+		int deleted = cleanupExpiredFestivals();
+		if (deleted > 0) {
+			log.info("[TourAPI Sync] Daily scheduled cleanup removed {} expired festival/event places.", deleted);
+		}
+		if (isConfigured()) {
+			syncAllFestivals(LocalDate.now(SEOUL_ZONE).getYear());
+		}
+	}
+
+	@Transactional
+	public int cleanupExpiredFestivals() {
+		return placeRepository.deleteExpiredUnreferencedFestivals(LocalDate.now(SEOUL_ZONE));
 	}
 
 	@Transactional
@@ -169,10 +195,12 @@ public class TourApiFestivalSyncService implements ApplicationRunner {
 		}
 
 		// Also fix existing seed festivals that had visitkorea.or.kr home URL to
-		// official KakaoMap map pins
+		// official KakaoMap map pins, and remove any expired unreferenced festivals
 		updateExistingSeedFestivalUrls();
+		int deleted = cleanupExpiredFestivals();
 
-		log.info("[TourAPI Sync] Festival sync finished successfully. Total synced/updated: {}", totalSynced);
+		log.info("[TourAPI Sync] Festival sync finished successfully. Total synced/updated: {}, expired removed: {}",
+				totalSynced, deleted);
 		return totalSynced;
 	}
 
@@ -214,6 +242,11 @@ public class TourApiFestivalSyncService implements ApplicationRunner {
 				endDate = LocalDate.parse(eDateStr, DATE_FMT);
 			}
 		} catch (Exception ignored) {
+		}
+
+		// Skip storing already-ended festivals/events
+		if (endDate != null && endDate.isBefore(LocalDate.now(SEOUL_ZONE))) {
+			return false;
 		}
 
 		// Extract region keyword from address (e.g. "서울 송파구", "울산 남구", "경남 김해시")

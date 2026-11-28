@@ -69,7 +69,7 @@ const CATEGORY_MULTI_FILTERS: {
 }[] = [
     {
       code: "CAFE",
-      label: "감성 카페",
+      label: "카페",
       icon: Coffee,
       color: "#B45309",
       activeBorder: "border-amber-600",
@@ -77,7 +77,7 @@ const CATEGORY_MULTI_FILTERS: {
     },
     {
       code: "RESTAURANT",
-      label: "맛집 투어",
+      label: "음식점",
       icon: UtensilsCrossed,
       color: "#E11D48",
       activeBorder: "border-rose-600",
@@ -215,7 +215,7 @@ function formatBudgetBadge(
 }
 
 const CATEGORY_BADGE_LABELS: Record<PlaceCategoryGroup, string> = {
-  RESTAURANT: "식당",
+  RESTAURANT: "음식점",
   CAFE: "카페",
   EXHIBITION: "전시",
   ACTIVITY: "액티비티",
@@ -1010,7 +1010,7 @@ export function ExploreClientView() {
                   </div>
 
                   <span className="text-[10px] font-medium text-muted">
-                    ※ 맛집 투어 선택 시 적용
+                    ※ 음식점 선택 시 적용
                   </span>
                 </div>
 

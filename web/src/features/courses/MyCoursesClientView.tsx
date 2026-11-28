@@ -22,6 +22,7 @@ import { formatDurationKo } from "@/features/map/geo-utils";
 import { ApiError } from "@/shared/api/client";
 import type { CourseListItem } from "@/shared/api/types";
 import { openCourseGoogleMapsNavigation } from "./course-actions";
+import { formatDateThemeLabel } from "./course-theme-labels";
 import { deleteCourse, fetchMyCourses } from "./courses-api";
 
 function formatDatePlanDisplay(dateStr?: string | null) {
@@ -338,7 +339,7 @@ export function MyCoursesClientView() {
                             key={tag}
                             className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted border border-line/60"
                           >
-                            #{tag}
+                            #{formatDateThemeLabel(tag)}
                           </span>
                         ))}
                       </div>

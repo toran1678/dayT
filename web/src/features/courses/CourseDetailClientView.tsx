@@ -39,6 +39,7 @@ import type {
 } from "@/shared/api/types";
 import { CourseBuilderClientView } from "./CourseBuilderClientView";
 import { connectCourseCollabStomp } from "./collab-stomp-client";
+import { formatDateThemeLabel } from "./course-theme-labels";
 import {
   openCourseGoogleMapsNavigation,
   shareCoursePass,
@@ -58,8 +59,8 @@ interface CourseDetailClientViewProps {
 }
 
 const CATEGORY_LABELS: Record<PlaceCategoryGroup, string> = {
-  RESTAURANT: "식당·다이닝",
-  CAFE: "카페·디저트",
+  RESTAURANT: "음식점",
+  CAFE: "카페",
   EXHIBITION: "전시·문화",
   ACTIVITY: "공방·액티비티",
   PARK: "산책·공원",
@@ -507,7 +508,7 @@ export function CourseDetailClientView({
             )}
             {course.themeTags.map((theme) => (
               <span key={theme} className="text-xs font-medium text-muted">
-                #{theme}
+                #{formatDateThemeLabel(theme)}
               </span>
             ))}
           </div>

@@ -40,6 +40,7 @@ import type {
   FoodCategory,
 } from "@/shared/api/types";
 import { recommendCourse } from "./courses-api";
+import { formatDateThemeLabel } from "./course-theme-labels";
 import { LocationPinPickerModal } from "./LocationPinPickerModal";
 
 interface AiCourseRecommendModalProps {
@@ -598,7 +599,7 @@ export function AiCourseRecommendModal({
                         }`}
                     >
                       <ThemeIcon className="h-3.5 w-3.5 shrink-0" />
-                      <span>{theme}</span>
+                      <span>{formatDateThemeLabel(theme)}</span>
                     </button>
                   );
                 })}
@@ -638,7 +639,7 @@ export function AiCourseRecommendModal({
               </span>
               {!hasFoodTheme && (
                 <span className="text-[11px] font-medium text-muted">
-                  &apos;맛집 투어&apos; 또는 &apos;어디든&apos; 테마 선택 시 반영
+                  &apos;음식점&apos; 또는 &apos;어디든&apos; 테마 선택 시 반영
                 </span>
               )}
             </div>

@@ -31,20 +31,15 @@
 
 > _새로운 기능이나 단계(Phase) 구현에 착수할 때 에이전트가 아래 섹션을 현재 작업의 세부 설계(대상 파일, 구현 순서, 검증 방법)로 갱신합니다._
 
-- **현재 목표**: **맞춤 데이트 코스 추천 품질·다양성 고도화 (감성 카페 우선, 시간대별 카페 상한, 액티비티 중복 방지, 단일/소수 테마 보완)**
+- **현재 목표**: **카테고리/테마 UI 명칭 정리, 만료 행사·축제 자동 삭제, 코스 메이커 장소 상세 모달 및 담은 코스 즉시 반영 수정**
 - **세부 구현 내역**:
-  1. **수집 쿼리 보강 (`DefaultKakaoLocalClient.java`, `DefaultNaverBlogQualityClient.java`)**:
-     - `CAFE` 조회 시 `감성카페`·`디저트카페`·`카페` 키워드 병행 수집으로 로컬/테마 카페 후보 풀 확보
-     - `ACTIVITY` 조회 시 `공방`·`방탈출`·`보드게임`·`볼링`·`원데이클래스` 등으로 검색 다양화
-  2. **감성 카페 Soft Penalty & 액티비티 세부 버킷 분산 (`CourseService.java`, `course_generate_service.py`)**:
-     - 저가/테이크아웃 프랜차이즈(Tier 1)와 일반 대형 프랜차이즈(Tier 2)를 완전 배제하지 않고 감점/후순위 배치(로컬 카페 우선, 부족 시 차선책 유지)
-     - `ACTIVITY`를 세부 버킷(`볼링`, `방탈출`, `공방`, `보드게임`, `클라이밍`, `사진`, `오락`)으로 분류해 후보 풀과 최종 선택에서 동일 업종 중복 방지
-  3. **시간대별 카테고리 상한 & 단일 테마 보조 동선 보완 (`CourseService.java`, `course_generate_service.py`)**:
-     - `HALF_DAY`·`EVENING` 시간대 `CAFE` 최대 1곳·`RESTAURANT` 최대 1곳(`ALL_DAY` 최대 2곳) 상한 적용 (LLM 프롬프트 + `_assemble_preview` 후처리 가드 + Java/Python 폴백 일관 적용)
-     - 1개 테마만 선택한 경우(`ANYWHERE`/`FESTIVAL` 제외) 주 테마 스팟과 중복되지 않는 보조 동선(`CAFE`/`RESTAURANT`) 후보를 보완 수집해 완성도 높은 코스 구성 (`행사·축제`는 명시 선택 시에만 포함 유지)
-  4. **추천 모달 카피 정리 (`AiCourseRecommendModal.tsx`)**:
-     - 시간대 라벨(`반나절 (2~3곳)`, `종일 (4~5곳)`) 및 테마 선택 보조 안내 문구 정돈
-  5. **테스트 & 검증**:
-     - `ai-service` pytest(프랜차이즈 후순위, 반나절/저녁 카페 1곳 제한, 볼링 중복 방지, 단일 테마 보조 동선, 기존 엄격 테마 필터링 회귀 검증)
-     - `backend` Gradle 테스트(`DefaultNaverBlogQualityClientTest`, `CourseIntegrationTest` + 신규 단위/통합 검증)
-     - `web` `npm run typecheck` 및 `npm run lint` 통과 확인
+  1. **UI 라벨 일괄 변경 (`감성 카페` → `카페`, `맛집 투어` → `음식점`)**:
+     - API/DB 호환(`docs/api-spec.yaml`의 `DateTheme` 열거형 유지)은 보존하고, `ExploreClientView`, `AiCourseRecommendModal`, `CourseBuilderClientView`, `CourseDetailClientView`, `MyCoursesClientView`, `PlacePickerModal`, `CourseRouteMap`, `PlaceSpotlightCard`의 화면 표시 텍스트를 `카페`·`음식점`으로 통일
+  2. **기간 만료 공공데이터 행사·축제 DB 자동 삭제 (`PlaceRepository`, `TourApiFestivalSyncService`, `PlaceQueryRepository`, `DaytBackendApplication`)**:
+     - `event_end_date < today`인 `TOUR_API` / `축제·행사` 레코드 중 `course_places`에 참조되지 않은 만료 행사를 안전하게 일괄 삭제(`deleteExpiredUnreferencedFestivals`)
+     - 서버 기동 시(`ApplicationRunner`), 동기화 직후(이미 종료된 신규 데이터 스킵 포함), 매일 00:10 KST(`@Scheduled`)에 자동 정리
+  3. **코스 메이커 장소 상세 모달 연동 (`CourseBuilderClientView`)**:
+     - 코스 작성·수정 화면의 각 경유지 카드(제목/상세 버튼)에서 데이트 탐색 페이지와 동일한 `PlaceSpotlightCard` 상세 모달을 열어 사진·메뉴·가격·일정·카카오맵 링크 확인 및 코스 담기/제거 지원
+  4. **탐색 → 코스 메이커 담은 코스 즉시 동기화 수정 (`CourseBuilderClientView`)**:
+     - `hydratedDraftRef` + `queueMicrotask` 기반 단회성 하이드레이션을 제거하고 `useDraftPlaces()`(`useSyncExternalStore`) + 렌더 시점 서명 동기화로 전환해 새로고침 없이도 담은 코스가 즉시 반영되도록 수정
+  5. **검증**: `backend` Gradle 테스트(`PlaceIntegrationTest` 만료 행사 삭제 검증 포함), `web` `tsc --noEmit` 및 수정 파일 ESLint 통과 확인

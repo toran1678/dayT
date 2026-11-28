@@ -6,17 +6,16 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **맞춤 데이트 코스 추천 품질·다양성 고도화 완료 (감성 카페 우선, 시간대별 카페 상한, 액티비티 중복 방지, 단일 테마 보조 동선)**
+- **현재 단계**: **UI 카테고리 명칭 통일(`카페`·`음식점`), 만료 행사·축제 자동 삭제, 코스 메이커 장소 상세 모달 및 담은 코스 즉시 동기화 완료**
 - **현재 상태**: 
-  - `DefaultKakaoLocalClient.java` & `DefaultNaverBlogQualityClient.java`:
-    - `CAFE` 수집 시 `감성카페`·`디저트카페`·`카페` 키워드 병행 수집 및 네이버 `sort=comment` 결과 부족 시 일반 `카페` 폴백 병합 지원.
-    - `ACTIVITY` 수집 시 `공방`·`방탈출`·`보드게임`·`원데이클래스`·`볼링`으로 검색 다각화 및 `보드게임`·`클라이밍`·`사진관` 등의 카테고리 분류 정확도 보강.
-  - `CourseService.java` & `course_generate_service.py`:
-    - 2티어 프랜차이즈 카페 Soft Penalty(저가/테이크아웃 우선 후순위, 일반 대형 프랜차이즈 후순위, 로컬 카페 부족 시에만 차선책 유지) 적용.
-    - `HALF_DAY`·`EVENING` 시간대 `CAFE`·`RESTAURANT` 각 최대 1곳(`ALL_DAY` 최대 2곳) 상한 및 액티비티 세부 버킷(`BOWLING`, `ESCAPE`, `BOARD_GAME`, `WORKSHOP`, `CLIMBING`, `PHOTO`, `ARCADE`) 중복 금지 가드(프롬프트 + `_assemble_preview` 후처리 + 백엔드/AI 폴백 일관 적용).
-    - 단일 테마(1개 선택, `ANYWHERE`/`FESTIVAL` 제외) 추천 시 주 테마 중심 + 보조 식사/카페 동선 보완(`행사·축제`는 명시 선택 시에만 포함 유지).
-  - `AiCourseRecommendModal.tsx`:
-    - 시간대 라벨(`반나절 (2~3곳)`, `종일 (4~5곳)`) 및 단일 테마/카페 1곳 안내 문구 반영.
+  - `ExploreClientView.tsx`, `AiCourseRecommendModal.tsx`, `CourseBuilderClientView.tsx`, `CourseDetailClientView.tsx`, `MyCoursesClientView.tsx`, `PlacePickerModal.tsx`, `CourseRouteMap.tsx`, `PlaceSpotlightCard.tsx`, `course-theme-labels.ts`:
+    - API/DB 호환(`DateTheme` 열거형 `"감성 카페"`·`"맛집 투어"`)은 유지하면서 화면 노출 텍스트를 일괄 `카페`·`음식점`으로 통일.
+  - `PlaceRepository.java`, `TourApiFestivalSyncService.java`, `PlaceQueryRepository.java`, `DaytBackendApplication.java`:
+    - `course_places`에 참조되지 않은 만료 행사·축제(`event_end_date < today`)를 기동 시·동기화 시·매일 00:10 KST(`@Scheduled`) 자동 삭제하고, 이미 종료된 TourAPI 행사 신규 적재 방지.
+  - `CourseBuilderClientView.tsx` & `CourseRouteMap.tsx`:
+    - 코스 메이커(생성·수정) 경유지 장소명(`cursor-pointer` 호버 강조) 및 지도 하단 정보 바(`장소 정보`) 클릭 시 탐색 페이지와 동일한 `PlaceSpotlightCard` 상세 모달 오픈(`정보` 버튼 제거로 카드 UI 간소화).
+    - `useDraftPlaces()`(`useSyncExternalStore`) + 렌더 시점 서명 동기화로 데이트 탐색에서 담은 코스가 `/courses/new` 이동 즉시 새로고침 없이 반영되도록 수정.
+  - `README.md`: 최신 장소 수집·추천 다양성·만료 행사 삭제·탐색/코스 메이커 연동 아키텍처 반영.
 
 ---
 
@@ -61,6 +60,16 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (UI 명칭 통일 `카페`·`음식점` · 만료 행사·축제 자동 삭제 · 코스 메이커 상세 모달 & 담은 코스 즉시 반영)
+- **UI 카테고리/테마 표시 명칭 통일 (`course-theme-labels.ts`, `ExploreClientView.tsx`, `AiCourseRecommendModal.tsx`, `CourseBuilderClientView.tsx`, `CourseDetailClientView.tsx`, `MyCoursesClientView.tsx`, `PlacePickerModal.tsx`, `CourseRouteMap.tsx`, `PlaceSpotlightCard.tsx`)**:
+  - API 열거형(`감성 카페`, `맛집 투어`)과 기존 DB 데이터 호환성을 유지하면서 화면 표시 라벨을 `카페`, `음식점`으로 일괄 변경.
+- **기간 만료 공공데이터 행사·축제 DB 자동 삭제 (`PlaceRepository.java`, `TourApiFestivalSyncService.java`, `PlaceQueryRepository.java`, `DaytBackendApplication.java`, `PlaceIntegrationTest.java`)**:
+  - `event_end_date < today`이고 `course_places`에 참조되지 않은 만료 행사·축제를 서버 기동 시·동기화 시·매일 00:10 KST 스케줄(`@EnableScheduling`)로 자동 삭제하고, 종료된 TourAPI 행사는 저장 스킵 처리.
+- **코스 메이커 장소 상세 모달 & 담은 코스 즉시 동기화 (`CourseBuilderClientView.tsx`, `CourseRouteMap.tsx`, `README.md`)**:
+  - 코스 작성·수정 화면의 경유지 장소명(`cursor-pointer` 호버 강조) 및 지도 하단 바(`장소 정보`)에서 `PlaceSpotlightCard` 상세 모달을 열어 사진·메뉴·가격·일정 확인 및 코스 추가/제거 지원.
+  - `useDraftPlaces()` 기반 렌더 시점 서명 동기화로 교체해 탐색 페이지에서 담은 장소가 `코스 완성` / `코스 메이커로 이동` 클릭 시 새로고침 없이 즉시 표시되도록 수정하고, `README.md` 아키텍처 설명 최신화.
+  - `backend` Gradle 테스트(`CourseIntegrationTest`, `DefaultNaverBlogQualityClientTest`, `PlaceIntegrationTest` 만료 행사 삭제 테스트 포함) `BUILD SUCCESSFUL`, `web` `tsc --noEmit` 및 `CourseBuilderClientView.tsx` ESLint 0 error 통과 확인.
 
 ### 2026-11-29 (맞춤 데이트 코스 추천 다양성·감성 카페 우선·시간대별 상한 고도화)
 - **수집 다각화 (`DefaultKakaoLocalClient.java`, `DefaultNaverBlogQualityClient.java`)**:

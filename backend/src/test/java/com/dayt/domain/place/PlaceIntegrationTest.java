@@ -1,7 +1,14 @@
 package com.dayt.domain.place;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
 
+import com.dayt.domain.place.entity.ExternalPlaceProvider;
+import com.dayt.domain.place.entity.Place;
+import com.dayt.domain.place.entity.PlaceCategoryGroup;
+import com.dayt.domain.place.repository.PlaceRepository;
+import com.dayt.domain.place.service.TourApiFestivalSyncService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +43,12 @@ class PlaceIntegrationTest {
 
 	@Autowired
 	private StringRedisTemplate redisTemplate;
+
+	@Autowired
+	private PlaceRepository placeRepository;
+
+	@Autowired
+	private TourApiFestivalSyncService tourApiFestivalSyncService;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private MockMvc mockMvc;
@@ -138,6 +151,58 @@ class PlaceIntegrationTest {
 						.param("radiusMeters", "50"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+	}
+
+	@Test
+	@DisplayName("[F-07+] 기간이 지난 공공데이터 행사·축제는 자동 정리 시 DB에서 삭제되고 진행 중인 행사는 유지된다")
+	void cleanupExpiredFestivalsRemovesPastEventsOnly() {
+		LocalDate today = LocalDate.now();
+		Place expiredFestival = Place.builder()
+				.externalProvider(ExternalPlaceProvider.TOUR_API)
+				.externalPlaceId("tour_expired_999")
+				.name("종료된 테스트 축제")
+				.categoryGroup(PlaceCategoryGroup.EXHIBITION)
+				.subCategory("축제·행사")
+				.address("서울 성동구 성수동2가 1")
+				.regionKeyword("성수동")
+				.latitude(37.5445)
+				.longitude(127.0559)
+				.avgPricePerPerson(0)
+				.isIndoor(false)
+				.hashtags(List.of("#축제"))
+				.recommendedMenus(List.of())
+				.eventStartDate(today.minusDays(10))
+				.eventEndDate(today.minusDays(1))
+				.build();
+
+		Place activeFestival = Place.builder()
+				.externalProvider(ExternalPlaceProvider.TOUR_API)
+				.externalPlaceId("tour_active_999")
+				.name("진행 중인 테스트 축제")
+				.categoryGroup(PlaceCategoryGroup.EXHIBITION)
+				.subCategory("축제·행사")
+				.address("서울 성동구 성수동2가 2")
+				.regionKeyword("성수동")
+				.latitude(37.5446)
+				.longitude(127.0560)
+				.avgPricePerPerson(0)
+				.isIndoor(false)
+				.hashtags(List.of("#축제"))
+				.recommendedMenus(List.of())
+				.eventStartDate(today.minusDays(1))
+				.eventEndDate(today.plusDays(5))
+				.build();
+
+		placeRepository.saveAndFlush(expiredFestival);
+		placeRepository.saveAndFlush(activeFestival);
+
+		int deleted = tourApiFestivalSyncService.cleanupExpiredFestivals();
+		assertThat(deleted).isGreaterThanOrEqualTo(1);
+
+		assertThat(placeRepository.findByExternalProviderAndExternalPlaceId(
+				ExternalPlaceProvider.TOUR_API, "tour_expired_999")).isEmpty();
+		assertThat(placeRepository.findByExternalProviderAndExternalPlaceId(
+				ExternalPlaceProvider.TOUR_API, "tour_active_999")).isPresent();
 	}
 }
 

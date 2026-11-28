@@ -39,11 +39,13 @@ import {
 } from "@/features/map/geo-utils";
 import {
   clearDraftPlaces,
-  readDraftPlaces,
+  useDraftPlaces,
   writeDraftPlaces,
 } from "@/features/places/draft-course-storage";
+import { PlaceSpotlightCard } from "@/features/places/PlaceSpotlightCard";
 import { searchPlacesApi } from "@/features/places/places-api";
 import { ApiError } from "@/shared/api/client";
+import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import type {
   CourseDetail,
   CourseRecommendationPreview,
@@ -59,6 +61,7 @@ import {
   connectCourseCollabStomp,
   type CollabStompHandle,
 } from "./collab-stomp-client";
+import { formatDateThemeLabel } from "./course-theme-labels";
 import { createCourse, updateCourse } from "./courses-api";
 import { PlacePickerModal } from "./PlacePickerModal";
 
@@ -108,8 +111,8 @@ const TIME_SLOTS: { code: DateTimeSlot; label: string; defaultClock: string }[] 
   ];
 
 const CATEGORY_LABELS: Record<PlaceCategoryGroup, string> = {
-  RESTAURANT: "식당·다이닝",
-  CAFE: "카페·디저트",
+  RESTAURANT: "음식점",
+  CAFE: "카페",
   EXHIBITION: "전시·문화",
   ACTIVITY: "공방·액티비티",
   PARK: "산책·공원",
@@ -176,20 +179,6 @@ function recalculateStopTransfers(
       travelMinutesToNext: walk.walkingMinutes,
     };
   });
-}
-
-function mapPlacesToEditableStops(places: PlaceDetail[]): EditableCourseStop[] {
-  const mapped: EditableCourseStop[] = places.map((place, idx) => ({
-    uid: `${place.id}-${idx}`,
-    place,
-    estimatedCost:
-      place.avgPricePerPerson !== null ? place.avgPricePerPerson * 2 : 0,
-    stayMinutes: defaultStayMinutesForCategory(place.categoryGroup),
-    travelMinutesToNext: 0,
-    walkingMetersToNext: 0,
-    memo: "",
-  }));
-  return recalculateStopTransfers(mapped);
 }
 
 function buildInitialStops(initialCourse?: CourseDetail): EditableCourseStop[] {
@@ -272,26 +261,43 @@ export function CourseBuilderClientView({
     Boolean(initialCourse?.coupleId),
   );
 
+  const draftPlaces = useDraftPlaces();
   const [stops, setStops] = useState<EditableCourseStop[]>(() =>
     buildInitialStops(initialCourse),
   );
-  const hydratedDraftRef = useRef(false);
+  const [syncedDraftSig, setSyncedDraftSig] = useState<string>("");
+  const [hasSavedNewCourse, setHasSavedNewCourse] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (isEditMode || hydratedDraftRef.current) {
-      return;
-    }
-    hydratedDraftRef.current = true;
-    const drafts = readDraftPlaces();
-    if (drafts.length > 0) {
-      queueMicrotask(() => {
-        setStops((prev) =>
-          prev.length === 0 ? mapPlacesToEditableStops(drafts) : prev,
-        );
+  const draftSignature = isEditMode
+    ? ""
+    : draftPlaces.map((p) => p.id).join(",");
+
+  if (!isEditMode && !hasSavedNewCourse && draftSignature !== syncedDraftSig) {
+    setSyncedDraftSig(draftSignature);
+    setStops((prev) => {
+      const prevById = new Map(prev.map((s) => [s.place.id, s]));
+      const next = draftPlaces.map((place, idx) => {
+        const existing = prevById.get(place.id);
+        if (existing) {
+          return existing;
+        }
+        return {
+          uid: `${place.id}-${idx}`,
+          place,
+          estimatedCost:
+            place.avgPricePerPerson !== null ? place.avgPricePerPerson * 2 : 0,
+          stayMinutes: defaultStayMinutesForCategory(place.categoryGroup),
+          travelMinutesToNext: 0,
+          walkingMetersToNext: 0,
+          memo: "",
+        };
       });
-    }
-  }, [isEditMode]);
+      return recalculateStopTransfers(next);
+    });
+  }
   const [focusedOrder, setFocusedOrder] = useState<number | null>(null);
+  const [spotlightPlace, setSpotlightPlace] = useState<PlaceDetail | null>(null);
+  useModalScrollLock(Boolean(spotlightPlace));
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState<boolean>(
     () => !isEditMode && searchParams.get("ai") === "1",
@@ -416,13 +422,13 @@ export function CourseBuilderClientView({
   ]);
 
   function syncStops(updater: (prev: EditableCourseStop[]) => EditableCourseStop[]) {
-    setStops((prev) => {
-      const updated = recalculateStopTransfers(updater(prev));
-      if (!isEditMode) {
-        writeDraftPlaces(updated.map((s) => s.place));
-      }
-      return updated;
-    });
+    const updated = recalculateStopTransfers(updater(stops));
+    setStops(updated);
+    if (!isEditMode) {
+      const nextPlaces = updated.map((s) => s.place);
+      setSyncedDraftSig(nextPlaces.map((p) => p.id).join(","));
+      writeDraftPlaces(nextPlaces);
+    }
   }
 
   function handleToggleTheme(theme: DateTheme) {
@@ -588,7 +594,9 @@ export function CourseBuilderClientView({
     const calculated = recalculateStopTransfers(aiStops);
     setStops(calculated);
     if (!isEditMode) {
-      writeDraftPlaces(calculated.map((s) => s.place));
+      const nextPlaces = calculated.map((s) => s.place);
+      setSyncedDraftSig(nextPlaces.map((p) => p.id).join(","));
+      writeDraftPlaces(nextPlaces);
     }
     setFocusedOrder(1);
     setErrorMessage(null);
@@ -625,6 +633,7 @@ export function CourseBuilderClientView({
     };
 
     const saved = await createCourse(authenticatedFetch, payload);
+    setHasSavedNewCourse(true);
     clearDraftPlaces();
     setIsAiModalOpen(false);
     router.push(`/courses/${saved.id}`);
@@ -678,6 +687,7 @@ export function CourseBuilderClientView({
           : await createCourse(authenticatedFetch, payload);
 
       if (!isEditMode) {
+        setHasSavedNewCourse(true);
         clearDraftPlaces();
       }
       if (onSaved) {
@@ -898,7 +908,7 @@ export function CourseBuilderClientView({
                         : "border-line bg-surface-subtle text-muted hover:border-primary/40 hover:text-foreground"
                     }`}
                   >
-                    <span>#{theme}</span>
+                    <span>#{formatDateThemeLabel(theme)}</span>
                   </button>
                 );
               })}
@@ -1164,9 +1174,17 @@ export function CourseBuilderClientView({
                             </div>
                           </div>
 
-                          <h3 className="mt-2 text-base font-extrabold text-foreground">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSpotlightPlace(step.place);
+                            }}
+                            title="장소 상세 정보 보기"
+                            className="mt-2 block cursor-pointer text-left text-base font-extrabold text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                          >
                             {step.place.name}
-                          </h3>
+                          </button>
                           <p className="text-xs text-muted">
                             {step.place.address}
                           </p>
@@ -1411,6 +1429,12 @@ export function CourseBuilderClientView({
               connectRoute={true}
               activeOrder={focusedOrder}
               onSelectStop={(stop) => setFocusedOrder(stop.order)}
+              onOpenStopDetail={(stop) => {
+                const matched = stops.find((s) => s.place.id === stop.id);
+                if (matched) {
+                  setSpotlightPlace(matched.place);
+                }
+              }}
               onAddPlaceToCourse={(stop) => {
                 const target: PlaceDetail = {
                   id: stop.id,
@@ -1538,6 +1562,37 @@ export function CourseBuilderClientView({
           onSaveDirectly={handleSaveAiDirectly}
           onClose={() => setIsAiModalOpen(false)}
         />
+      )}
+
+      {spotlightPlace && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs animate-in fade-in duration-150 sm:p-5"
+          onClick={() => setSpotlightPlace(null)}
+        >
+          <div
+            className="relative max-h-[92vh] w-full max-w-lg overflow-hidden rounded-lg border border-line bg-surface shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="max-h-[92vh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+              <PlaceSpotlightCard
+                place={spotlightPlace}
+                isSelectedInDraft={existingPlaceIds.has(spotlightPlace.id)}
+                onToggleDraft={(place) => {
+                  const target = stops.find((s) => s.place.id === place.id);
+                  if (target) {
+                    handleRemoveStop(target.uid);
+                    setSpotlightPlace(null);
+                  } else {
+                    handleAddPlace(place);
+                  }
+                }}
+                onClose={() => setSpotlightPlace(null)}
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

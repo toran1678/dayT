@@ -20,8 +20,8 @@ import type { PlaceCategoryGroup, PlaceDetail } from "@/shared/api/types";
 import type { PlacePhotoItem } from "@/app/api/place-photos/route";
 
 const CATEGORY_KO_LABELS: Record<PlaceCategoryGroup, string> = {
-  RESTAURANT: "식당 · 다이닝",
-  CAFE: "로스터리 · 카페",
+  RESTAURANT: "음식점",
+  CAFE: "카페",
   EXHIBITION: "전시 · 문화",
   ACTIVITY: "공방 · 액티비티",
   PARK: "공원 · 산책",

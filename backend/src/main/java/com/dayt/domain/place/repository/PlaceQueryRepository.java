@@ -150,6 +150,9 @@ public class PlaceQueryRepository {
 			sql.append(" AND p.event_start_date <= :targetDate AND p.event_end_date >= :targetDate");
 			params.put("targetDate", targetDate);
 		}
+		else {
+			sql.append(" AND (p.event_end_date IS NULL OR p.event_end_date >= CURRENT_DATE)");
+		}
 
 		boolean hasCoordinates = lat != null && lon != null;
 		if (hasCoordinates) {

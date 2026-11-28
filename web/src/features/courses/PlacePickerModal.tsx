@@ -15,7 +15,7 @@ interface PlacePickerModalProps {
 
 const CATEGORY_TABS: { code: PlaceCategoryGroup | "ALL"; label: string }[] = [
   { code: "ALL", label: "전체" },
-  { code: "RESTAURANT", label: "식당" },
+  { code: "RESTAURANT", label: "음식점" },
   { code: "CAFE", label: "카페" },
   { code: "EXHIBITION", label: "전시" },
   { code: "ACTIVITY", label: "액티비티" },

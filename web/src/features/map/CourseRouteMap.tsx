@@ -106,6 +106,7 @@ interface CourseRouteMapProps {
   activeOrder?: number | null;
   selectedStopId?: number | null;
   onSelectStop?: (stop: RouteMapStop) => void;
+  onOpenStopDetail?: (stop: RouteMapStop) => void;
   searchAnchor?: { latitude: number; longitude: number } | null;
   onSearchInArea?: (area: MapAreaSearchRequest) => void;
   isSearchingArea?: boolean;
@@ -133,7 +134,11 @@ export function getStopCategoryVisual(
   if (categoryGroup === "CAFE" || categoryLabel.includes("카페")) {
     return { icon: Coffee, color: "#B45309", bg: "bg-amber-600" };
   }
-  if (categoryGroup === "RESTAURANT" || categoryLabel.includes("식당")) {
+  if (
+    categoryGroup === "RESTAURANT" ||
+    categoryLabel.includes("식당") ||
+    categoryLabel.includes("음식점")
+  ) {
     return { icon: UtensilsCrossed, color: "#E11D48", bg: "bg-rose-600" };
   }
   if (categoryGroup === "ACTIVITY" || categoryLabel.includes("액티비티")) {
@@ -170,7 +175,11 @@ function buildCategoryMarkerSvgUrl(
     iconPath = `<path d="M11 20L18 13L20 15L13 22L11 20ZM17 9L18 6L21 7L20 10L17 9ZM10 14L9 11L6 12L7 15L10 14ZM9 17L6 20L7 21L10 18L9 17Z" fill="#FFFFFF"/><circle cx="21" cy="9" r="1.3" fill="#FFFFFF"/><circle cx="15" cy="6" r="1.3" fill="#FFFFFF"/><circle cx="22" cy="17" r="1.3" fill="#FFFFFF"/>`;
   } else if (categoryGroup === "CAFE" || categoryLabel.includes("카페")) {
     iconPath = `<path d="M12 11V18C12 19.1 12.9 20 14 20H18C19.1 20 20 19.1 20 18V11H12ZM20 13H22C22.6 13 23 13.4 23 14V16C23 16.6 22.6 17 22 17H20V13ZM11 22H21V23H11V22Z" fill="#FFFFFF"/>`;
-  } else if (categoryGroup === "RESTAURANT" || categoryLabel.includes("식당")) {
+  } else if (
+    categoryGroup === "RESTAURANT" ||
+    categoryLabel.includes("식당") ||
+    categoryLabel.includes("음식점")
+  ) {
     iconPath = `<path d="M13 10V14C13 14.8 13.5 15.4 14.2 15.8V22H15.8V15.8C16.5 15.4 17 14.8 17 14V10H16V13H15V10H14V13H13V10ZM19 10C18.2 10 17.6 10.9 17.6 12.2V15H18.8V22H20.2V10H19Z" fill="#FFFFFF"/>`;
   } else if (
     categoryGroup === "PARK" ||
@@ -320,6 +329,7 @@ export function CourseRouteMap({
   activeOrder = null,
   selectedStopId: externalSelectedStopId = null,
   onSelectStop,
+  onOpenStopDetail,
   searchAnchor = null,
   onSearchInArea,
   isSearchingArea = false,
@@ -3005,17 +3015,28 @@ export function CourseRouteMap({
                 {activeStop.address}
               </p>
             </div>
-            {activeStop.placeUrl && (
-              <a
-                href={activeStop.placeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white"
-              >
-                <span>상세</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onOpenStopDetail && (
+                <button
+                  type="button"
+                  onClick={() => onOpenStopDetail(activeStop)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white"
+                >
+                  <span>장소 정보</span>
+                </button>
+              )}
+              {activeStop.placeUrl && (
+                <a
+                  href={activeStop.placeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary hover:text-white"
+                >
+                  <span>상세</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
           </div>
         )}
 
