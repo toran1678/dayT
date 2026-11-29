@@ -54,7 +54,7 @@ export function DiariesClientView() {
   const [filterMode, setFilterMode] = useState<DiaryFilterMode>("ALL");
 
   const [editingDiary, setEditingDiary] = useState<DiaryDetail | null>(null);
-  const [dateAt, setDateAt] = useState<string>(() => getTodayIso());
+  const [dateAt, setDateAt] = useState<string>("");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
@@ -174,7 +174,7 @@ export function DiariesClientView() {
     setErrorMessage(null);
 
     const payload: DiaryUpsertRequest = {
-      dateAt,
+      dateAt: dateAt || getTodayIso(),
       title: title.trim(),
       content: content.trim(),
       courseId: selectedCourseId ? Number(selectedCourseId) : null,
