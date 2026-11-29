@@ -88,7 +88,7 @@ cd ai-service
 
 # (최초 1회) 가상환경 생성 및 패키지 설치
 python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
 # 서버 실행 방법 A — 루트 ../.env의 AI_SERVER_PORT 자동 적용 (권장)
 .\.venv\Scripts\python.exe -m app.main

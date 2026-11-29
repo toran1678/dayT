@@ -20,7 +20,6 @@ import {
   Flame,
   MapPin,
   Palette,
-  PartyPopper,
   Pizza,
   RotateCcw,
   Sandwich,
@@ -28,13 +27,11 @@ import {
   Soup,
   Ticket,
   Trash2,
-  Trees,
   UtensilsCrossed,
   Wallet,
   X,
 } from "lucide-react";
 import { ApiError } from "@/shared/api/client";
-import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import type {
   FoodCategory,
   PlaceCategoryGroup,
@@ -48,7 +45,8 @@ import {
 } from "@/features/map/CourseRouteMap";
 import { requestUserLocation } from "@/features/map/geolocation";
 import { useDraftPlaces, writeDraftPlaces } from "./draft-course-storage";
-import { PlaceSpotlightCard } from "./PlaceSpotlightCard";
+import { buildPlaceDetailFromMapStop } from "./place-map-adapter";
+import { PlaceSpotlightModal } from "./PlaceSpotlightModal";
 import { searchPlacesApi, suggestRegionsApi } from "./places-api";
 import { RegionSuggestDropdown } from "./RegionSuggestDropdown";
 import {
@@ -57,7 +55,7 @@ import {
 } from "./useRegionSuggestions";
 
 // Multi-selectable date spot categories with dedicated Lucide SVG icons and fixed 1px border geometry
-export type ExploreCategoryCode = PlaceCategoryGroup | "FESTIVAL";
+export type ExploreCategoryCode = Exclude<PlaceCategoryGroup, "PARK" | "ETC">;
 
 const CATEGORY_MULTI_FILTERS: {
   code: ExploreCategoryCode;
@@ -98,22 +96,6 @@ const CATEGORY_MULTI_FILTERS: {
       color: "#9333EA",
       activeBorder: "border-purple-600",
       activeBg: "bg-purple-600",
-    },
-    {
-      code: "PARK",
-      label: "산책·야외",
-      icon: Trees,
-      color: "#059669",
-      activeBorder: "border-emerald-600",
-      activeBg: "bg-emerald-600",
-    },
-    {
-      code: "FESTIVAL",
-      label: "행사·축제",
-      icon: PartyPopper,
-      color: "#DB2777",
-      activeBorder: "border-pink-600",
-      activeBg: "bg-pink-600",
     },
   ];
 
@@ -275,9 +257,9 @@ const CATEGORY_BADGE_LABELS: Record<PlaceCategoryGroup, string> = {
 };
 
 export function ExploreClientView() {
-  // Input field starts empty as requested by user, while default search region is "성수역"
+  // Input field starts empty while default search region is "서울역"
   const [keywordInput, setKeywordInput] = useState("");
-  const [appliedKeyword, setAppliedKeyword] = useState("성수역");
+  const [appliedKeyword, setAppliedKeyword] = useState("서울역");
   const [appliedCoords, setAppliedCoords] = useState<{
     latitude: number;
     longitude: number;
@@ -317,7 +299,7 @@ export function ExploreClientView() {
     useRegionSuggestions({
       query: keywordInput,
       isOpen: isSearchHintOpen,
-      emptyFallbackQuery: "성수역",
+      emptyFallbackQuery: "서울역",
     });
 
   const [mapPreviewMode, setMapPreviewMode] = useState<"places" | "draft">(
@@ -359,8 +341,9 @@ export function ExploreClientView() {
 
   // Spotlight active selected spot & modal window state
   const [selectedPlaceId, setSelectedPlaceId] = useState<number | null>(null);
+  const [customSpotlightPlace, setCustomSpotlightPlace] =
+    useState<PlaceDetail | null>(null);
   const [isSpotlightModalOpen, setIsSpotlightModalOpen] = useState(false);
-  useModalScrollLock(isSpotlightModalOpen);
 
   // Draft Course Cart (Hydration-Safe)
   const draftPlaces = useDraftPlaces();
@@ -397,20 +380,8 @@ export function ExploreClientView() {
 
     async function loadPlaces() {
       try {
-        const hasFestivalOnly =
-          selectedCategories.length === 1 && selectedCategories[0] === "FESTIVAL";
-        const standardCats = selectedCategories.filter(
-          (c): c is PlaceCategoryGroup => c !== "FESTIVAL",
-        );
-
         const categoryTargets: (PlaceCategoryGroup | undefined)[] =
-          hasFestivalOnly
-            ? appliedCoords
-              ? []
-              : [undefined]
-            : standardCats.length > 0
-              ? standardCats
-              : [undefined];
+          selectedCategories.length > 0 ? selectedCategories : [undefined];
 
         const anchors: {
           keyword?: string;
@@ -457,19 +428,17 @@ export function ExploreClientView() {
             },
           );
         } else {
-          const effectiveRadiusMeters = selectedCategories.includes("FESTIVAL")
-            ? Math.max(radiusMeters, 10000)
-            : radiusMeters;
           anchors.push({
             keyword: appliedCoords ? undefined : appliedKeyword,
             latitude: appliedCoords?.latitude,
             longitude: appliedCoords?.longitude,
-            radiusMeters: effectiveRadiusMeters,
+            radiusMeters,
           });
         }
 
         const queryPromises: Promise<PlaceDetail[]>[] = [];
-        const pagesPerQuery = anchors.length > 1 ? 1 : standardCats.length > 1 ? 2 : 3;
+        const pagesPerQuery =
+          anchors.length > 1 ? 1 : selectedCategories.length > 1 ? 2 : 3;
         for (const anchor of anchors) {
           for (const cat of categoryTargets) {
             queryPromises.push(
@@ -515,23 +484,22 @@ export function ExploreClientView() {
             );
           }
 
-          // 1. Filter by major categories / festival
-          if (selectedCategories.length > 0) {
-            const hasFestival = selectedCategories.includes("FESTIVAL");
+          // 1. Filter by major categories ("전체" = all 4 active filter categories; parks/festivals are controlled via map layer toggles)
+          const activeCategories: ExploreCategoryCode[] =
+            selectedCategories.length > 0
+              ? selectedCategories
+              : CATEGORY_MULTI_FILTERS.map((c) => c.code);
 
-            filtered = filtered.filter((p) => {
-              const isFestivalSpot = Boolean(
-                (p.eventStartDate && p.eventEndDate && p.eventEndDate >= todayStr) ||
-                  p.subCategory === "축제·행사",
-              );
-              const matchFestival = hasFestival && isFestivalSpot;
-              const matchStandard =
-                !isFestivalSpot &&
-                standardCats.length > 0 &&
-                standardCats.includes(p.categoryGroup);
-              return matchFestival || matchStandard;
-            });
-          }
+          filtered = filtered.filter((p) => {
+            const isFestivalSpot = Boolean(
+              (p.eventStartDate && p.eventEndDate && p.eventEndDate >= todayStr) ||
+                p.subCategory === "축제·행사",
+            );
+            return (
+              !isFestivalSpot &&
+              activeCategories.includes(p.categoryGroup as ExploreCategoryCode)
+            );
+          });
 
           // 2. Filter by food categories if specified
           if (selectedFoodCategories.length > 0) {
@@ -624,7 +592,7 @@ export function ExploreClientView() {
     e.preventDefault();
     hasManualSearchRef.current = true;
     setIsSearchHintOpen(false);
-    const nextKw = keywordInput.trim() || appliedKeyword || "성수역";
+    const nextKw = keywordInput.trim() || appliedKeyword || "서울역";
     setIsLoadingPlaces(true);
     setSearchError(null);
     setResolvedKeywordAnchor(null);
@@ -795,22 +763,7 @@ export function ExploreClientView() {
     ? appliedCoords.label
     : appliedKeyword;
 
-  // Merge visible viewport festivals when festival filter is active
-  const displayedPlaces = useMemo(() => {
-    if (
-      !selectedCategories.includes("FESTIVAL") ||
-      visibleMapFestivals.length === 0
-    ) {
-      return places;
-    }
-    const existingIds = new Set(places.map((p) => p.id));
-    const extraFestivals = visibleMapFestivals.filter((fest) => {
-      if (existingIds.has(fest.id)) return false;
-      if (indoorOnly && !fest.isIndoor) return false;
-      return true;
-    });
-    return [...places, ...extraFestivals];
-  }, [places, selectedCategories, visibleMapFestivals, indoorOnly]);
+  const displayedPlaces = places;
 
   // Preserve drafted places on map across area searches, appending new area candidates
   const mapStops = useMemo<RouteMapStop[]>(() => {
@@ -879,6 +832,9 @@ export function ExploreClientView() {
   // Active spotlight spot object for modal window
   const activeSpotlightPlace = useMemo(() => {
     if (selectedPlaceId !== null) {
+      if (customSpotlightPlace && customSpotlightPlace.id === selectedPlaceId) {
+        return customSpotlightPlace;
+      }
       const found =
         displayedPlaces.find((p) => p.id === selectedPlaceId) ??
         draftPlaces.find((p) => p.id === selectedPlaceId) ??
@@ -888,7 +844,23 @@ export function ExploreClientView() {
     return (
       displayedPlaces[0] ?? draftPlaces[0] ?? visibleMapFestivals[0] ?? null
     );
-  }, [selectedPlaceId, displayedPlaces, draftPlaces, visibleMapFestivals]);
+  }, [
+    selectedPlaceId,
+    customSpotlightPlace,
+    displayedPlaces,
+    draftPlaces,
+    visibleMapFestivals,
+  ]);
+
+  function handleOpenStopSpotlight(stop: RouteMapStop) {
+    const found =
+      displayedPlaces.find((p) => p.id === stop.id) ??
+      draftPlaces.find((p) => p.id === stop.id) ??
+      visibleMapFestivals.find((p) => p.id === stop.id);
+    setCustomSpotlightPlace(found ? null : buildPlaceDetailFromMapStop(stop));
+    setSelectedPlaceId(stop.id);
+    setIsSpotlightModalOpen(true);
+  }
 
   const activeSpotlightOrder = useMemo(() => {
     if (!activeSpotlightPlace) return undefined;
@@ -899,12 +871,14 @@ export function ExploreClientView() {
   return (
     <div className="h-full space-y-5">
       {/* Editorial Page Top Header */}
-      <header className="pt-1">
-        <div className="flex items-center gap-2 text-xs font-bold tracking-widest text-primary uppercase">
+      <header>
+        <div className="flex items-center gap-2">
           <span className="h-0.5 w-5 bg-primary" />
-          <span>ROUTE & SPOTS</span>
+          <p className="text-xs font-bold tracking-widest text-primary uppercase">
+            ROUTE & SPOTS
+          </p>
         </div>
-        <h1 className="mt-2 text-2xl font-black tracking-tight text-foreground sm:text-3xl leading-snug">
+        <h1 className="mt-2 text-2xl font-black tracking-tight text-foreground sm:text-3xl">
           데이트 탐색 & 코스 큐레이션
         </h1>
         <p className="mt-1 text-xs sm:text-sm font-medium text-muted">
@@ -915,7 +889,7 @@ export function ExploreClientView() {
       {/* 2-Column Split View: Desktop Sticky Map Layout */}
       <section className="grid gap-5 lg:grid-cols-12 items-start">
         {/* Left Side: Exploration Filter Panel (lg:col-span-5) */}
-        <div className="space-y-4 lg:col-span-5 pb-6">
+        <div className="min-w-0 space-y-4 lg:col-span-5 pb-6">
           {/* 1. Header & Unified Search / Category / Food / Budget Filter Card */}
           <div className="rounded-md border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-start justify-between gap-3">
@@ -1356,7 +1330,7 @@ export function ExploreClientView() {
         </div>
 
         {/* Right Side: Large Interactive Sticky Full-Height Route & Spot Map (lg:col-span-7) */}
-        <aside className="lg:col-span-7 lg:sticky lg:top-20">
+        <aside className="min-w-0 lg:col-span-7 lg:sticky lg:top-20">
           <CourseRouteMap
             stops={mapStops}
             connectRoute={isShowingDraftRoute || draftPlaces.length >= 2}
@@ -1385,35 +1359,12 @@ export function ExploreClientView() {
                 ? `내가 담은 코스 동선 (${draftPlaces.length}곳)`
                 : `'${activeRegionDisplay}' 스팟 프리뷰 (${mapStops.length}곳)`
             }
-            onSelectStop={(stop) => {
-              setSelectedPlaceId(stop.id);
-              setIsSpotlightModalOpen(true);
-            }}
+            onSelectStop={handleOpenStopSpotlight}
+            onOpenStopDetail={handleOpenStopSpotlight}
             onAddPlaceToCourse={(stop) => {
-              const target: PlaceDetail = visibleMapFestivals.find(
-                (f) => f.id === stop.id,
-              ) ?? {
-                id: stop.id,
-                externalProvider: "TOUR_API",
-                externalPlaceId: `tour_${stop.id}`,
-                name: stop.name,
-                categoryGroup: stop.categoryGroup ?? "EXHIBITION",
-                foodCategory: null,
-                subCategory: stop.categoryLabel,
-                address: stop.address,
-                latitude: stop.latitude,
-                longitude: stop.longitude,
-                placeUrl: stop.placeUrl ?? null,
-                eventStartDate: stop.eventStartDate ?? null,
-                eventEndDate: stop.eventEndDate ?? null,
-                hashtags: ["#전국축제", "#데이트"],
-                avgPricePerPerson: 0,
-                isIndoor: false,
-                phone: null,
-                thumbnailUrl: null,
-                recommendedMenus: [],
-                aiSummary: `${stop.name} (${stop.categoryLabel})`,
-              };
+              const target =
+                visibleMapFestivals.find((f) => f.id === stop.id) ??
+                buildPlaceDetailFromMapStop(stop);
               handleAddDraft(target);
             }}
             footerNode={
@@ -1460,27 +1411,13 @@ export function ExploreClientView() {
 
       {/* Floating Spotlight Modal Window (창) */}
       {isSpotlightModalOpen && activeSpotlightPlace && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-          onClick={() => setIsSpotlightModalOpen(false)}
-        >
-          <div
-            className="relative max-h-[90dvh] w-full max-w-2xl lg:max-w-3xl overflow-hidden rounded-sm shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="max-h-[90dvh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              <PlaceSpotlightCard
-                place={activeSpotlightPlace}
-                orderNumber={activeSpotlightOrder}
-                isSelectedInDraft={draftIdSet.has(activeSpotlightPlace.id)}
-                onToggleDraft={handleToggleDraft}
-                onClose={() => setIsSpotlightModalOpen(false)}
-              />
-            </div>
-          </div>
-        </div>
+        <PlaceSpotlightModal
+          place={activeSpotlightPlace}
+          orderNumber={activeSpotlightOrder}
+          isSelectedInDraft={draftIdSet.has(activeSpotlightPlace.id)}
+          onToggleDraft={handleToggleDraft}
+          onClose={() => setIsSpotlightModalOpen(false)}
+        />
       )}
     </div>
   );

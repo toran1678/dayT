@@ -90,6 +90,12 @@ export function DatePickerField({
     parseIsoDate(todayIso) ?? { year: 2026, month: 1, day: 1 };
   const [viewYear, setViewYear] = useState(initialAnchor.year);
   const [viewMonth, setViewMonth] = useState(initialAnchor.month);
+  const [pickerMode, setPickerMode] = useState<"days" | "months" | "years">(
+    "days",
+  );
+  const [yearGridStart, setYearGridStart] = useState(
+    () => Math.floor(initialAnchor.year / 12) * 12,
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -123,12 +129,22 @@ export function DatePickerField({
       if (target) {
         setViewYear(target.year);
         setViewMonth(target.month);
+        setYearGridStart(Math.floor(target.year / 12) * 12);
       }
+      setPickerMode("days");
     }
     setIsOpen((prev) => !prev);
   }
 
-  function handleStepMonth(delta: -1 | 1) {
+  function handleStepHeader(delta: -1 | 1) {
+    if (pickerMode === "years") {
+      setYearGridStart((prev) => Math.max(1900, prev + delta * 12));
+      return;
+    }
+    if (pickerMode === "months") {
+      setViewYear((prev) => Math.max(1900, prev + delta));
+      return;
+    }
     const shifted = new Date(Date.UTC(viewYear, viewMonth - 1 + delta, 1));
     setViewYear(shifted.getUTCFullYear());
     setViewMonth(shifted.getUTCMonth() + 1);
@@ -199,82 +215,192 @@ export function DatePickerField({
           className="absolute top-full left-0 z-50 mt-2 w-72 max-w-[calc(100vw-2.5rem)] rounded-md border border-line bg-surface p-3.5 shadow-xl sm:w-80"
         >
           {/* Calendar Header */}
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-1">
             <button
               type="button"
-              onClick={() => handleStepMonth(-1)}
-              aria-label="이전 달"
-              className="flex h-7 w-7 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+              onClick={() => handleStepHeader(-1)}
+              aria-label={
+                pickerMode === "years"
+                  ? "이전 12년"
+                  : pickerMode === "months"
+                    ? "이전 연도"
+                    : "이전 달"
+              }
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="text-xs font-black text-foreground">
-              {viewYear}년 {viewMonth}월
-            </span>
+
+            {pickerMode === "years" ? (
+              <button
+                type="button"
+                onClick={() => setPickerMode("days")}
+                className="inline-flex items-center gap-1 rounded-xs px-2 py-1 text-xs font-black text-foreground transition-colors hover:bg-surface-subtle"
+              >
+                <span>
+                  {yearGridStart}년 ~ {yearGridStart + 11}년
+                </span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setYearGridStart(Math.floor(viewYear / 12) * 12);
+                    setPickerMode("years");
+                  }}
+                  aria-label="연도 선택 열기"
+                  className="inline-flex items-center gap-0.5 rounded-xs px-2 py-1 text-xs font-black text-foreground transition-colors hover:bg-surface-subtle hover:text-primary"
+                >
+                  <span>{viewYear}년</span>
+                  <ChevronDown className="h-3 w-3 text-muted" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPickerMode((prev) =>
+                      prev === "months" ? "days" : "months",
+                    )
+                  }
+                  aria-label="월 선택 열기"
+                  className={`inline-flex items-center gap-0.5 rounded-xs px-2 py-1 text-xs font-black transition-colors ${
+                    pickerMode === "months"
+                      ? "bg-primary-soft text-primary"
+                      : "text-foreground hover:bg-surface-subtle hover:text-primary"
+                  }`}
+                >
+                  <span>{viewMonth}월</span>
+                  <ChevronDown
+                    className={`h-3 w-3 transition-transform ${
+                      pickerMode === "months" ? "rotate-180 text-primary" : "text-muted"
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
-              onClick={() => handleStepMonth(1)}
-              aria-label="다음 달"
-              className="flex h-7 w-7 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+              onClick={() => handleStepHeader(1)}
+              aria-label={
+                pickerMode === "years"
+                  ? "다음 12년"
+                  : pickerMode === "months"
+                    ? "다음 연도"
+                    : "다음 달"
+              }
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
-          {/* Weekday Labels */}
-          <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-bold text-muted">
-            {DAY_NAMES.map((dayName, idx) => (
-              <span
-                key={dayName}
-                className={
-                  idx === 0
-                    ? "text-rose-500 dark:text-rose-400"
-                    : idx === 6
-                      ? "text-sky-600 dark:text-sky-400"
-                      : ""
-                }
-              >
-                {dayName}
-              </span>
-            ))}
-          </div>
-
-          {/* 6x7 Date Grid */}
-          <div className="grid grid-cols-7 gap-0.5">
-            {calendarCells.map((cell) => {
-              const isSelected = cell.iso === value;
-              const isToday = cell.iso === todayIso;
-              return (
-                <button
-                  key={cell.iso}
-                  type="button"
-                  onClick={() => {
-                    if (isSelected && allowClear) {
-                      onChange("");
-                    } else {
-                      onChange(cell.iso);
+          {pickerMode === "years" ? (
+            <div className="grid grid-cols-3 gap-1.5 py-1">
+              {Array.from({ length: 12 }, (_, idx) => yearGridStart + idx).map(
+                (year) => {
+                  const isCurrentYear = year === viewYear;
+                  return (
+                    <button
+                      key={year}
+                      type="button"
+                      onClick={() => {
+                        setViewYear(year);
+                        setPickerMode("months");
+                      }}
+                      className={`flex h-10 items-center justify-center rounded-sm text-xs font-bold transition-colors ${
+                        isCurrentYear
+                          ? "bg-primary font-black text-white shadow-2xs"
+                          : "border border-line/70 bg-background text-foreground hover:border-primary/40 hover:bg-surface-subtle"
+                      }`}
+                    >
+                      {year}년
+                    </button>
+                  );
+                },
+              )}
+            </div>
+          ) : pickerMode === "months" ? (
+            <div className="grid grid-cols-3 gap-1.5 py-1">
+              {Array.from({ length: 12 }, (_, idx) => idx + 1).map((month) => {
+                const isCurrentMonth = month === viewMonth;
+                return (
+                  <button
+                    key={month}
+                    type="button"
+                    onClick={() => {
+                      setViewMonth(month);
+                      setPickerMode("days");
+                    }}
+                    className={`flex h-10 items-center justify-center rounded-sm text-xs font-bold transition-colors ${
+                      isCurrentMonth
+                        ? "bg-primary font-black text-white shadow-2xs"
+                        : "border border-line/70 bg-background text-foreground hover:border-primary/40 hover:bg-surface-subtle"
+                    }`}
+                  >
+                    {month}월
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              {/* Weekday Labels */}
+              <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-bold text-muted">
+                {DAY_NAMES.map((dayName, idx) => (
+                  <span
+                    key={dayName}
+                    className={
+                      idx === 0
+                        ? "text-rose-500 dark:text-rose-400"
+                        : idx === 6
+                          ? "text-sky-600 dark:text-sky-400"
+                          : ""
                     }
-                    setIsOpen(false);
-                  }}
-                  className={`flex h-8 w-full items-center justify-center rounded-xs text-xs transition-colors ${
-                    isSelected
-                      ? "bg-primary font-black text-white shadow-2xs"
-                      : isToday
-                        ? "border border-primary/50 font-extrabold text-primary hover:bg-primary-soft"
-                        : cell.inCurrentMonth
-                          ? cell.dayOfWeek === 0
-                            ? "font-semibold text-rose-500 hover:bg-surface-subtle dark:text-rose-400"
-                            : cell.dayOfWeek === 6
-                              ? "font-semibold text-sky-600 hover:bg-surface-subtle dark:text-sky-400"
-                              : "font-semibold text-foreground hover:bg-surface-subtle"
-                          : "font-normal text-muted/35 hover:bg-surface-subtle/50"
-                  }`}
-                >
-                  {cell.day}
-                </button>
-              );
-            })}
-          </div>
+                  >
+                    {dayName}
+                  </span>
+                ))}
+              </div>
+
+              {/* 6x7 Date Grid */}
+              <div className="grid grid-cols-7 gap-0.5">
+                {calendarCells.map((cell) => {
+                  const isSelected = cell.iso === value;
+                  const isToday = cell.iso === todayIso;
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      onClick={() => {
+                        if (isSelected && allowClear) {
+                          onChange("");
+                        } else {
+                          onChange(cell.iso);
+                        }
+                        setIsOpen(false);
+                      }}
+                      className={`flex h-8 w-full items-center justify-center rounded-xs text-xs transition-colors ${
+                        isSelected
+                          ? "bg-primary font-black text-white shadow-2xs"
+                          : isToday
+                            ? "border border-primary/50 font-extrabold text-primary hover:bg-primary-soft"
+                            : cell.inCurrentMonth
+                              ? cell.dayOfWeek === 0
+                                ? "font-semibold text-rose-500 hover:bg-surface-subtle dark:text-rose-400"
+                                : cell.dayOfWeek === 6
+                                  ? "font-semibold text-sky-600 hover:bg-surface-subtle dark:text-sky-400"
+                                  : "font-semibold text-foreground hover:bg-surface-subtle"
+                              : "font-normal text-muted/35 hover:bg-surface-subtle/50"
+                      }`}
+                    >
+                      {cell.day}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           {/* Quick Footer Chips */}
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">

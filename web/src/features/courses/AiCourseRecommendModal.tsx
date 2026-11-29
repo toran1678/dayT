@@ -1,24 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   Calendar,
   Clock,
-  Coffee,
-  Compass,
   Loader2,
   MapPin,
-  Palette,
-  PartyPopper,
   Save,
-  Ticket,
-  TrainFront,
-  Trees,
-  UtensilsCrossed,
   Wallet,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import {
   DatePickerField,
@@ -27,12 +18,9 @@ import {
 } from "@/components/ui/DatePickerField";
 import { useAuth } from "@/features/auth/AuthContext";
 import { formatDurationKo } from "@/features/map/geo-utils";
-import { RegionSuggestDropdown } from "@/features/places/RegionSuggestDropdown";
-import {
-  useRegionSuggestions,
-  type UnifiedRegionOption,
-} from "@/features/places/useRegionSuggestions";
+import type { UnifiedRegionOption } from "@/features/places/useRegionSuggestions";
 import { ApiError } from "@/shared/api/client";
+import { useBackdropClose } from "@/shared/ui/useBackdropClose";
 import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import type {
   CourseRecommendationPreview,
@@ -40,8 +28,20 @@ import type {
   DateTimeSlot,
   FoodCategory,
 } from "@/shared/api/types";
+import {
+  BudgetDirectInput,
+  RadiusRangeControl,
+  RegionAutocompleteInput,
+} from "./CoursePreferenceControls";
 import { recommendCourse } from "./courses-api";
 import { formatDateThemeLabel } from "./course-theme-labels";
+import {
+  DATE_THEMES,
+  DATE_THEME_ICONS,
+  DATE_TIME_SLOTS,
+  FOOD_CATEGORIES,
+  loadDatePreferences,
+} from "./date-preferences";
 import { LocationPinPickerModal } from "./LocationPinPickerModal";
 
 interface AiCourseRecommendModalProps {
@@ -64,52 +64,6 @@ interface AiCourseRecommendModalProps {
   onClose: () => void;
 }
 
-const REGION_CHIPS = [
-  "성수역",
-  "홍대·연남",
-  "인천 구월동",
-  "부산 서면",
-  "대구 동성로",
-  "대전 둔산",
-];
-
-const THEMES: DateTheme[] = [
-  "감성 카페",
-  "맛집 투어",
-  "전시·문화",
-  "액티비티",
-  "산책·야외",
-  "어디든",
-  "행사·축제",
-];
-
-const THEME_ICONS: Record<DateTheme, LucideIcon> = {
-  "감성 카페": Coffee,
-  "맛집 투어": UtensilsCrossed,
-  "전시·문화": Palette,
-  "액티비티": Ticket,
-  "산책·야외": Trees,
-  "어디든": Compass,
-  "행사·축제": PartyPopper,
-};
-
-const FOODS: FoodCategory[] = [
-  "일식",
-  "양식",
-  "한식",
-  "고기",
-  "중식",
-  "치킨",
-  "분식",
-  "기타",
-];
-
-const TIME_SLOTS: { code: DateTimeSlot; label: string }[] = [
-  { code: "HALF_DAY", label: "반나절 (2~3곳)" },
-  { code: "ALL_DAY", label: "종일 (4~5곳)" },
-  { code: "EVENING", label: "저녁 무드 (2~3곳)" },
-];
-
 const MOOD_PRESETS = [
   "비 오는 날 실내",
   "조용한 대화",
@@ -124,9 +78,13 @@ export function AiCourseRecommendModal({
   onClose,
 }: AiCourseRecommendModalProps) {
   useModalScrollLock(true);
+  const backdropClose = useBackdropClose(onClose);
   const { user, openLoginModal, authenticatedFetch } = useAuth();
+  const [initialPrefs] = useState(() => loadDatePreferences());
 
-  const [regionKeyword, setRegionKeyword] = useState("");
+  const [regionKeyword, setRegionKeyword] = useState(
+    initialPrefs.regionKeyword,
+  );
   const [selectedPoint, setSelectedPoint] = useState<{
     lat: number;
     lng: number;
@@ -134,41 +92,20 @@ export function AiCourseRecommendModal({
   const [selectedRegionCoords, setSelectedRegionCoords] = useState<{
     lat: number;
     lng: number;
-  } | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number>(2.5);
+  } | null>(initialPrefs.regionCoords);
+  const [radiusKm, setRadiusKm] = useState<number>(initialPrefs.radiusKm);
   const [isPinPickerOpen, setIsPinPickerOpen] = useState<boolean>(false);
 
-  // Autocomplete hints state for 전국 행정구역·지하철역·상권
-  const [isSearchHintOpen, setIsSearchHintOpen] = useState(false);
-  const [activeHintIdx, setActiveHintIdx] = useState<number>(-1);
-  const searchContainerRef = useRef<HTMLDivElement | null>(null);
-  const { options: searchHints, isLoading: isLoadingRegionHints } =
-    useRegionSuggestions({
-      query: regionKeyword,
-      isOpen: isSearchHintOpen,
-    });
-
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(e.target as Node)
-      ) {
-        setIsSearchHintOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const [selectedThemes, setSelectedThemes] = useState<DateTheme[]>([
-    "감성 카페",
-    "전시·문화",
-  ]);
-  const [selectedFoods, setSelectedFoods] = useState<FoodCategory[]>(["일식"]);
-  const [sliderBudget, setSliderBudget] = useState<number>(40000);
-  const [isUnlimitedBudget, setIsUnlimitedBudget] = useState<boolean>(false);
-  const [timeSlot, setTimeSlot] = useState<DateTimeSlot>("HALF_DAY");
+  const [selectedThemes, setSelectedThemes] = useState<DateTheme[]>(
+    initialPrefs.themes,
+  );
+  const [selectedFoods, setSelectedFoods] = useState<FoodCategory[]>(
+    initialPrefs.foodCategories,
+  );
+  const [budgetPerPerson, setBudgetPerPerson] = useState<number | null>(
+    initialPrefs.budgetPerPerson,
+  );
+  const [timeSlot, setTimeSlot] = useState<DateTimeSlot>(initialPrefs.timeSlot);
   const [targetDate, setTargetDate] = useState<string>("");
   const [selectedMoods, setSelectedMoods] = useState<string[]>([
     "도보 이동 최소",
@@ -202,15 +139,12 @@ export function AiCourseRecommendModal({
       );
       setRadiusKm(km);
     }
-    setIsSearchHintOpen(false);
   }
 
   function toggleTheme(theme: DateTheme) {
     setSelectedThemes((prev) =>
       prev.includes(theme)
-        ? prev.length > 1
-          ? prev.filter((t) => t !== theme)
-          : prev
+        ? prev.filter((t) => t !== theme)
         : [...prev, theme],
     );
   }
@@ -220,9 +154,7 @@ export function AiCourseRecommendModal({
       setSelectedThemes((prev) =>
         prev.includes("맛집 투어") ? prev : [...prev, "맛집 투어"],
       );
-      setSelectedFoods((prev) =>
-        prev.includes(food) ? prev : [...prev, food],
-      );
+      setSelectedFoods([food]);
       return;
     }
     setSelectedFoods((prev) =>
@@ -239,6 +171,10 @@ export function AiCourseRecommendModal({
   async function handleGenerate() {
     if (!regionKeyword.trim()) {
       setErrorMessage("희망 지역 키워드를 입력해주세요.");
+      return;
+    }
+    if (selectedThemes.length === 0) {
+      setErrorMessage("최소 1개 이상의 데이트 테마를 선택해주세요.");
       return;
     }
     if (!user) {
@@ -258,7 +194,10 @@ export function AiCourseRecommendModal({
         targetDate: targetDate ? targetDate : null,
         themeTags: selectedThemes,
         foodCategories: hasFoodTheme ? selectedFoods : [],
-        budgetPerPerson: isUnlimitedBudget ? 0 : sliderBudget,
+        budgetPerPerson:
+          budgetPerPerson === null || budgetPerPerson <= 0
+            ? 0
+            : budgetPerPerson,
         timeSlot,
         moodKeywords: selectedMoods,
       });
@@ -293,7 +232,7 @@ export function AiCourseRecommendModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      {...backdropClose}
     >
       <div
         className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
@@ -350,138 +289,30 @@ export function AiCourseRecommendModal({
             )}
 
             {/* Input with Search Form Styling & Autocomplete Hints */}
-            <div ref={searchContainerRef} className="relative">
-              <div className="flex items-center gap-2 rounded-sm border border-line bg-background px-3.5 py-2.5 transition-colors focus-within:border-foreground">
-                <TrainFront className="h-4 w-4 shrink-0 text-primary" />
-                <input
-                  type="text"
-                  value={regionKeyword}
-                  onFocus={() => {
-                    setIsSearchHintOpen(true);
-                  }}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setRegionKeyword(val);
-                    setSelectedPoint(null);
-                    setSelectedRegionCoords(null);
-                    setIsSearchHintOpen(true);
-                    setActiveHintIdx(-1);
-                  }}
-                  onKeyDown={(e) => {
-                    if (!isSearchHintOpen || searchHints.length === 0) return;
-                    if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      setActiveHintIdx((prev) =>
-                        prev < searchHints.length - 1 ? prev + 1 : 0,
-                      );
-                    } else if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      setActiveHintIdx((prev) =>
-                        prev > 0 ? prev - 1 : searchHints.length - 1,
-                      );
-                    } else if (e.key === "Enter" && activeHintIdx >= 0) {
-                      e.preventDefault();
-                      applySelectedRegionOption(searchHints[activeHintIdx]);
-                    } else if (e.key === "Escape") {
-                      setIsSearchHintOpen(false);
-                    }
-                  }}
-                  placeholder="지역 또는 지하철역 검색"
-                  className="w-full bg-transparent text-xs sm:text-sm font-extrabold text-foreground outline-none placeholder:font-medium placeholder:text-muted/60"
-                />
-              </div>
-
-              {/* Unified National Subway Stations & depth1~3 Region Hints Dropdown */}
-              {isSearchHintOpen && (
-                <RegionSuggestDropdown
-                  options={searchHints}
-                  activeIdx={activeHintIdx}
-                  isLoading={isLoadingRegionHints}
-                  onHoverIdx={setActiveHintIdx}
-                  onSelect={applySelectedRegionOption}
-                />
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {REGION_CHIPS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => {
-                    setRegionKeyword(chip);
-                    setSelectedPoint(null);
-                    setSelectedRegionCoords(null);
-                    setIsSearchHintOpen(false);
-                  }}
-                  className={`rounded-sm px-3 py-1 text-xs font-bold ${regionKeyword === chip && !selectedPoint
-                    ? "bg-surface-dark text-white"
-                    : "border border-line bg-background text-muted hover:text-foreground"
-                    }`}
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
+            <RegionAutocompleteInput
+              value={regionKeyword}
+              onChangeValue={(val) => {
+                setRegionKeyword(val);
+                setSelectedPoint(null);
+                setSelectedRegionCoords(null);
+              }}
+              onSelectRegion={applySelectedRegionOption}
+              onClear={() => {
+                setSelectedPoint(null);
+                setSelectedRegionCoords(null);
+              }}
+              placeholder="지역 또는 지하철역 검색"
+            />
           </div>
 
           {/* 1-1. Search Radius (km) Slider */}
           <div className="border-t border-line/70 pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-foreground">
-                탐색 반경 설정 (내 주변 탐색 범위)
-              </span>
-              <span className="inline-flex h-7 items-center rounded-xs bg-surface-subtle px-3 text-xs font-extrabold text-foreground">
-                반경 {radiusKm.toFixed(1)}km (
-                {radiusKm <= 1.5
-                  ? "도보 중심"
-                  : radiusKm <= 3.0
-                    ? "동네·인근 중심"
-                    : radiusKm <= 5.0
-                      ? "차량/대중교통 이동"
-                      : "광역 데이트 코스"}
-                )
-              </span>
-            </div>
-
-            <div className="mt-3">
-              <input
-                id="ai-radius-slider"
-                type="range"
-                min={0.5}
-                max={10.0}
-                step={0.5}
-                value={radiusKm}
-                onChange={(e) => setRadiusKm(Number(e.target.value))}
-                className="h-2 w-full cursor-pointer accent-primary"
-              />
-              <div className="mt-1.5 flex justify-between text-[11px] font-bold text-muted">
-                <span>0.5km (도보 7분)</span>
-                <span>10.0km (광역)</span>
-              </div>
-            </div>
-
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {[
-                { km: 1.0, label: "1km (도보)" },
-                { km: 2.0, label: "2km (동네)" },
-                { km: 3.0, label: "3km (인근)" },
-                { km: 5.0, label: "5km (차량/교통)" },
-                { km: 10.0, label: "10km (광역)" },
-              ].map((item) => (
-                <button
-                  key={item.km}
-                  type="button"
-                  onClick={() => setRadiusKm(item.km)}
-                  className={`rounded-xs px-2.5 py-0.5 text-[11px] font-bold transition-colors ${radiusKm === item.km
-                    ? "border border-primary bg-primary text-white"
-                    : "border border-line bg-surface text-muted hover:text-foreground"
-                    }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <RadiusRangeControl
+              id="ai-radius-slider"
+              label="탐색 반경 설정 (내 주변 탐색 범위)"
+              radiusKm={radiusKm}
+              onChange={setRadiusKm}
+            />
           </div>
 
           {/* 1-2. Date Picker (언제 만날까요?) */}
@@ -554,9 +385,9 @@ export function AiCourseRecommendModal({
                 2. 데이트 테마 (복수 선택)
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {THEMES.map((theme) => {
+                {DATE_THEMES.map((theme) => {
                   const active = selectedThemes.includes(theme);
-                  const ThemeIcon = THEME_ICONS[theme];
+                  const ThemeIcon = DATE_THEME_ICONS[theme];
                   return (
                     <button
                       key={theme}
@@ -583,7 +414,7 @@ export function AiCourseRecommendModal({
                 3. 데이트 시간대
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {TIME_SLOTS.map((slot) => (
+                {DATE_TIME_SLOTS.map((slot) => (
                   <button
                     key={slot.code}
                     type="button"
@@ -618,7 +449,7 @@ export function AiCourseRecommendModal({
               className={`flex flex-wrap gap-1.5 transition-opacity ${hasFoodTheme ? "" : "opacity-60"
                 }`}
             >
-              {FOODS.map((food) => {
+              {FOOD_CATEGORIES.map((food) => {
                 const active = hasFoodTheme && selectedFoods.includes(food);
                 return (
                   <button
@@ -637,58 +468,14 @@ export function AiCourseRecommendModal({
             </div>
           </div>
 
-          {/* 4. 1인 하루 총 예산 설정 (예산 무관 옵션 포함 & 고정 높이 뱃지로 레이아웃 시프트 방지) */}
+          {/* 4. Direct 1-Person Daily Budget Input */}
           <div className="border-t border-line/70 pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                htmlFor="ai-budget-slider"
-                className="text-xs font-extrabold text-foreground"
-              >
-                5. 1인 하루 총 예산 설정
-              </label>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsUnlimitedBudget((prev) => !prev)}
-                  className={`inline-flex items-center rounded-sm border border-solid px-2.5 py-1 text-xs font-bold transition-colors ${isUnlimitedBudget
-                    ? "border-primary bg-primary text-white"
-                    : "border-line bg-surface text-muted hover:text-foreground"
-                    }`}
-                >
-                  <span>예산 무관</span>
-                </button>
-
-                <span className="inline-flex h-7 items-center rounded-xs bg-surface-subtle px-3 text-xs font-extrabold text-foreground">
-                  {isUnlimitedBudget
-                    ? "1인 예산 무관 (분위기·인기 중심)"
-                    : `1인 하루 ${sliderBudget.toLocaleString()}원 (2인 ${(
-                      sliderBudget * 2
-                    ).toLocaleString()}원)`}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-3">
-              <input
-                id="ai-budget-slider"
-                type="range"
-                min={10000}
-                max={100000}
-                step={10000}
-                value={sliderBudget}
-                onChange={(e) => {
-                  setSliderBudget(Number(e.target.value));
-                  setIsUnlimitedBudget(false);
-                }}
-                className={`h-2 w-full cursor-pointer accent-primary ${isUnlimitedBudget ? "opacity-50" : "opacity-100"
-                  }`}
-              />
-              <div className="mt-1.5 flex justify-between text-[11px] font-bold text-muted">
-                <span>10,000원</span>
-                <span>100,000원</span>
-              </div>
-            </div>
+            <BudgetDirectInput
+              id="ai-budget-input"
+              label="5. 1인 하루 총 예산 설정"
+              budget={budgetPerPerson}
+              onChange={setBudgetPerPerson}
+            />
           </div>
 
           {/* 5. Mood Keywords */}

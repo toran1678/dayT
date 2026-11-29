@@ -31,15 +31,16 @@
 
 > _새로운 기능이나 단계(Phase) 구현에 착수할 때 에이전트가 아래 섹션을 현재 작업의 세부 설계(대상 파일, 구현 순서, 검증 방법)로 갱신합니다._
 
-- **현재 목표**: **간편 회원가입·로그인(Plan A) · 닉네임 즉시 시작(Plan B) 및 개인정보처리방침·이용약관(위치 비저장 조항 포함) 풀스택 구현**
+- **현재 목표**: **개인 설정 '데이트 기본 취향' 실제 저장·연동 및 AI 맞춤 코스 설계 UI·예산 직접 입력 개선**
 - **세부 구현 내역**:
-  1. **계약 · DB 스키마 확장 (`docs/api-spec.yaml`, `docs/erd.md`, `V10__add_local_and_guest_auth_support.sql`)**:
-     - `OAuthProvider`에 `LOCAL`, `GUEST` 추가 및 `users.password_hash` 컬럼 추가
-     - `POST /api/v1/auth/signup` (아이디+비밀번호+닉네임), `POST /api/v1/auth/login` (아이디+비밀번호), `POST /api/v1/auth/guest` (닉네임 즉시 시작) 명세 추가
-  2. **백엔드 인증 구현 (`SecurityConfig`, `OAuthProvider`, `User`, `AuthService`, `AuthController`)**:
-     - `BCryptPasswordEncoder` 빈 등록 및 `/api/v1/auth/signup`, `/api/v1/auth/login`, `/api/v1/auth/guest` `permitAll()` 허용(`OAuthProvider.fromPath`는 소셜 경로 전용 유지)
-     - 아이디 중복 검증(`CONFLICT`), 비밀번호 해시 검증(`UNAUTHORIZED`), 기존 JWT·Refresh Token·커플/일기/협업 세션 100% 재사용
-  3. **프론트엔드 UI · 정책 페이지 구현 (`web/`)**:
-     - `openapi-typescript`로 `api.d.ts` 재생성 및 `auth-api.ts`, `AuthContext.tsx`, `AuthModals.tsx`에 간편 로그인/회원가입(A) + 닉네임 바로 시작(B) + 카카오·구글 OAuth UI 통합
-     - 공개 접근 가능한 `/privacy`(개인정보처리방침) 및 `/terms`(이용약관) 페이지 신설(위치정보 일시 사용·서버 비저장 원칙 명시), `AppShell` 푸터 및 `AuthModals` 하단 링크 연동
-  4. **검증**: 백엔드 Gradle 전체 테스트(`AuthAndUserIntegrationTest` 포함), `web` `tsc --noEmit` 및 ESLint 통과, `progress.md` 갱신
+  1. **공통 취향 저장소 및 옵션 상수 분리 (`web/src/features/courses/date-preferences.ts`)**:
+     - `UserDatePreferences` 스키마(`regionKeyword`, `regionCoords`, `radiusKm`, `themes`, `foodCategories`, `budgetPerPerson`, `timeSlot`) 정의 및 `localStorage`(`dayt_date_preferences_v1`) 기반 `loadDatePreferences` / `saveDatePreferences` / `useSyncExternalStore` 구독 구현
+     - `THEMES`, `THEME_ICONS`, `FOODS`, `TIME_SLOTS` 상수를 단일 소스화하고 기본 식사 메뉴를 `[]`(미선택)로 변경
+  2. **공통 입력 컨트롤 추출 (`web/src/features/courses/CoursePreferenceControls.tsx`)**:
+     - `RegionAutocompleteInput`(전국 지역·지하철역 자동완성), `RadiusRangeControl`(탐색 반경 슬라이더·프리셋), `BudgetDirectInput`(1인 하루 예산 직접 입력 + `예산 무관` 토글) 구현
+  3. **개인 설정 '데이트 기본 취향' 구현 (`web/src/features/settings/SettingsClientView.tsx`)**:
+     - 기존 미리보기 배지/더미 상태/비 오는 날 토글/한정 상권 버튼을 제거하고, 지역·역명 자동완성, 반경, 데이트 테마, 선호 식사 메뉴, 예산 직접 입력, 코스 시간대 저장 기능 연동
+  4. **AI 맞춤 코스 모달 연동 및 버그 수정 (`web/src/features/courses/AiCourseRecommendModal.tsx`)**:
+     - 모달 마운트 시 저장된 기본 취향 자동 로드 (`음식점`/`어디든` 테마 강제 활성화 없이 선호 식사 메뉴만 보관 후 테마 선택 시 반영)
+     - 기본 식사 메뉴 `일식` 자동 선택 버그 제거 및 예산 슬라이더를 직접 입력(`BudgetDirectInput`)으로 교체
+  5. **검증**: `web` `npx tsc --noEmit` 및 수정 파일 ESLint 통과, `progress.md` 갱신

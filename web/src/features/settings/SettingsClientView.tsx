@@ -24,10 +24,28 @@ import {
   Sun,
   Trash2,
   UserRound,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { ProfileAvatarField } from "@/features/auth/ProfileAvatarField";
+import { formatDateThemeLabel } from "@/features/courses/course-theme-labels";
+import {
+  BudgetDirectInput,
+  RadiusRangeControl,
+  RegionAutocompleteInput,
+} from "@/features/courses/CoursePreferenceControls";
+import {
+  DATE_THEMES,
+  DATE_THEME_ICONS,
+  DATE_TIME_SLOTS,
+  DEFAULT_USER_DATE_PREFERENCES,
+  FOOD_CATEGORIES,
+  getDatePreferencesServerSnapshot,
+  loadDatePreferences,
+  saveDatePreferences,
+  subscribeDatePreferences,
+  type UserDatePreferences,
+} from "@/features/courses/date-preferences";
 import {
   clearDraftPlaces,
   useDraftPlaces,
@@ -35,6 +53,7 @@ import {
 import { useTheme, type Theme } from "@/features/theme/ThemeContext";
 import { ApiError } from "@/shared/api/client";
 import type { UserSummary, UserUpdateRequest } from "@/shared/api/types";
+import { isValidImageSrc } from "@/shared/lib/image-upload";
 
 const emptySubscribe = () => () => {};
 
@@ -87,9 +106,8 @@ const SETTINGS_GROUPS: SettingsMenuGroup[] = [
         id: "preferences",
         label: "데이트 기본 취향",
         shortLabel: "기본 취향",
-        description: "기본 상권, 예산 및 선호 코스 템포",
+        description: "기본 지역, 반경, 테마·식사, 예산 및 시간대",
         icon: Compass,
-        isPreview: true,
       },
       {
         id: "couple",
@@ -153,37 +171,6 @@ const THEME_OPTIONS: ThemeOptionItem[] = [
     icon: Monitor,
   },
 ];
-
-const DEFAULT_REGIONS = [
-  "성수역",
-  "홍대입구역",
-  "연남동",
-  "강남역",
-  "잠실역",
-  "이태원역",
-] as const;
-
-const DEFAULT_BUDGETS = [
-  "3만원 이하",
-  "5만원 이하",
-  "8만원 이하",
-  "예산 무관",
-] as const;
-
-const DEFAULT_TEMPOS = [
-  "여유로운 반나절",
-  "알찬 종일 코스",
-  "무드 있는 저녁",
-] as const;
-
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 function ThemePreviewSwatch({ mode }: { mode: Theme }) {
   if (mode === "light") {
@@ -344,7 +331,7 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
   const trimmedAvatarUrl = profileImageUrl.trim();
   const canShowAvatarImage =
     Boolean(trimmedAvatarUrl) &&
-    isValidHttpUrl(trimmedAvatarUrl) &&
+    isValidImageSrc(trimmedAvatarUrl) &&
     failedImageUrl !== trimmedAvatarUrl;
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -463,40 +450,16 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
           />
         </div>
 
-        <div>
-          <label
-            htmlFor="settings-profile-image-url"
-            className="block text-xs font-bold text-foreground"
-          >
-            프로필 이미지 URL <span className="font-normal text-muted">(선택)</span>
-          </label>
-          <div className="relative mt-1.5">
-            <input
-              id="settings-profile-image-url"
-              type="url"
-              value={profileImageUrl}
-              onChange={(e) => {
-                setProfileImageUrl(e.target.value);
-                setSavedNotice(false);
-              }}
-              placeholder="https://example.com/profile.jpg"
-              className="w-full rounded-sm border border-line bg-background py-2.5 pr-9 pl-3.5 text-sm text-foreground outline-none transition-colors focus:border-primary"
-            />
-            {profileImageUrl && (
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileImageUrl("");
-                  setSavedNotice(false);
-                }}
-                aria-label="프로필 이미지 URL 지우기"
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-xs p-1 text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
+        <ProfileAvatarField
+          inputId="settings-profile-image-file"
+          value={profileImageUrl}
+          onChange={(nextValue) => {
+            setProfileImageUrl(nextValue);
+            setFailedImageUrl(null);
+            setSavedNotice(false);
+          }}
+          onError={setErrorMessage}
+        />
 
         {errorMessage && (
           <p className="rounded-sm border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
@@ -544,6 +507,234 @@ function ProfileEditForm({ user, updateProfile, logout }: ProfileEditFormProps) 
   );
 }
 
+interface DatePreferencesEditorProps {
+  initialPrefs: UserDatePreferences;
+}
+
+function DatePreferencesEditor({ initialPrefs }: DatePreferencesEditorProps) {
+  const [draft, setDraft] = useState<UserDatePreferences>(initialPrefs);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  function handleSave() {
+    saveDatePreferences(draft);
+    setSavedNotice(true);
+  }
+
+  function handleResetDefaults() {
+    setDraft(DEFAULT_USER_DATE_PREFERENCES);
+    saveDatePreferences(DEFAULT_USER_DATE_PREFERENCES);
+    setSavedNotice(true);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <span className="block text-xs font-extrabold text-foreground">
+          기본 출발 지역 · 지하철역
+        </span>
+        <RegionAutocompleteInput
+          value={draft.regionKeyword}
+          onChangeValue={(val) => {
+            setDraft((prev) => ({
+              ...prev,
+              regionKeyword: val,
+              regionCoords: null,
+            }));
+            setSavedNotice(false);
+          }}
+          onSelectRegion={(opt) => {
+            setDraft((prev) => ({
+              ...prev,
+              regionKeyword: opt.fullName,
+              regionCoords:
+                opt.latitude != null && opt.longitude != null
+                  ? { lat: opt.latitude, lng: opt.longitude }
+                  : null,
+              radiusKm:
+                typeof opt.recommendedRadiusMeters === "number"
+                  ? Math.min(
+                      10,
+                      Math.max(
+                        0.5,
+                        Math.round((opt.recommendedRadiusMeters / 1000) * 2) / 2,
+                      ),
+                    )
+                  : prev.radiusKm,
+            }));
+            setSavedNotice(false);
+          }}
+          onClear={() => {
+            setDraft((prev) => ({
+              ...prev,
+              regionKeyword: "",
+              regionCoords: null,
+            }));
+            setSavedNotice(false);
+          }}
+          placeholder="자주 만나는 지역이나 지하철역 검색 (비워둘 수 있음)"
+        />
+        <p className="text-[11px] text-muted">
+          자동완성에서 지역·역을 선택하면 좌표와 적정 탐색 반경까지 함께 기본값으로 저장됩니다.
+        </p>
+      </div>
+
+      <div className="border-t border-line/70 pt-5">
+        <RadiusRangeControl
+          id="settings-radius-slider"
+          label="기본 탐색 반경"
+          radiusKm={draft.radiusKm}
+          onChange={(nextKm) => {
+            setDraft((prev) => ({ ...prev, radiusKm: nextKm }));
+            setSavedNotice(false);
+          }}
+        />
+      </div>
+
+      <div className="space-y-2 border-t border-line/70 pt-5">
+        <span className="block text-xs font-extrabold text-foreground">
+          기본 데이트 테마 (복수 선택)
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {DATE_THEMES.map((theme) => {
+            const active = draft.themes.includes(theme);
+            const ThemeIcon = DATE_THEME_ICONS[theme];
+            return (
+              <button
+                key={theme}
+                type="button"
+                onClick={() => {
+                  setDraft((prev) => ({
+                    ...prev,
+                    themes: prev.themes.includes(theme)
+                      ? prev.themes.filter((t) => t !== theme)
+                      : [...prev.themes, theme],
+                  }));
+                  setSavedNotice(false);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-bold transition-colors ${
+                  active
+                    ? "border-primary bg-primary text-white"
+                    : "border-line bg-background text-muted hover:border-foreground/30 hover:text-foreground"
+                }`}
+              >
+                <ThemeIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{formatDateThemeLabel(theme)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] text-muted">
+          설정한 테마는 AI 맞춤 데이트 코스 설계 창을 열 때 기본 선택 상태로 적용됩니다.
+        </p>
+      </div>
+
+      <div className="space-y-2 border-t border-line/70 pt-5">
+        <span className="block text-xs font-extrabold text-foreground">
+          선호하는 식사 메뉴 (선택)
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {FOOD_CATEGORIES.map((food) => {
+            const active = draft.foodCategories.includes(food);
+            return (
+              <button
+                key={food}
+                type="button"
+                onClick={() => {
+                  setDraft((prev) => ({
+                    ...prev,
+                    foodCategories: prev.foodCategories.includes(food)
+                      ? prev.foodCategories.filter((f) => f !== food)
+                      : [...prev.foodCategories, food],
+                  }));
+                  setSavedNotice(false);
+                }}
+                className={`rounded-sm px-3 py-1 text-xs font-bold transition-colors ${
+                  active
+                    ? "border border-surface-dark bg-surface-dark text-white"
+                    : "border border-line bg-background text-muted hover:text-foreground"
+                }`}
+              >
+                {food}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] text-muted">
+          AI 맞춤 코스 설계에서 &apos;음식점&apos; 또는 &apos;어디든&apos; 테마를 선택할 때 이 식사 메뉴가 자동으로 선택됩니다.
+        </p>
+      </div>
+
+      <div className="border-t border-line/70 pt-5">
+        <BudgetDirectInput
+          id="settings-budget-input"
+          label="기본 1인 하루 총 예산"
+          budget={draft.budgetPerPerson}
+          onChange={(nextBudget) => {
+            setDraft((prev) => ({ ...prev, budgetPerPerson: nextBudget }));
+            setSavedNotice(false);
+          }}
+        />
+      </div>
+
+      <div className="space-y-2 border-t border-line/70 pt-5">
+        <span className="block text-xs font-extrabold text-foreground">
+          선호 코스 시간대
+        </span>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {DATE_TIME_SLOTS.map((slot) => {
+            const active = draft.timeSlot === slot.code;
+            return (
+              <button
+                key={slot.code}
+                type="button"
+                onClick={() => {
+                  setDraft((prev) => ({ ...prev, timeSlot: slot.code }));
+                  setSavedNotice(false);
+                }}
+                className={`rounded-sm px-3 py-2.5 text-xs font-bold transition-colors ${
+                  active
+                    ? "bg-primary-soft text-primary ring-1 ring-primary/35"
+                    : "bg-surface-subtle/70 text-muted hover:bg-line/50 hover:text-foreground"
+                }`}
+              >
+                {slot.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-4">
+        <div className="flex items-center gap-3">
+          {savedNotice && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+              <Check className="h-3.5 w-3.5" />
+              <span>저장되었습니다. AI 맞춤 코스 설계 시 자동으로 반영됩니다.</span>
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleResetDefaults}
+            className="rounded-sm border border-line bg-surface px-3.5 py-2 text-xs font-bold text-muted transition-colors hover:text-foreground"
+          >
+            기본값 초기화
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>취향 설정 저장</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsClientView() {
   const { user, isInitializing, updateProfile, logout, openLoginModal } =
     useAuth();
@@ -558,17 +749,16 @@ export function SettingsClientView() {
   const [activeSection, setActiveSection] =
     useState<SettingsSectionId>("profile");
 
+  const savedDatePrefs = useSyncExternalStore(
+    subscribeDatePreferences,
+    loadDatePreferences,
+    getDatePreferencesServerSnapshot,
+  );
+
   // Appearance dummy sub-options
   const [autoNightMap, setAutoNightMap] = useState(true);
   const [distanceUnit, setDistanceUnit] = useState<"walk" | "meter">("walk");
   const [compactTimeline, setCompactTimeline] = useState(false);
-
-  // Date preferences dummy state
-  const [defaultRegion, setDefaultRegion] = useState<string>("성수역");
-  const [defaultBudget, setDefaultBudget] = useState<string>("5만원 이하");
-  const [defaultTempo, setDefaultTempo] = useState<string>("여유로운 반나절");
-  const [preferIndoorRainy, setPreferIndoorRainy] = useState(true);
-  const [prefSavedNotice, setPrefSavedNotice] = useState(false);
 
   // Couple & privacy dummy state
   const [autoShareCouple, setAutoShareCouple] = useState(true);
@@ -1032,126 +1222,12 @@ export function SettingsClientView() {
           {activeSection === "preferences" && (
             <SectionCard
               title="데이트 기본 취향"
-              description="데이트 탐색 및 AI 코스 추천 시 기본값으로 활용할 선호 조건입니다."
+              description="설정한 취향은 AI 맞춤 데이트 코스 설계 시 기본값으로 자동 반영됩니다."
             >
-              <div className="space-y-5">
-                <PreviewNoticeBanner text="기본 취향 프리셋은 현재 로컬 미리보기로 동작하며, 추후 사용자 맞춤형 추천 기본값으로 연동됩니다." />
-
-                <div>
-                  <p className="text-xs font-bold text-foreground">
-                    기본 출발 주요 상권
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {DEFAULT_REGIONS.map((region) => {
-                      const active = defaultRegion === region;
-                      return (
-                        <button
-                          key={region}
-                          type="button"
-                          onClick={() => {
-                            setDefaultRegion(region);
-                            setPrefSavedNotice(false);
-                          }}
-                          className={`rounded-sm px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                            active
-                              ? "bg-surface-dark text-white"
-                              : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
-                          }`}
-                        >
-                          {region}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="border-t border-line/70 pt-4">
-                  <p className="text-xs font-bold text-foreground">
-                    기본 1인 데이트 예산
-                  </p>
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {DEFAULT_BUDGETS.map((budget) => {
-                      const active = defaultBudget === budget;
-                      return (
-                        <button
-                          key={budget}
-                          type="button"
-                          onClick={() => {
-                            setDefaultBudget(budget);
-                            setPrefSavedNotice(false);
-                          }}
-                          className={`rounded-sm px-3 py-2 text-xs font-bold transition-colors ${
-                            active
-                              ? "bg-primary-soft text-primary ring-1 ring-primary/35"
-                              : "bg-surface-subtle/70 text-muted hover:bg-line/50 hover:text-foreground"
-                          }`}
-                        >
-                          {budget}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="border-t border-line/70 pt-4">
-                  <p className="text-xs font-bold text-foreground">
-                    선호 코스 템포
-                  </p>
-                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    {DEFAULT_TEMPOS.map((tempo) => {
-                      const active = defaultTempo === tempo;
-                      return (
-                        <button
-                          key={tempo}
-                          type="button"
-                          onClick={() => {
-                            setDefaultTempo(tempo);
-                            setPrefSavedNotice(false);
-                          }}
-                          className={`rounded-sm px-3 py-2.5 text-xs font-bold transition-colors ${
-                            active
-                              ? "bg-primary-soft text-primary ring-1 ring-primary/35"
-                              : "bg-surface-subtle/70 text-muted hover:bg-line/50 hover:text-foreground"
-                          }`}
-                        >
-                          {tempo}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <SettingToggleRow
-                  title="비 오는 날 실내 스팟 우선 추천"
-                  description="강수 예보가 있거나 실내 데이트를 선호할 때 카페·전시·실내 공방을 우선으로 제안합니다."
-                  checked={preferIndoorRainy}
-                  onToggle={() => {
-                    setPreferIndoorRainy((prev) => !prev);
-                    setPrefSavedNotice(false);
-                  }}
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-4">
-                  <div>
-                    {prefSavedNotice && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
-                        <Check className="h-3.5 w-3.5" />
-                        <span>
-                          취향 기본값이 현재 세션에 임시 적용되었습니다.
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPrefSavedNotice(true)}
-                    className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
-                  >
-                    <Save className="h-3.5 w-3.5" />
-                    <span>취향 기본값 임시 저장</span>
-                  </button>
-                </div>
-              </div>
+              <DatePreferencesEditor
+                key={mounted ? "hydrated" : "ssr"}
+                initialPrefs={savedDatePrefs}
+              />
             </SectionCard>
           )}
 

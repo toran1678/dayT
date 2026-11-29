@@ -1,7 +1,7 @@
 export const TILE_SIZE = 256;
 export const MIN_MAP_ZOOM = 11;
 export const MAX_MAP_ZOOM = 18;
-export const DEFAULT_MAP_CENTER = { lat: 37.54458, lng: 127.05597 };
+export const DEFAULT_MAP_CENTER = { lat: 37.55468, lng: 126.9706 };
 
 const MAX_MERCATOR_LAT = 85.05112878;
 

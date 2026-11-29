@@ -43,10 +43,9 @@ import {
   useDraftPlaces,
   writeDraftPlaces,
 } from "@/features/places/draft-course-storage";
-import { PlaceSpotlightCard } from "@/features/places/PlaceSpotlightCard";
-import { searchPlacesApi } from "@/features/places/places-api";
+import { buildPlaceDetailFromMapStop } from "@/features/places/place-map-adapter";
+import { PlaceSpotlightModal } from "@/features/places/PlaceSpotlightModal";
 import { ApiError } from "@/shared/api/client";
-import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import type {
   CourseDetail,
   CourseRecommendationPreview,
@@ -65,6 +64,7 @@ import {
 import { formatDateThemeLabel } from "./course-theme-labels";
 import { createCourse, updateCourse } from "./courses-api";
 import { PlacePickerModal } from "./PlacePickerModal";
+import { TimelineStopRow } from "./TimelineStopRow";
 
 export interface EditableCourseStop {
   uid: string;
@@ -236,12 +236,10 @@ export function CourseBuilderClientView({
   const isEditMode = Boolean(initialCourse);
 
   const [title, setTitle] = useState<string>(
-    () => initialCourse?.title ?? "성수동 오후 감성 전시 & 로스터리 루트",
+    () => initialCourse?.title ?? "",
   );
   const [description, setDescription] = useState<string>(
-    () =>
-      initialCourse?.description ??
-      "식사부터 전시, 디저트까지 도보로 여유롭게 이어지는 데이트 코스",
+    () => initialCourse?.description ?? "",
   );
   const [selectedThemes, setSelectedThemes] = useState<DateTheme[]>(() =>
     initialCourse && initialCourse.themeTags.length > 0
@@ -298,12 +296,10 @@ export function CourseBuilderClientView({
   }
   const [focusedOrder, setFocusedOrder] = useState<number | null>(null);
   const [spotlightPlace, setSpotlightPlace] = useState<PlaceDetail | null>(null);
-  useModalScrollLock(Boolean(spotlightPlace));
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState<boolean>(
     () => !isEditMode && searchParams.get("ai") === "1",
   );
-  const [isLoadingSample, setIsLoadingSample] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"timeline" | "map">("timeline");
@@ -520,43 +516,6 @@ export function CourseBuilderClientView({
         ),
       ),
     );
-  }
-
-  async function handleLoadStarterCourse() {
-    setIsLoadingSample(true);
-    setErrorMessage(null);
-    try {
-      const res = await searchPlacesApi({
-        keyword: "성수역",
-        radiusMeters: 2000,
-        page: 0,
-        size: 6,
-      });
-      const starter = res.items.slice(0, 3);
-      if (starter.length > 0) {
-        syncStops(() =>
-          starter.map((place, idx) => ({
-            uid: `${place.id}-starter-${idx}`,
-            place,
-            estimatedCost:
-              place.avgPricePerPerson !== null
-                ? place.avgPricePerPerson * 2
-                : 0,
-            stayMinutes: defaultStayMinutesForCategory(place.categoryGroup),
-            travelMinutesToNext: 0,
-            walkingMetersToNext: 0,
-            isManualTravelTime: false,
-            memo: "",
-          })),
-        );
-      }
-    } catch {
-      setErrorMessage(
-        "기본 추천 장소를 불러오지 못했습니다. 백엔드 서버 실행 상태를 확인해주세요.",
-      );
-    } finally {
-      setIsLoadingSample(false);
-    }
   }
 
   function handleApplyAiRecommendation(
@@ -817,7 +776,7 @@ export function CourseBuilderClientView({
               value={title}
               maxLength={100}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="데이트 코스 제목을 입력하세요 (예: 성수동 오후 전시 & 로스터리 루트)"
+              placeholder="데이트 코스 제목을 입력하세요"
               className="w-full border-b border-transparent bg-transparent pb-1 text-xl font-black tracking-tight text-foreground outline-none transition-colors focus:border-primary sm:text-2xl"
             />
 
@@ -1039,7 +998,7 @@ export function CourseBuilderClientView({
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: Connected Vertical Itinerary Rail */}
         <section
-          className={`space-y-4 lg:col-span-7 ${
+          className={`min-w-0 space-y-4 lg:col-span-7 ${
             mobileTab === "map" ? "hidden lg:block" : "block"
           }`}
         >
@@ -1051,7 +1010,7 @@ export function CourseBuilderClientView({
                   아직 코스에 담긴 장소가 없어요
                 </h2>
                 <p className="mt-1 text-xs text-muted">
-                  직접 장소를 검색해 경유지를 추가하거나, 성수동 인기 3코스 예시를 불러와 시작해보세요!
+                  직접 장소를 검색해 경유지를 추가하거나, AI 맞춤 추천으로 코스를 구성해 보세요.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button
@@ -1070,55 +1029,72 @@ export function CourseBuilderClientView({
                     <Plus className="h-4 w-4" />
                     <span>경유지 추가하기</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={isLoadingSample}
-                    onClick={() => void handleLoadStarterCourse()}
-                    className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle"
-                  >
-                    {isLoadingSample && (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                    )}
-                    <span>성수동 기본 3코스 불러오기</span>
-                  </button>
                 </div>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div>
                 {timelineWithClocks.map((step, idx) => {
                   const isLast = idx === timelineWithClocks.length - 1;
                   const isFocused = focusedOrder === step.order;
 
                   return (
-                    <div key={step.uid}>
-                      <div className="flex gap-3.5 sm:gap-4">
-                        {/* Left Order & Connector Line */}
-                        <div className="flex flex-col items-center">
-                          <button
-                            type="button"
-                            onClick={() => setFocusedOrder(step.order)}
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors ${
-                              isFocused
-                                ? "bg-primary text-white"
-                                : "border border-line bg-surface text-muted hover:border-primary/50 hover:text-foreground"
-                            }`}
-                          >
-                            {step.order}
-                          </button>
-                          {!isLast && (
-                            <div className="my-1.5 w-0.5 flex-1 bg-gradient-to-b from-primary/60 to-line" />
-                          )}
-                        </div>
+                    <TimelineStopRow
+                      key={step.uid}
+                      order={step.order}
+                      isFocused={isFocused}
+                      isLast={isLast}
+                      onSelect={() => setFocusedOrder(step.order)}
+                      transferContent={
+                        !isLast ? (
+                          <>
+                            {/* Segmented Mode Toggle */}
+                            <div className="inline-flex items-center rounded-xs bg-surface-subtle p-0.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateStopField(step.uid, {
+                                    transportToNext: "WALK",
+                                  })
+                                }
+                                className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[10px] font-extrabold transition-colors ${
+                                  (step.transportToNext ?? "WALK") === "WALK"
+                                    ? "bg-primary text-white shadow-2xs"
+                                    : "text-muted hover:text-foreground"
+                                }`}
+                              >
+                                <Footprints className="h-3 w-3" />
+                                <span>도보</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateStopField(step.uid, {
+                                    transportToNext: "CAR",
+                                  })
+                                }
+                                className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[10px] font-extrabold transition-colors ${
+                                  step.transportToNext === "CAR"
+                                    ? "bg-surface-dark text-white shadow-2xs"
+                                    : "text-muted hover:text-foreground"
+                                }`}
+                              >
+                                <Car className="h-3 w-3" />
+                                <span>차량</span>
+                              </button>
+                            </div>
 
-                        {/* Editable Stop Card */}
-                        <div
-                          onClick={() => setFocusedOrder(step.order)}
-                          className={`mb-3 flex-1 rounded-md border p-4 transition-all sm:p-5 ${
-                            isFocused
-                              ? "border-primary/80 bg-surface shadow-xs"
-                              : "border-line bg-background hover:border-primary/35"
-                          }`}
-                        >
+                            <span>
+                              다음 장소까지{" "}
+                              {step.transportToNext === "CAR" ? "차량" : "도보"} 약{" "}
+                              <strong className="text-foreground">
+                                {step.travelMinutesToNext}분
+                              </strong>{" "}
+                              ({formatDistanceKo(step.walkingMetersToNext)})
+                            </span>
+                          </>
+                        ) : undefined
+                      }
+                    >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center gap-1 rounded-xs bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
@@ -1346,62 +1322,7 @@ export function CourseBuilderClientView({
                               className="rounded-sm border border-line bg-surface px-3 py-2 text-xs text-foreground outline-none placeholder:text-muted/70 focus:border-primary"
                             />
                           </div>
-                        </div>
-                      </div>
-
-                      {/* Transfer Connector (Walk vs Car Toggle) */}
-                      {!isLast && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="mb-3 ml-10 inline-flex flex-wrap items-center gap-2.5 border-l-2 border-primary/35 pl-3 py-1 text-[11px] font-semibold text-muted"
-                        >
-                          {/* Segmented Mode Toggle */}
-                          <div className="inline-flex items-center rounded-xs bg-surface-subtle p-0.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleUpdateStopField(step.uid, {
-                                  transportToNext: "WALK",
-                                })
-                              }
-                              className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[10px] font-extrabold transition-colors ${
-                                (step.transportToNext ?? "WALK") === "WALK"
-                                  ? "bg-primary text-white shadow-2xs"
-                                  : "text-muted hover:text-foreground"
-                              }`}
-                            >
-                              <Footprints className="h-3 w-3" />
-                              <span>도보</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleUpdateStopField(step.uid, {
-                                  transportToNext: "CAR",
-                                })
-                              }
-                              className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[10px] font-extrabold transition-colors ${
-                                step.transportToNext === "CAR"
-                                  ? "bg-surface-dark text-white shadow-2xs"
-                                  : "text-muted hover:text-foreground"
-                              }`}
-                            >
-                              <Car className="h-3 w-3" />
-                              <span>차량</span>
-                            </button>
-                          </div>
-
-                          <span>
-                            다음 장소까지{" "}
-                            {step.transportToNext === "CAR" ? "차량" : "도보"} 약{" "}
-                            <strong className="text-foreground">
-                              {step.travelMinutesToNext}분
-                            </strong>{" "}
-                            ({formatDistanceKo(step.walkingMetersToNext)})
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                    </TimelineStopRow>
                   );
                 })}
               </div>
@@ -1420,7 +1341,7 @@ export function CourseBuilderClientView({
 
         {/* Right: [F-05] Interactive Route Map + Receipt Budget/Duration Summary */}
         <aside
-          className={`space-y-4 lg:col-span-5 ${
+          className={`min-w-0 space-y-4 lg:col-span-5 ${
             mobileTab === "timeline" ? "hidden lg:block" : "block"
           }`}
         >
@@ -1432,34 +1353,12 @@ export function CourseBuilderClientView({
               onSelectStop={(stop) => setFocusedOrder(stop.order)}
               onOpenStopDetail={(stop) => {
                 const matched = stops.find((s) => s.place.id === stop.id);
-                if (matched) {
-                  setSpotlightPlace(matched.place);
-                }
+                setSpotlightPlace(
+                  matched ? matched.place : buildPlaceDetailFromMapStop(stop),
+                );
               }}
               onAddPlaceToCourse={(stop) => {
-                const target: PlaceDetail = {
-                  id: stop.id,
-                  externalProvider: "TOUR_API",
-                  externalPlaceId: `tour_${stop.id}`,
-                  name: stop.name,
-                  categoryGroup: stop.categoryGroup ?? "EXHIBITION",
-                  foodCategory: null,
-                  subCategory: stop.categoryLabel,
-                  address: stop.address,
-                  latitude: stop.latitude,
-                  longitude: stop.longitude,
-                  placeUrl: stop.placeUrl ?? null,
-                  eventStartDate: stop.eventStartDate ?? null,
-                  eventEndDate: stop.eventEndDate ?? null,
-                  hashtags: ["#전국축제", "#데이트"],
-                  avgPricePerPerson: 0,
-                  isIndoor: false,
-                  phone: null,
-                  thumbnailUrl: null,
-                  recommendedMenus: [],
-                  aiSummary: `${stop.name} (${stop.categoryLabel})`,
-                };
-                handleAddPlace(target);
+                handleAddPlace(buildPlaceDetailFromMapStop(stop));
               }}
               headerTitle={`코스 동선 프리뷰 (${stops.length}곳)`}
               heightClassName="h-72 lg:h-80"
@@ -1546,9 +1445,6 @@ export function CourseBuilderClientView({
       {isPickerOpen && (
         <PlacePickerModal
           existingPlaceIds={existingPlaceIds}
-          initialKeyword={
-            stops[0]?.place.address.split(" ")[1] ?? "성수역"
-          }
           onAddPlace={(place) => {
             handleAddPlace(place);
             setIsPickerOpen(false);
@@ -1566,34 +1462,20 @@ export function CourseBuilderClientView({
       )}
 
       {spotlightPlace && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-2 backdrop-blur-xs animate-in fade-in duration-150 sm:p-5"
-          onClick={() => setSpotlightPlace(null)}
-        >
-          <div
-            className="relative max-h-[90dvh] w-full max-w-2xl lg:max-w-3xl overflow-hidden rounded-sm shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="max-h-[90dvh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              <PlaceSpotlightCard
-                place={spotlightPlace}
-                isSelectedInDraft={existingPlaceIds.has(spotlightPlace.id)}
-                onToggleDraft={(place) => {
-                  const target = stops.find((s) => s.place.id === place.id);
-                  if (target) {
-                    handleRemoveStop(target.uid);
-                    setSpotlightPlace(null);
-                  } else {
-                    handleAddPlace(place);
-                  }
-                }}
-                onClose={() => setSpotlightPlace(null)}
-              />
-            </div>
-          </div>
-        </div>
+        <PlaceSpotlightModal
+          place={spotlightPlace}
+          isSelectedInDraft={existingPlaceIds.has(spotlightPlace.id)}
+          onToggleDraft={(place) => {
+            const target = stops.find((s) => s.place.id === place.id);
+            if (target) {
+              handleRemoveStop(target.uid);
+              setSpotlightPlace(null);
+            } else {
+              handleAddPlace(place);
+            }
+          }}
+          onClose={() => setSpotlightPlace(null)}
+        />
       )}
     </div>
   );

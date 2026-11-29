@@ -5,9 +5,11 @@ import { useState, type FormEvent } from "react";
 import { Check, Loader2, LogOut } from "lucide-react";
 import { ApiError } from "@/shared/api/client";
 import type { OAuthProvider } from "@/shared/api/types";
+import { useBackdropClose } from "@/shared/ui/useBackdropClose";
 import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import { buildOAuthAuthorizeUrl } from "./auth-api";
 import { useAuth } from "./AuthContext";
+import { ProfileAvatarField } from "./ProfileAvatarField";
 
 type AuthMode = "login" | "signup" | "guest";
 type DevSeedPreset = "dayt" | "partner";
@@ -102,6 +104,7 @@ function hasAnyMissingOAuthKey(): boolean {
 
 function LoginDialog({ onClose }: { onClose: () => void }) {
   useModalScrollLock(true);
+  const backdropClose = useBackdropClose(onClose);
   const { loginWithOAuth, loginLocal, signupLocal, loginAsGuest } = useAuth();
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [loginId, setLoginId] = useState("");
@@ -184,7 +187,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="dayt-login-title"
-      onClick={onClose}
+      {...backdropClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
     >
       <div
@@ -463,6 +466,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
 
 function ProfileDialog({ onClose }: { onClose: () => void }) {
   useModalScrollLock(true);
+  const backdropClose = useBackdropClose(onClose);
   const { user, updateProfile, logout } = useAuth();
   const [nickname, setNickname] = useState(user?.nickname ?? "");
   const [profileImageUrl, setProfileImageUrl] = useState(
@@ -502,7 +506,7 @@ function ProfileDialog({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="dayt-profile-title"
-      onClick={onClose}
+      {...backdropClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
     >
       <div
@@ -546,22 +550,15 @@ function ProfileDialog({ onClose }: { onClose: () => void }) {
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="profile-image-url"
-              className="block text-xs font-bold text-foreground"
-            >
-              프로필 이미지 URL (선택)
-            </label>
-            <input
-              id="profile-image-url"
-              type="url"
-              placeholder="https://example.com/profile.jpg"
-              value={profileImageUrl}
-              onChange={(e) => setProfileImageUrl(e.target.value)}
-              className="mt-1.5 w-full rounded-sm border border-line bg-background px-3.5 py-2.5 text-sm text-foreground outline-none transition-colors focus:border-foreground"
-            />
-          </div>
+          <ProfileAvatarField
+            inputId="profile-image-file"
+            value={profileImageUrl}
+            onChange={(nextValue) => {
+              setProfileImageUrl(nextValue);
+              setSavedNotice(false);
+            }}
+            onError={setErrorMessage}
+          />
 
           {errorMessage && (
             <p className="rounded-sm bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600">

@@ -118,6 +118,7 @@ interface FallbackLandmarkSeed {
 }
 
 const FALLBACK_STATIONS: FallbackStationSeed[] = [
+  { name: "서울역", latitude: 37.55468, longitude: 126.9706, lines: ["1호선", "4호선", "경의중앙", "공항철도", "GTX-A"] },
   { name: "홍대입구역", latitude: 37.557192, longitude: 126.925381, lines: ["2호선", "경의중앙", "공항철도"] },
   { name: "가좌역", latitude: 37.568491, longitude: 126.915024, lines: ["경의중앙"] },
   { name: "망원역", latitude: 37.556085, longitude: 126.910052, lines: ["6호선"] },

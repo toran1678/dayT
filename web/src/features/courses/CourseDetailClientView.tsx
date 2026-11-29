@@ -21,7 +21,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
-import { PlaceSpotlightCard } from "@/features/places/PlaceSpotlightCard";
+import { buildPlaceDetailFromMapStop } from "@/features/places/place-map-adapter";
+import { PlaceSpotlightModal } from "@/features/places/PlaceSpotlightModal";
 import {
   useDraftPlaces,
   writeDraftPlaces,
@@ -58,6 +59,7 @@ import {
   fetchSharedCourseApi,
   updateCourseCollaboration,
 } from "./courses-api";
+import { TimelineStopRow } from "./TimelineStopRow";
 
 interface CourseDetailClientViewProps {
   courseId?: number;
@@ -657,114 +659,93 @@ export function CourseDetailClientView({
 
       {/* Split Layout: Timeline (Left) + Route Map & Summary (Right) */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="space-y-4 lg:col-span-7">
+        <section className="min-w-0 space-y-4 lg:col-span-7">
           <div className="rounded-md border border-line bg-surface p-5 sm:p-7">
-            <div className="space-y-2">
+            <div>
               {timelineItems.map((step, idx) => {
                 const isLast = idx === timelineItems.length - 1;
                 const isFocused = focusedOrder === step.visitOrder;
                 return (
-                  <div key={`${step.place.id}-${step.visitOrder}`}>
-                    <div className="flex gap-4">
-                      <div className="flex flex-col items-center">
-                        <button
-                          type="button"
-                          onClick={() => setFocusedOrder(step.visitOrder)}
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black shadow-xs ${
-                            isFocused
-                              ? "bg-surface-dark text-amber-300 ring-2 ring-amber-300"
-                              : "bg-primary text-white"
-                          }`}
-                        >
-                          {step.visitOrder}
-                        </button>
-                        {!isLast && (
-                          <div className="my-1.5 w-0.5 flex-1 bg-gradient-to-b from-primary/60 to-line" />
-                        )}
-                      </div>
-
-                      <div
-                        onClick={() => setFocusedOrder(step.visitOrder)}
-                        className={`mb-3 flex-1 cursor-pointer rounded-md border bg-background p-4 transition-colors sm:p-5 ${
-                          isFocused
-                            ? "border-primary shadow-[0_6px_20px_rgba(232,93,63,0.08)]"
-                            : "border-line hover:border-primary/35"
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-extrabold text-primary">
-                              {step.arrivalClock}
-                            </span>
-                            <span className="rounded-xs bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
-                              {CATEGORY_LABELS[step.place.categoryGroup]}
-                            </span>
-                          </div>
-                          <span className="text-xs font-bold text-foreground">
-                            {step.stayMinutes}분 체류 ·{" "}
-                            {step.estimatedCost === 0
-                              ? "무료"
-                              : `2인 ${step.estimatedCost.toLocaleString()}원`}
+                  <TimelineStopRow
+                    key={`${step.place.id}-${step.visitOrder}`}
+                    order={step.visitOrder}
+                    isFocused={isFocused}
+                    isLast={isLast}
+                    onSelect={() => setFocusedOrder(step.visitOrder)}
+                    transferContent={
+                      !isLast ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Footprints className="h-3 w-3 text-primary" />
+                          <span>
+                            도보 {step.travelMinutesToNext}분 (
+                            {formatDistanceKo(step.walkMeters)})
                           </span>
-                        </div>
-
-                        <div className="mt-1.5 flex items-start justify-between gap-2">
-                          <div>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSpotlightPlace(step.place);
-                              }}
-                              title="장소 상세 정보 보기"
-                              className="block cursor-pointer text-left text-base font-extrabold text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
-                            >
-                              {step.place.name}
-                            </button>
-                            <p className="text-xs text-muted">
-                              {step.place.address}
-                            </p>
-                          </div>
-                          {step.place.placeUrl && (
-                            <a
-                              href={step.place.placeUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-surface px-2.5 py-1 text-[11px] font-bold text-primary hover:underline"
-                            >
-                              <span>장소 링크</span>
-                              <ExternalLink className="h-3 w-3" />
-                            </a>
-                          )}
-                        </div>
-
-                        {step.memo && (
-                          <p className="mt-2.5 border-l-2 border-primary/40 bg-surface px-3 py-2 text-xs text-foreground/85">
-                            <strong className="mr-1.5 text-primary">메모</strong>
-                            {step.memo}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {!isLast && (
-                      <div className="mb-3 ml-12 inline-flex items-center gap-1.5 border-l-2 border-primary/30 pl-3 py-0.5 text-[11px] font-semibold text-muted">
-                        <Footprints className="h-3 w-3 text-primary" />
-                        <span>
-                          도보 {step.travelMinutesToNext}분 (
-                          {formatDistanceKo(step.walkMeters)})
+                        </span>
+                      ) : undefined
+                    }
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-extrabold text-primary">
+                          {step.arrivalClock}
+                        </span>
+                        <span className="rounded-xs bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
+                          {CATEGORY_LABELS[step.place.categoryGroup]}
                         </span>
                       </div>
+                      <span className="text-xs font-bold text-foreground">
+                        {step.stayMinutes}분 체류 ·{" "}
+                        {step.estimatedCost === 0
+                          ? "무료"
+                          : `2인 ${step.estimatedCost.toLocaleString()}원`}
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 flex items-start justify-between gap-2">
+                      <div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSpotlightPlace(step.place);
+                          }}
+                          title="장소 상세 정보 보기"
+                          className="block cursor-pointer text-left text-base font-extrabold text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                        >
+                          {step.place.name}
+                        </button>
+                        <p className="text-xs text-muted">
+                          {step.place.address}
+                        </p>
+                      </div>
+                      {step.place.placeUrl && (
+                        <a
+                          href={step.place.placeUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-surface px-2.5 py-1 text-[11px] font-bold text-primary hover:underline"
+                        >
+                          <span>장소 링크</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+
+                    {step.memo && (
+                      <p className="mt-2.5 border-l-2 border-primary/40 bg-surface px-3 py-2 text-xs text-foreground/85">
+                        <strong className="mr-1.5 text-primary">메모</strong>
+                        {step.memo}
+                      </p>
                     )}
-                  </div>
+                  </TimelineStopRow>
                 );
               })}
             </div>
           </div>
         </section>
 
-        <aside className="space-y-4 lg:col-span-5">
+        <aside className="min-w-0 space-y-4 lg:col-span-5">
           <div className="space-y-4 lg:sticky lg:top-24">
             <CourseRouteMap
               stops={mapStops}
@@ -774,9 +755,9 @@ export function CourseDetailClientView({
               onSelectStop={(s) => setFocusedOrder(s.order)}
               onOpenStopDetail={(stop) => {
                 const matched = course.places.find((s) => s.place.id === stop.id);
-                if (matched) {
-                  setSpotlightPlace(matched.place);
-                }
+                setSpotlightPlace(
+                  matched ? matched.place : buildPlaceDetailFromMapStop(stop),
+                );
               }}
               headerTitle={`확정 데이트 동선 (${course.places.length}곳)`}
               heightClassName="h-80 lg:h-96"
@@ -820,26 +801,12 @@ export function CourseDetailClientView({
       </div>
 
       {spotlightPlace && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-2 backdrop-blur-xs animate-in fade-in duration-150 sm:p-5"
-          onClick={() => setSpotlightPlace(null)}
-        >
-          <div
-            className="relative max-h-[90dvh] w-full max-w-2xl lg:max-w-3xl overflow-hidden rounded-sm shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="max-h-[90dvh] overflow-y-auto overscroll-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              <PlaceSpotlightCard
-                place={spotlightPlace}
-                isSelectedInDraft={draftIdSet.has(spotlightPlace.id)}
-                onToggleDraft={handleToggleDraft}
-                onClose={() => setSpotlightPlace(null)}
-              />
-            </div>
-          </div>
-        </div>
+        <PlaceSpotlightModal
+          place={spotlightPlace}
+          isSelectedInDraft={draftIdSet.has(spotlightPlace.id)}
+          onToggleDraft={handleToggleDraft}
+          onClose={() => setSpotlightPlace(null)}
+        />
       )}
     </div>
   );

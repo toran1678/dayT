@@ -478,7 +478,7 @@ export function DiariesClientView() {
                   maxLength={100}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="예: 성수동 전시 보고 노을 보며 커피 마신 오후"
+                  placeholder="오늘 데이트에서 가장 기억에 남은 제목을 적어보세요"
                   className="w-full rounded-sm border border-line bg-background px-4 py-2.5 text-sm font-extrabold text-foreground outline-none transition-colors focus:border-primary"
                 />
               </div>

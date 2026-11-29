@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -18,7 +19,6 @@ import {
   FolderHeart,
   HeartHandshake,
   LogOut,
-  MapPin,
   Moon,
   Plus,
   Route,
@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useTheme } from "@/features/theme/ThemeContext";
+import { isValidImageSrc } from "@/shared/lib/image-upload";
 import { PetStageIcon } from "@/features/together/PetStageIcon";
 import {
   fetchMyPetApi,
@@ -239,20 +240,21 @@ function MobileFloatingDockView({ pathname }: { pathname: string | null }) {
   );
 
   return (
-    <div className="fixed inset-x-3 bottom-3 z-40 sm:inset-x-6 sm:bottom-4 lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
       <nav
         aria-label="모바일 하단 메뉴"
-        className="relative mx-auto flex h-[66px] w-full max-w-md items-center justify-between rounded-md border border-line/80 bg-surface/95 px-2 py-1.5 shadow-[0_10px_30px_rgba(24,24,27,0.08)] backdrop-blur-xl"
+        className="w-full border-t border-line/90 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(24,24,27,0.06)] backdrop-blur-xl"
       >
-        <div className="relative grid h-full w-full grid-cols-5 items-center gap-1">
-          {/* Active Tab Sliding Background (Smooth Gliding Indicator) */}
+        <div className="relative grid h-[76px] w-full grid-cols-5 items-stretch">
+          {/* Active Tab Top Accent Bar & Vertical Fade Indicator */}
           {activeIndex >= 0 && (
             <div
               aria-hidden="true"
               style={{ transform: `translateX(${activeIndex * 100}%)` }}
-              className="pointer-events-none absolute inset-y-0.5 left-0 w-1/5 p-0.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
             >
-              <div className="h-full w-full rounded-sm bg-primary/10 border border-primary/20 dark:bg-primary/20 shadow-2xs" />
+              <div className="h-[2.5px] w-full bg-primary" />
+              <div className="h-[calc(100%-2.5px)] w-full bg-gradient-to-b from-primary/14 via-primary/5 to-transparent dark:from-primary/25 dark:via-primary/10 dark:to-transparent" />
             </div>
           )}
 
@@ -268,15 +270,15 @@ function MobileFloatingDockView({ pathname }: { pathname: string | null }) {
                 onClick={() => {
                   setClickedHref(item.href);
                 }}
-                className={`relative z-10 flex h-full flex-col items-center justify-center gap-0.5 rounded-sm text-[11px] transition-colors duration-200 select-none ${active
+                className={`relative z-10 flex h-full flex-col items-center justify-center gap-1.5 pt-1 pb-3 text-[11px] transition-colors duration-200 select-none ${active
                     ? "font-bold text-primary"
                     : "font-medium text-muted hover:text-foreground"
                   }`}
               >
                 <Icon
-                  className={`h-[18px] w-[18px] transition-transform duration-200 ${active
-                      ? "stroke-[2.5] scale-105 text-primary"
-                      : "stroke-[1.8] text-muted"
+                  className={`h-5 w-5 transition-transform duration-200 ${active
+                      ? "stroke-[2.4] text-primary"
+                      : "stroke-[1.7] text-muted"
                     }`}
                 />
                 <span className="truncate leading-none">{item.mobileLabel}</span>
@@ -297,13 +299,52 @@ function MobileFloatingDock() {
 interface ProfileMenuTriggerProps {
   nickname: string;
   email?: string | null;
+  profileImageUrl?: string | null;
   oauthProvider: string;
   onLogout: () => Promise<void>;
+}
+
+function UserAvatarBadge({
+  nickname,
+  profileImageUrl,
+  sizeClass = "h-6 w-6",
+}: {
+  nickname: string;
+  profileImageUrl?: string | null;
+  sizeClass?: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const trimmedUrl = profileImageUrl?.trim() ?? "";
+  const canShowImage =
+    Boolean(trimmedUrl) &&
+    isValidImageSrc(trimmedUrl) &&
+    failedSrc !== trimmedUrl;
+
+  return (
+    <span
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-dark text-[10px] font-black text-white ${sizeClass}`}
+    >
+      {canShowImage ? (
+        <Image
+          src={trimmedUrl}
+          alt={`${nickname} 프로필`}
+          fill
+          unoptimized
+          referrerPolicy="no-referrer"
+          onError={() => setFailedSrc(trimmedUrl)}
+          className="object-cover"
+        />
+      ) : (
+        nickname.slice(0, 1)
+      )}
+    </span>
+  );
 }
 
 function HeaderProfileMenuInner({
   nickname,
   email,
+  profileImageUrl,
   oauthProvider,
   onLogout,
 }: ProfileMenuTriggerProps) {
@@ -347,14 +388,16 @@ function HeaderProfileMenuInner({
         onClick={() => setIsProfileMenuOpen((prev) => !prev)}
         aria-expanded={isProfileMenuOpen}
         aria-haspopup="menu"
-        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors ${isProfileMenuOpen || isOnSettings
+        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-2.5 pl-1 text-xs font-bold text-foreground shadow-2xs transition-colors ${isProfileMenuOpen || isOnSettings
             ? "border-primary/50"
             : "border-line hover:border-primary/40"
           }`}
       >
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-dark text-[10px] font-black text-white">
-          {nickname.slice(0, 1)}
-        </span>
+        <UserAvatarBadge
+          nickname={nickname}
+          profileImageUrl={profileImageUrl}
+          sizeClass="h-6 w-6"
+        />
         <span className="max-w-24 truncate">{nickname}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 text-muted transition-transform duration-150 ${isProfileMenuOpen ? "rotate-180" : ""
@@ -368,13 +411,20 @@ function HeaderProfileMenuInner({
           aria-label="계정 메뉴"
           className="absolute top-full right-0 z-50 mt-2 w-48 rounded-md border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(24,24,27,0.12)]"
         >
-          <div className="mb-1 border-b border-line/70 px-3 py-2">
-            <p className="truncate text-xs font-extrabold text-foreground">
-              {nickname}
-            </p>
-            <p className="truncate text-[11px] text-muted">
-              {email ?? `${oauthProvider} 계정`}
-            </p>
+          <div className="mb-1 flex items-center gap-2.5 border-b border-line/70 px-3 py-2">
+            <UserAvatarBadge
+              nickname={nickname}
+              profileImageUrl={profileImageUrl}
+              sizeClass="h-7 w-7"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-extrabold text-foreground">
+                {nickname}
+              </p>
+              <p className="truncate text-[11px] text-muted">
+                {email ?? `${oauthProvider} 계정`}
+              </p>
+            </div>
           </div>
 
           <Link
@@ -452,24 +502,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [user?.coupleId, authenticatedFetch]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground">
       {/* Top Floating Editorial Header */}
       <header className="sticky top-0 z-30 border-b border-line bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[68px] lg:px-8">
           {/* Brand Logo */}
           <div className="flex items-center gap-4">
-            <Link href="/" className="group flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-surface-dark text-white transition-transform group-hover:scale-105">
-                <MapPin className="h-4 w-4 stroke-[2.2] text-primary" />
+            <Link href="/" className="group flex flex-col transition-opacity hover:opacity-85">
+              <span className="text-lg leading-none font-black tracking-tight text-foreground">
+                Day<span className="text-primary">T</span>
               </span>
-              <div className="flex flex-col">
-                <span className="text-lg leading-none font-black tracking-tight text-foreground">
-                  Day<span className="text-primary">T</span>
-                </span>
-                <span className="mt-0.5 text-[9px] font-semibold tracking-wider text-muted uppercase">
-                  Route & Moments
-                </span>
-              </div>
+              <span className="mt-0.5 text-[9px] font-semibold tracking-wider text-muted uppercase">
+                Route & Moments
+              </span>
             </Link>
           </div>
 
@@ -513,10 +558,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             {user ? (
               <Suspense
                 fallback={
-                  <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1.5 text-xs font-bold text-foreground shadow-2xs">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-dark text-[10px] font-black text-white">
-                      {user.nickname.slice(0, 1)}
-                    </span>
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pr-3 pl-1 text-xs font-bold text-foreground shadow-2xs">
+                    <UserAvatarBadge
+                      nickname={user.nickname}
+                      profileImageUrl={user.profileImageUrl}
+                      sizeClass="h-6 w-6"
+                    />
                     <span className="max-w-24 truncate">{user.nickname}</span>
                   </div>
                 }
@@ -524,6 +571,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <HeaderProfileMenuInner
                   nickname={user.nickname}
                   email={user.email}
+                  profileImageUrl={user.profileImageUrl}
                   oauthProvider={user.oauthProvider}
                   onLogout={logout}
                 />
@@ -544,7 +592,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main Content Container (Full 7xl Width for Rich Split Map Views) */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-8 lg:py-8">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-8 lg:py-8">
         {children}
       </main>
 

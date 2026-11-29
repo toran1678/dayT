@@ -63,6 +63,7 @@ import {
   type SurroundingPoi,
 } from "./map-context";
 import {
+  DEFAULT_MAP_CENTER,
   MAX_MAP_ZOOM,
   MIN_MAP_ZOOM,
   clampZoom,
@@ -131,6 +132,39 @@ type SelectedContextTarget =
   | { type: "POI"; poi: SurroundingPoi }
   | { type: "FESTIVAL"; stop: RouteMapStop }
   | null;
+
+function stableSyntheticPoiId(rawId: string): number {
+  let hash = 0;
+  for (let i = 0; i < rawId.length; i++) {
+    hash = (hash * 31 + rawId.charCodeAt(i)) | 0;
+  }
+  return 900_000_000 + (Math.abs(hash) % 99_999_999);
+}
+
+function buildStopFromSurroundingPoi(
+  poi: SurroundingPoi,
+  order: number,
+): RouteMapStop {
+  return {
+    id: stableSyntheticPoiId(poi.id),
+    order,
+    name: poi.name,
+    categoryGroup: poi.kind === "PARK" ? "PARK" : "EXHIBITION",
+    categoryLabel:
+      poi.categoryLabel ||
+      (poi.kind === "PARK"
+        ? "공원"
+        : poi.kind === "PARKING"
+          ? "주차장"
+          : "명소"),
+    latitude: poi.latitude,
+    longitude: poi.longitude,
+    address: poi.name,
+    placeUrl: poi.placeUrl,
+    stayMinutes: poi.kind === "PARK" ? 60 : poi.kind === "PARKING" ? 15 : 45,
+    estimatedCost: 0,
+  };
+}
 
 export function getStopCategoryVisual(
   categoryGroup?: PlaceCategoryGroup,
@@ -366,6 +400,7 @@ export function CourseRouteMap({
   }, [resolvedTheme]);
 
   const activeTheme = DAYT_MAP_THEMES[themeId];
+  const isDarkMap = activeTheme.isDark || resolvedTheme === "dark";
 
   const [isExpanded, setIsExpanded] = useState(false);
   // Default layer visibility: subway, landmarks, parking start OFF, festivals toggleable
@@ -411,7 +446,7 @@ export function CourseRouteMap({
           lng: searchAnchor.longitude,
           radius: 2000,
         }
-        : { lat: 37.54458, lng: 127.05597, radius: 2000 };
+        : { lat: DEFAULT_MAP_CENTER.lat, lng: DEFAULT_MAP_CENTER.lng, radius: 2000 };
     }
     const sumLat = focusStops.reduce((acc, s) => acc + s.latitude, 0);
     const sumLng = focusStops.reduce((acc, s) => acc + s.longitude, 0);
@@ -496,8 +531,8 @@ export function CourseRouteMap({
       };
     }
     return {
-      centerLat: 37.54458,
-      centerLng: 127.05597,
+      centerLat: DEFAULT_MAP_CENTER.lat,
+      centerLng: DEFAULT_MAP_CENTER.lng,
       zoom: 15,
     };
   }, [searchAnchor, focusStops]);
@@ -973,7 +1008,7 @@ export function CourseRouteMap({
             ? { lat: stops[0].latitude, lng: stops[0].longitude }
             : searchAnchor
               ? { lat: searchAnchor.latitude, lng: searchAnchor.longitude }
-              : { lat: 37.54458, lng: 127.05597 };
+              : DEFAULT_MAP_CENTER;
 
         if (!mapInstanceRef.current) {
           const mapInst = new gmaps.Map(mapContainerRef.current, {
@@ -2519,22 +2554,22 @@ export function CourseRouteMap({
     : heightClassName;
 
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-surface shadow-[0_12px_36px_rgba(24,24,27,0.05)]">
+    <div className="w-full max-w-full min-w-0 overflow-hidden rounded-md border border-line bg-surface shadow-[0_12px_36px_rgba(24,24,27,0.05)]">
       {/* 1. Map Header & Theme Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2.5 sm:px-5 sm:py-3">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             style={{ backgroundColor: activeTheme.routeStroke }}
             className="h-3 w-3 rounded-full shrink-0"
           />
-          <span className="text-sm font-black text-foreground">
+          <span className="truncate text-sm font-black text-foreground">
             {headerTitle}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex items-center gap-1 rounded-sm bg-surface-subtle p-1">
-            <Palette className="ml-2 mr-1 h-3.5 w-3.5 text-muted" />
+        <div className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-surface-subtle p-1 sm:gap-1">
+            <Palette className="ml-1.5 mr-0.5 h-3.5 w-3.5 shrink-0 text-muted sm:ml-2 sm:mr-1" />
             {(Object.keys(DAYT_MAP_THEMES) as DaytMapThemeId[]).map((key) => {
               const spec = DAYT_MAP_THEMES[key];
               const selected = themeId === key;
@@ -2546,7 +2581,7 @@ export function CourseRouteMap({
                     userChangedThemeRef.current = true;
                     setThemeId(key);
                   }}
-                  className={`rounded-xs px-3 py-1 text-xs font-extrabold transition-colors ${selected
+                  className={`whitespace-nowrap rounded-xs px-2.5 py-1 text-[11px] font-extrabold transition-colors sm:px-3 sm:text-xs ${selected
                       ? "bg-surface-dark text-white"
                       : "text-muted hover:text-foreground"
                     }`}
@@ -2559,14 +2594,14 @@ export function CourseRouteMap({
         </div>
       </div>
 
-      {/* 2. Compact Single-Line Surrounding Layer Toggles & Closest Station Pill */}
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-subtle/55 px-3 py-1.5 sm:px-4 sm:py-2 text-xs">
+      {/* 2. Compact Surrounding Layer Toggles & Closest Station Pill */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-line bg-surface-subtle/55 px-3 py-1.5 sm:gap-2 sm:px-4 sm:py-2 text-xs">
         {/* Layer Toggles Group */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={() => setShowSubwayLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-sm py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showSubwayLayer
+            className={`inline-flex items-center gap-1 rounded-sm py-1 pl-1 pr-2 text-[11px] font-bold whitespace-nowrap transition-all sm:gap-1.5 sm:pl-1.5 sm:pr-2.5 sm:text-xs ${showSubwayLayer
                 ? "bg-surface text-foreground shadow-2xs ring-1 ring-foreground/20"
                 : "bg-transparent text-muted opacity-75 hover:bg-surface/70 hover:text-foreground hover:opacity-100"
               }`}
@@ -2580,7 +2615,7 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowLandmarkLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-sm py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showLandmarkLayer
+            className={`inline-flex items-center gap-1 rounded-sm py-1 pl-1 pr-2 text-[11px] font-bold whitespace-nowrap transition-all sm:gap-1.5 sm:pl-1.5 sm:pr-2.5 sm:text-xs ${showLandmarkLayer
                 ? "bg-surface text-foreground shadow-2xs ring-1 ring-foreground/20"
                 : "bg-transparent text-muted opacity-75 hover:bg-surface/70 hover:text-foreground hover:opacity-100"
               }`}
@@ -2594,7 +2629,7 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowParkingLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-sm py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showParkingLayer
+            className={`inline-flex items-center gap-1 rounded-sm py-1 pl-1 pr-2 text-[11px] font-bold whitespace-nowrap transition-all sm:gap-1.5 sm:pl-1.5 sm:pr-2.5 sm:text-xs ${showParkingLayer
                 ? "bg-surface text-foreground shadow-2xs ring-1 ring-foreground/20"
                 : "bg-transparent text-muted opacity-75 hover:bg-surface/70 hover:text-foreground hover:opacity-100"
               }`}
@@ -2608,7 +2643,7 @@ export function CourseRouteMap({
           <button
             type="button"
             onClick={() => setShowFestivalLayer((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-sm py-1 pl-1.5 pr-2.5 text-[11px] font-bold transition-all sm:text-xs ${showFestivalLayer
+            className={`inline-flex items-center gap-1 rounded-sm py-1 pl-1 pr-2 text-[11px] font-bold whitespace-nowrap transition-all sm:gap-1.5 sm:pl-1.5 sm:pr-2.5 sm:text-xs ${showFestivalLayer
                 ? "bg-surface text-foreground shadow-2xs ring-1 ring-foreground/20"
                 : "bg-transparent text-muted opacity-75 hover:bg-surface/70 hover:text-foreground hover:opacity-100"
               }`}
@@ -2831,8 +2866,13 @@ export function CourseRouteMap({
                   style={{
                     left: `${Math.round(seg.midX)}px`,
                     top: `${Math.round(seg.midY)}px`,
+                    color: activeTheme.routeStroke,
                   }}
-                  className="pointer-events-none absolute z-[45] -translate-x-1/2 -translate-y-1/2 rounded-xs border border-primary/30 bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-primary shadow-xs"
+                  className={`pointer-events-none absolute z-[45] -translate-x-1/2 -translate-y-1/2 rounded-xs border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap backdrop-blur-xs ${
+                    isDarkMap
+                      ? "border-zinc-700/80 bg-zinc-900/92 shadow-md"
+                      : "border-primary/30 bg-surface/95 shadow-xs"
+                  }`}
                 >
                   도보 {seg.minutes}분 · {seg.distanceLabel}
                 </div>
@@ -2871,8 +2911,6 @@ export function CourseRouteMap({
                           : pin.priorityGroup === 3 || pin.priorityGroup === 4
                             ? "z-[22]"
                             : "z-20";
-
-              const isDarkMap = activeTheme.isDark || resolvedTheme === "dark";
 
               const surfaceClass = isDarkMap
                 ? isFocusedOrSelected
@@ -3064,7 +3102,7 @@ export function CourseRouteMap({
                   bounds: visibleBounds,
                 })
               }
-              className="pointer-events-auto inline-flex items-center gap-2 rounded-sm border border-primary/30 bg-surface-dark/95 px-5 py-2.5 text-xs sm:text-sm font-black text-white shadow-xl backdrop-blur-md transition-transform hover:scale-[1.02] hover:bg-primary disabled:opacity-70"
+              className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm bg-surface-dark/95 px-3.5 py-2 text-xs font-black text-white shadow-xl backdrop-blur-md transition-transform hover:scale-[1.02] hover:bg-primary disabled:opacity-70 sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm"
             >
               {isSearchingArea ? (
                 <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
@@ -3247,18 +3285,32 @@ export function CourseRouteMap({
             )}
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-              {selectedContext.type === "FESTIVAL" && onSelectStop && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectStop(selectedContext.stop);
-                    setSelectedContext(null);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2 py-1 text-[11px] font-bold text-foreground hover:bg-line/60"
-                >
-                  <span>상세 보기</span>
-                </button>
-              )}
+              {(selectedContext.type === "FESTIVAL" ||
+                (selectedContext.type === "POI" &&
+                  selectedContext.poi.kind !== "PARKING")) &&
+                (onOpenStopDetail || onSelectStop) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetStop =
+                        selectedContext.type === "FESTIVAL"
+                          ? selectedContext.stop
+                          : buildStopFromSurroundingPoi(
+                              selectedContext.poi,
+                              stops.length + 1,
+                            );
+                      if (onOpenStopDetail) {
+                        onOpenStopDetail(targetStop);
+                      } else {
+                        onSelectStop?.(targetStop);
+                      }
+                      setSelectedContext(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xs border border-line bg-surface-subtle px-2 py-1 text-[11px] font-bold text-foreground hover:bg-line/60"
+                  >
+                    <span>상세 보기</span>
+                  </button>
+                )}
               {onAddPlaceToCourse && (
                 <button
                   type="button"
@@ -3266,30 +3318,12 @@ export function CourseRouteMap({
                     if (selectedContext.type === "FESTIVAL") {
                       onAddPlaceToCourse(selectedContext.stop);
                     } else if (selectedContext.type === "POI") {
-                      const poi = selectedContext.poi;
-                      const numericId =
-                        Number(poi.id.replace(/\D/g, "")) ||
-                        Math.floor(Date.now() % 1000000);
-                      onAddPlaceToCourse({
-                        id: numericId,
-                        order: stops.length + 1,
-                        name: poi.name,
-                        categoryGroup: poi.kind === "PARK" ? "PARK" : "EXHIBITION",
-                        categoryLabel:
-                          poi.categoryLabel ||
-                          (poi.kind === "PARK"
-                            ? "공원"
-                            : poi.kind === "PARKING"
-                              ? "주차장"
-                              : "명소"),
-                        latitude: poi.latitude,
-                        longitude: poi.longitude,
-                        address: poi.name,
-                        placeUrl: poi.placeUrl,
-                        stayMinutes:
-                          poi.kind === "PARK" ? 60 : poi.kind === "PARKING" ? 15 : 45,
-                        estimatedCost: 0,
-                      });
+                      onAddPlaceToCourse(
+                        buildStopFromSurroundingPoi(
+                          selectedContext.poi,
+                          stops.length + 1,
+                        ),
+                      );
                     } else if (selectedContext.type === "STATION") {
                       const station = selectedContext.station;
                       const numericId =

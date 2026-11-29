@@ -6,7 +6,7 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **외부 도메인(`https://dayt.date/`) 응답·렌더링 병목 진단 및 풀스택 성능 최적화 완료**
+- **현재 단계**: **탐색 필터·지도 명소 상세보기·모바일 스팟라이트 모달 여백 및 달력 연·월 빠른 선택 개선 완료**
 - **현재 상태**: 
   - **외부 접속 성능 최적화 (`slippy-tile-math.ts`, `api/map/tiles/[z]/[x]/[y]/route.ts`, `ExploreClientView.tsx`, `SecurityConfig.java`, `application.yml`)**:
     - 지도 타일 오프스크린 버퍼를 상하좌우 `±2`타일에서 `±1`타일(256px)로 축소해 초기·패닝 타일 프록시 요청 수를 약 절반(~56건→~30건)으로 절감하고, `/api/map/tiles` Route Handler에 `globalThis` 기반 LRU 메모리 캐시(최대 600타일, TTL 1시간), 동시 요청 중복 제거(in-flight dedup), `4.5s` 타임아웃, `s-maxage=604800` CDN 캐시 헤더를 적용.
@@ -500,3 +500,21 @@
   - `places.google_price_checked_at`를 추가해 가격 미확인 매장도 Redis 24h 만료 후 재조회되지 않도록 영구 차단하고 축제 행사는 조회 대상에서 제외했으며, `README.md`와 `.env.example`에 `GOOGLE_PLACES_API_KEY` 자동 활성화 및 `GOOGLE_PLACES_ENABLED=false` 비활성화 방법 명시.
 - **외부 도메인(`https://dayt.date/`) 체감 속도 저하 진단 및 풀스택 최적화**:
   - 지도 타일 오프스크린 버퍼 축소(`±2`→`±1`, `slippy-tile-math.ts`), `/api/map/tiles` 인메모리 LRU 캐시·in-flight 중복 제거·타임아웃(`route.ts`), `fetchPagedPlaces` 페이지 병렬 요청(`ExploreClientView.tsx`), 백엔드 CORS `OPTIONS` 프리플라이트 1시간 캐싱(`SecurityConfig.java`) 및 Gzip JSON 압축(`application.yml`)을 반영하고 `next build`(18개 라우트)·`tsc --noEmit`·ESLint 통과를 확인함.
+- **헤더 브랜드 간소화 · 미드나잇 지도 UI 일치화 및 모바일 가로 오버플로 해결 (`AppShell.tsx`, `CourseRouteMap.tsx`, `ExploreClientView.tsx`, `CourseBuilderClientView.tsx`, `CourseDetailClientView.tsx`)**:
+  - 헤더 좌측 로고에서 `MapPin` 아이콘 박스를 제거해 텍스트 로고만 남겼고, `미드나잇 야경` 테마 시 `이 지역에서 다시 탐색` 버튼 테두리 제거 및 도보 시간 배지 다크 스타일 연동을 적용.
+  - 모바일 뷰에서 지도 레이어/테마 바가 한 줄로 넘치며 `<main>`을 키우던 현상을 `flex-wrap`/`overflow-x-auto`와 그리드 컬럼 `min-w-0`·셸 `overflow-x-clip`으로 해소(`tsc --noEmit` 통과).
+- **모달 드래그 닫힘 방지 · 프로필 이미지 직접 첨부 및 헤더 아바타 이미지 반영**:
+  - `useBackdropClose` 훅(`src/shared/ui/useBackdropClose.ts`)을 신설하고 7개 모달 오버레이(`ExploreClientView`, `CourseBuilderClientView`, `CourseDetailClientView`, `AuthModals`, `AiCourseRecommendModal`, `LocationPinPickerModal`, `PlacePickerModal`)에 적용해, 모달 내부 텍스트·지도 드래그 후 바깥 백드롭에서 마우스를 놓아도 모달이 닫히지 않도록 개선.
+  - 공통 이미지 압축/검증(`src/shared/lib/image-upload.ts`) 및 `ProfileAvatarField`(`src/features/auth/ProfileAvatarField.tsx`)를 구현해 `SettingsClientView`와 `AuthModals`의 URL 직접 입력을 이미지 파일 첨부·미리보기·자동 리사이징(360px JPEG Data URL)·제거 UI로 전환.
+  - `AppShell.tsx` 상단 헤더 프로필 배지 및 계정 드롭다운에 `profileImageUrl` 원형 아바타(`UserAvatarBadge`, 미설정·로드 실패 시 이니셜 폴백)를 적용하고 `tsc --noEmit` 및 변경 파일 ESLint 검증을 완료함.
+- **파비콘·매니페스트 반영, 코스 타임라인 UI 통합 및 코스 메이커/경유지 검색 개선**:
+  - 기존 기본 `src/app/favicon.ico`를 제거하고 `layout.tsx` 메타데이터 `icons`와 `src/app/manifest.ts`를 통해 `public/`의 ICO·PNG·Apple Touch·Android Chrome 아이콘 일괄 적용.
+  - 공통 `TimelineStopRow`(`src/features/courses/TimelineStopRow.tsx`)를 도입해 코스 보관함 상세(`CourseDetailClientView`)의 선택 UI(검정 배지·발광 효과 제거)를 코스 메이커(`CourseBuilderClientView`)와 통일하고, 양쪽 모두 도보/차량 구간의 세로선 단절 해소 및 마지막 경유지 연결선 유지.
+  - `CourseBuilderClientView`의 성수동 기본 제목/설명·예시 placeholder·`성수동 기본 3코스 불러오기` 버튼을 제거하고, `PlacePickerModal`의 초기 키워드를 비워 초기 빈 상태를 유지하는 동시에 `useRegionSuggestions` + `RegionSuggestDropdown` 기반 지역·지하철역 자동완성을 연동함(`tsc --noEmit`·ESLint 통과).
+- **개인 설정 '데이트 기본 취향' 실제 연동 및 AI 맞춤 코스 모달 개선 (`date-preferences.ts`, `CoursePreferenceControls.tsx`, `SettingsClientView.tsx`, `AiCourseRecommendModal.tsx`)**:
+  - `localStorage` 기반 `UserDatePreferences` 저장소(`date-preferences.ts`)와 공통 입력 컨트롤(`RegionAutocompleteInput`, `RadiusRangeControl`, `BudgetDirectInput`)을 구현해 개인 설정의 '데이트 기본 취향'(출발 지역·좌표, 탐색 반경, 데이트 테마, 선호 식사 메뉴, 1인 하루 예산 직접 입력, 코스 시간대)을 실제 저장 및 `AiCourseRecommendModal` 초기값으로 자동 연동함.
+  - 개인 설정에서 기존 한정 상권 버튼·미리보기 배지·`비 오는 날 실내 스팟 우선 추천` 토글을 제거하고, `AiCourseRecommendModal`의 기본 식사 메뉴 `일식` 자동 선택 버그(미선택 시 `[]` 유지, `음식점`/`어디든` 테마 선택 시에만 설정 메뉴 반영)와 예산 슬라이더를 직접 입력으로 개선(`tsc --noEmit`·ESLint 통과).
+- **OG 썸네일 적용, 탐색 기본값·필터 정리, 명소·공원 상세 보기 및 모바일 모달·달력 개선**:
+  - `layout.tsx`에 `public/og-image.png`(1672×941) 기반 Open Graph / Twitter 카드 메타데이터 및 프로덕션 `metadataBase` 폴백(`https://www.dayt.date`) 등록.
+  - 일기장 제목 placeholder 문구 정제(`DiariesClientView`), 탐색·지도 기본 위치 `서울역` 통일(`ExploreClientView`, `slippy-tile-math.ts`, `CourseRouteMap.tsx`, `map-context.ts`, `subway-search-data.ts`), 탐색 페이지 헤더(`ROUTE & SPOTS`) 위치 일치화 및 `DatePickerField` 연·월 그리드 빠른 선택 구현.
+  - 탐색 카테고리에서 `산책·야외`와 `행사·축제`를 제거해 지도 상단 레이어와의 중복을 없애고, `CourseRouteMap`의 `명소·공원` 마커 선택 시 `상세 보기` 버튼 추가 및 공통 `PlaceSpotlightModal`(모바일 좌우·하단 여백 없는 꽉 찬 바텀시트) 적용 완료(`tsc --noEmit`·ESLint 통과).

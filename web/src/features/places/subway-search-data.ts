@@ -473,6 +473,18 @@ export const SUBWAY_HINT_STATIONS: SubwayStationHint[] = [
     aliases: ["제주", "제주시청", "노형동", "애월", "드림타워", "연동"],
     kind: "area",
   },
+  {
+    id: "seoul-station",
+    name: "서울역",
+    lines: [
+      { label: "1호선", color: "#0052A4" },
+      { label: "4호선", color: "#00A5DE" },
+      { label: "공항철도", color: "#0090D2" },
+    ],
+    areaHint: "서울역 · 남산 · 회현 · 만리동 카페거리",
+    aliases: ["서울역", "서울", "만리동", "회현", "남대문", "후암동"],
+    kind: "station",
+  },
 ];
 
 export const POPULAR_DEFAULT_STATIONS: SubwayStationHint[] = [

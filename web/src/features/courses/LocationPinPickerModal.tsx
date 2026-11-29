@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Check, Crosshair, Loader2, LocateFixed, MapPin, Minus, Plus, X } from "lucide-react";
+import { useBackdropClose } from "@/shared/ui/useBackdropClose";
 import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import {
   getCachedUserCoords,
@@ -36,6 +37,7 @@ export function LocationPinPickerModal({
   onClose,
 }: LocationPinPickerModalProps) {
   useModalScrollLock(true);
+  const backdropClose = useBackdropClose(onClose);
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ width: 600, height: 420 });
 
@@ -225,7 +227,7 @@ export function LocationPinPickerModal({
   return (
     <div
       className="fixed inset-0 z-60 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      {...backdropClose}
     >
       <div
         className="flex max-h-[92vh] w-full max-w-xl lg:max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
