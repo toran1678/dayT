@@ -487,6 +487,14 @@ export function PlaceSpotlightCard({
                     fill
                     unoptimized
                     referrerPolicy="no-referrer"
+                    onError={() => {
+                      if (thumbSrc && !failedUrls[thumbSrc]) {
+                        setFailedUrls((prev) => ({
+                          ...prev,
+                          [thumbSrc]: true,
+                        }));
+                      }
+                    }}
                     sizes="60px"
                     className="object-cover"
                   />

@@ -9,21 +9,19 @@ function CompanionBadgeSvg({ className }: { className: string }) {
     <svg
       viewBox="0 0 24 24"
       fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
       className={className}
     >
-      {/* Duo Interlocking Hearts Companion Badge */}
       <path
-        d="M8.5 4.5C6.015 4.5 4 6.515 4 9c0 4.25 5.5 8.5 7.5 10 .324.243.676.243 1 0 2-1.5 7.5-5.75 7.5-10 0-2.485-2.015-4.5-4.5-4.5-1.74 0-3.24 1-3.9 2.45-.66-1.45-2.16-2.45-3.6-2.45z"
-        fill="#DF5435"
+        d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+        fill="currentColor"
+        fillOpacity="0.16"
       />
-      {/* Sparkle Companion Accent */}
-      <path
-        d="M18.5 2.5L19.2 4L20.7 4.7L19.2 5.4L18.5 6.9L17.8 5.4L16.3 4.7L17.8 4L18.5 2.5Z"
-        fill="#FBBF24"
-      />
-      <circle cx="8" cy="9" r="1.2" fill="#FFFFFF" opacity="0.9" />
     </svg>
   );
 }

@@ -415,8 +415,8 @@ export function AiCourseRecommendModal({
                     setIsSearchHintOpen(false);
                   }}
                   className={`rounded-sm px-3 py-1 text-xs font-bold ${regionKeyword === chip && !selectedPoint
-                      ? "bg-surface-dark text-white"
-                      : "border border-line bg-background text-muted hover:text-foreground"
+                    ? "bg-surface-dark text-white"
+                    : "border border-line bg-background text-muted hover:text-foreground"
                     }`}
                 >
                   {chip}
@@ -474,8 +474,8 @@ export function AiCourseRecommendModal({
                   type="button"
                   onClick={() => setRadiusKm(item.km)}
                   className={`rounded-xs px-2.5 py-0.5 text-[11px] font-bold transition-colors ${radiusKm === item.km
-                      ? "border border-primary bg-primary text-white"
-                      : "border border-line bg-surface text-muted hover:text-foreground"
+                    ? "border border-primary bg-primary text-white"
+                    : "border border-line bg-surface text-muted hover:text-foreground"
                     }`}
                 >
                   {item.label}
@@ -509,8 +509,8 @@ export function AiCourseRecommendModal({
                         )
                       }
                       className={`rounded-xs border border-solid px-2.5 py-0.5 text-[11px] font-bold transition-colors ${isTodaySelected
-                          ? "border-primary bg-primary text-white"
-                          : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
+                        ? "border-primary bg-primary text-white"
+                        : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                         }`}
                     >
                       오늘
@@ -523,8 +523,8 @@ export function AiCourseRecommendModal({
                         )
                       }
                       className={`rounded-xs border border-solid px-2.5 py-0.5 text-[11px] font-bold transition-colors ${isWeekendSelected
-                          ? "border-primary bg-primary text-white"
-                          : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
+                        ? "border-primary bg-primary text-white"
+                        : "border-line bg-surface text-muted hover:border-foreground/30 hover:text-foreground"
                         }`}
                     >
                       이번 주말
@@ -563,8 +563,8 @@ export function AiCourseRecommendModal({
                       type="button"
                       onClick={() => toggleTheme(theme)}
                       className={`inline-flex items-center gap-1.5 rounded-sm border border-solid px-3 py-1.5 text-xs font-bold transition-colors ${active
-                          ? "border-primary bg-primary text-white"
-                          : "border-line bg-background text-muted hover:border-foreground/30 hover:text-foreground"
+                        ? "border-primary bg-primary text-white"
+                        : "border-line bg-background text-muted hover:border-foreground/30 hover:text-foreground"
                         }`}
                     >
                       <ThemeIcon className="h-3.5 w-3.5 shrink-0" />
@@ -589,8 +589,8 @@ export function AiCourseRecommendModal({
                     type="button"
                     onClick={() => setTimeSlot(slot.code)}
                     className={`rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${timeSlot === slot.code
-                        ? "border border-surface-dark bg-surface-dark text-white"
-                        : "border border-line bg-background text-muted hover:text-foreground"
+                      ? "border border-surface-dark bg-surface-dark text-white"
+                      : "border border-line bg-background text-muted hover:text-foreground"
                       }`}
                   >
                     {slot.label}
@@ -602,20 +602,21 @@ export function AiCourseRecommendModal({
 
           {/* 3. Food Preferences */}
           <div className="space-y-2 border-t border-line/70 pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
               <span className="block text-xs font-extrabold text-foreground">
                 4. 선호하는 식사 메뉴 (선택)
               </span>
-              {!hasFoodTheme && (
-                <span className="text-[11px] font-medium text-muted">
-                  &apos;음식점&apos; 또는 &apos;어디든&apos; 테마 선택 시 반영
-                </span>
-              )}
+              <span
+                aria-hidden={hasFoodTheme}
+                className={`text-[11px] font-medium text-muted transition-opacity duration-150 ${hasFoodTheme ? "pointer-events-none opacity-0 select-none" : "opacity-100"
+                  }`}
+              >
+                &apos;음식점&apos; 또는 &apos;어디든&apos; 테마 선택 시 반영
+              </span>
             </div>
             <div
-              className={`flex flex-wrap gap-1.5 transition-opacity ${
-                hasFoodTheme ? "" : "opacity-60"
-              }`}
+              className={`flex flex-wrap gap-1.5 transition-opacity ${hasFoodTheme ? "" : "opacity-60"
+                }`}
             >
               {FOODS.map((food) => {
                 const active = hasFoodTheme && selectedFoods.includes(food);
@@ -625,8 +626,8 @@ export function AiCourseRecommendModal({
                     type="button"
                     onClick={() => toggleFood(food)}
                     className={`rounded-sm px-3 py-1 text-xs font-bold transition-colors ${active
-                        ? "border border-surface-dark bg-surface-dark text-white"
-                        : "border border-line bg-background text-muted hover:text-foreground"
+                      ? "border border-surface-dark bg-surface-dark text-white"
+                      : "border border-line bg-background text-muted hover:text-foreground"
                       }`}
                   >
                     {food}
@@ -651,8 +652,8 @@ export function AiCourseRecommendModal({
                   type="button"
                   onClick={() => setIsUnlimitedBudget((prev) => !prev)}
                   className={`inline-flex items-center rounded-sm border border-solid px-2.5 py-1 text-xs font-bold transition-colors ${isUnlimitedBudget
-                      ? "border-primary bg-primary text-white"
-                      : "border-line bg-surface text-muted hover:text-foreground"
+                    ? "border-primary bg-primary text-white"
+                    : "border-line bg-surface text-muted hover:text-foreground"
                     }`}
                 >
                   <span>예산 무관</span>
@@ -704,8 +705,8 @@ export function AiCourseRecommendModal({
                     type="button"
                     onClick={() => toggleMood(mood)}
                     className={`rounded-sm px-3 py-1 text-xs font-bold transition-colors ${active
-                        ? "border border-foreground bg-surface-subtle text-foreground"
-                        : "border border-line bg-background text-muted hover:text-foreground"
+                      ? "border border-foreground bg-surface-subtle text-foreground"
+                      : "border border-line bg-background text-muted hover:text-foreground"
                       }`}
                   >
                     #{mood}

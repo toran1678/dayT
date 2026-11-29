@@ -1638,49 +1638,227 @@ export function CourseRouteMap({
       });
     }
 
-    // Step 1: Distance-based Marker Clustering for Zoom <= 14 (Prevents visual clutter when zoomed out)
-    const shouldCluster = viewport.zoom <= 14;
-    const finalClusters: ProjectedCluster[] = [];
-    let unclusteredPins: ProjectedPin[] = [];
+    // Step 1: Naver-Map Style Zoom-Responsive Density Cap + Hotspot Clustering
+    // Shows well-spaced top representatives when zoomed out, and reveals more spots as user zooms in
+    const viewportPins = allPins.filter((p) => p.inViewport);
+    const hasAnyDraftStop = stops.some((s) => s.isDraft);
+    const isDedicatedCourseView = connectRoute && !hasAnyDraftStop;
 
-    if (shouldCluster) {
-      const CLUSTER_PX_DIST = viewport.zoom <= 12 ? 65 : 50;
-      const visited = new Set<string>();
-      const candidatePins = allPins.filter((p) => p.inViewport);
+    const STOP_QUOTA =
+      viewport.zoom <= 12
+        ? 14
+        : viewport.zoom === 13
+          ? 20
+          : viewport.zoom === 14
+            ? 24
+            : viewport.zoom === 15
+              ? 28
+              : viewport.zoom === 16
+                ? 60
+                : viewport.zoom === 17
+                  ? 120
+                  : Infinity;
+    const MIN_STOP_SPACING_PX =
+      viewport.zoom <= 12
+        ? 68
+        : viewport.zoom === 13
+          ? 60
+          : viewport.zoom === 14
+            ? 54
+            : viewport.zoom === 15
+              ? 48
+              : viewport.zoom === 16
+                ? 32
+                : viewport.zoom === 17
+                  ? 18
+                  : 0;
 
-      // Separate draft route pins and actively selected pins so user can always see active spots clearly
-      for (const p of candidatePins) {
-        if (p.isDraft || p.isSelected) {
-          unclusteredPins.push(p);
-          visited.add(p.markerKey);
+    // Pre-compute walking segment midpoints so background candidates/clusters avoid covering them
+    const draftLineMidpoints: Array<{ x: number; y: number }> = [];
+    if (connectRoute) {
+      const routeLineStops = (
+        hasAnyDraftStop ? stops.filter((s) => s.isDraft) : stops
+      )
+        .slice()
+        .sort((a, b) => a.order - b.order);
+      for (let i = 0; i < routeLineStops.length - 1; i++) {
+        const aPx = latLngToContainerPx(
+          routeLineStops[i].latitude,
+          routeLineStops[i].longitude,
+          viewport,
+          containerSize.width,
+          containerSize.height,
+        );
+        const bPx = latLngToContainerPx(
+          routeLineStops[i + 1].latitude,
+          routeLineStops[i + 1].longitude,
+          viewport,
+          containerSize.width,
+          containerSize.height,
+        );
+        if (Math.hypot(bPx.x - aPx.x, bPx.y - aPx.y) >= 68) {
+          draftLineMidpoints.push({
+            x: (aPx.x + bPx.x) / 2,
+            y: (aPx.y + bPx.y) / 2,
+          });
         }
       }
+    }
 
-      for (let i = 0; i < candidatePins.length; i++) {
-        const pinA = candidatePins[i];
+    const alwaysVisiblePins: ProjectedPin[] = [];
+    const generalStopPins: ProjectedPin[] = [];
+    const generalFestivalPins: ProjectedPin[] = [];
+    const generalPoiPins: ProjectedPin[] = [];
+
+    for (const p of viewportPins) {
+      const isRoutePinned =
+        p.isDraft || p.isSelected || (isDedicatedCourseView && p.kind === "STOP");
+      if (isRoutePinned || p.kind === "STATION") {
+        alwaysVisiblePins.push(p);
+      } else if (p.kind === "FESTIVAL") {
+        generalFestivalPins.push(p);
+      } else if (p.kind === "POI") {
+        generalPoiPins.push(p);
+      } else {
+        generalStopPins.push(p);
+      }
+    }
+
+    // Interleave general stops by category group so restaurants/cafes/exhibitions/parks stay balanced
+    const buckets = new Map<string, ProjectedPin[]>();
+    for (const p of generalStopPins) {
+      const key = p.stop?.categoryGroup ?? "ETC";
+      const list = buckets.get(key);
+      if (list) list.push(p);
+      else buckets.set(key, [p]);
+    }
+    const balancedStopPins: ProjectedPin[] = [];
+    const bucketQueues = Array.from(buckets.values());
+    let roundIdx = 0;
+    while (balancedStopPins.length < generalStopPins.length) {
+      let added = false;
+      for (const q of bucketQueues) {
+        if (roundIdx < q.length) {
+          balancedStopPins.push(q[roundIdx]);
+          added = true;
+        }
+      }
+      if (!added) break;
+      roundIdx++;
+    }
+
+    const selectedGeneralStops: ProjectedPin[] = [];
+    const suppressedStops: ProjectedPin[] = [];
+
+    if (MIN_STOP_SPACING_PX <= 0 || balancedStopPins.length <= 10) {
+      selectedGeneralStops.push(...balancedStopPins);
+    } else {
+      const spacingTrackers: Array<{ x: number; y: number }> = [
+        ...alwaysVisiblePins.map((p) => ({ x: p.x, y: p.y })),
+      ];
+      for (const pin of balancedStopPins) {
+        if (selectedGeneralStops.length >= STOP_QUOTA) {
+          suppressedStops.push(pin);
+          continue;
+        }
+        const hitsRouteMid = draftLineMidpoints.some(
+          (m) => Math.abs(pin.x - m.x) < 48 && Math.abs(pin.y - m.y) < 24,
+        );
+        const hitsVisible = spacingTrackers.some(
+          (pt) => Math.hypot(pin.x - pt.x, pin.y - pt.y) < MIN_STOP_SPACING_PX,
+        );
+        if (hitsRouteMid || hitsVisible) {
+          suppressedStops.push(pin);
+          continue;
+        }
+        selectedGeneralStops.push(pin);
+        spacingTrackers.push({ x: pin.x, y: pin.y });
+      }
+    }
+
+    // Also lightly thin overlapping festivals when zoomed out (clusters handle dense festival pockets)
+    const selectedFestivals: ProjectedPin[] = [];
+    const suppressedFestivals: ProjectedPin[] = [];
+    if (viewport.zoom >= 16 || generalFestivalPins.length <= 6) {
+      selectedFestivals.push(...generalFestivalPins);
+    } else {
+      const festSpacing = viewport.zoom <= 13 ? 52 : 38;
+      for (const fest of generalFestivalPins) {
+        const overlaps = selectedFestivals.some(
+          (s) => Math.hypot(fest.x - s.x, fest.y - s.y) < festSpacing,
+        );
+        if (overlaps) {
+          suppressedFestivals.push(fest);
+        } else {
+          selectedFestivals.push(fest);
+        }
+      }
+    }
+
+    // Thin dense background POIs at lower zooms
+    const selectedPois: ProjectedPin[] = [];
+    const poiSpacing = viewport.zoom <= 14 ? 56 : viewport.zoom === 15 ? 42 : 0;
+    for (const poi of generalPoiPins) {
+      if (
+        poiSpacing > 0 &&
+        (selectedPois.some((s) => Math.hypot(poi.x - s.x, poi.y - s.y) < poiSpacing) ||
+          alwaysVisiblePins.some((s) => Math.hypot(poi.x - s.x, poi.y - s.y) < 34))
+      ) {
+        continue;
+      }
+      selectedPois.push(poi);
+    }
+
+    let unclusteredPins: ProjectedPin[] = [
+      ...alwaysVisiblePins,
+      ...selectedGeneralStops,
+      ...selectedFestivals,
+      ...selectedPois,
+    ];
+    const finalClusters: ProjectedCluster[] = [];
+
+    // Cluster only substantial hidden hotspots (never clutter Z15 with tiny 2~5 pin pills)
+    const hotspotPool = [...suppressedStops, ...suppressedFestivals];
+    const shouldBuildHotspots = viewport.zoom <= 15 && hotspotPool.length > 0;
+    const MIN_CLUSTER_SIZE =
+      viewport.zoom <= 13 ? 4 : viewport.zoom === 14 ? 6 : 9;
+    const HOTSPOT_RADIUS_PX =
+      viewport.zoom <= 13 ? 96 : viewport.zoom === 14 ? 90 : 88;
+    const MAX_CLUSTERS_PER_VIEW =
+      viewport.zoom <= 14 ? 7 : 5;
+
+    if (shouldBuildHotspots) {
+      const visited = new Set<string>();
+      const rawClusters: ProjectedCluster[] = [];
+
+      for (let i = 0; i < hotspotPool.length; i++) {
+        const pinA = hotspotPool[i];
         if (visited.has(pinA.markerKey)) continue;
 
-        const clusterGroup: ProjectedPin[] = [pinA];
+        const group: ProjectedPin[] = [pinA];
         visited.add(pinA.markerKey);
 
-        for (let j = i + 1; j < candidatePins.length; j++) {
-          const pinB = candidatePins[j];
+        for (let j = i + 1; j < hotspotPool.length; j++) {
+          const pinB = hotspotPool[j];
           if (visited.has(pinB.markerKey)) continue;
-
-          const dist = Math.hypot(pinB.x - pinA.x, pinB.y - pinA.y);
-          if (dist <= CLUSTER_PX_DIST) {
-            clusterGroup.push(pinB);
+          if (Math.hypot(pinB.x - pinA.x, pinB.y - pinA.y) <= HOTSPOT_RADIUS_PX) {
+            group.push(pinB);
             visited.add(pinB.markerKey);
           }
         }
 
-        if (clusterGroup.length >= 2) {
+        const festivalCount = group.filter(
+          (p) => p.kind === "FESTIVAL" || p.stop?.categoryLabel.includes("축제"),
+        ).length;
+        const stopCount = group.length - festivalCount;
+        const isMainlyFestival = festivalCount > stopCount;
+        const threshold = isMainlyFestival ? 3 : MIN_CLUSTER_SIZE;
+
+        if (group.length >= threshold) {
           const avgLat =
-            clusterGroup.reduce((sum, p) => sum + p.latitude, 0) /
-            clusterGroup.length;
+            group.reduce((sum, p) => sum + p.latitude, 0) / group.length;
           const avgLng =
-            clusterGroup.reduce((sum, p) => sum + p.longitude, 0) /
-            clusterGroup.length;
+            group.reduce((sum, p) => sum + p.longitude, 0) / group.length;
           const clusterPx = latLngToContainerPx(
             avgLat,
             avgLng,
@@ -1688,30 +1866,21 @@ export function CourseRouteMap({
             containerSize.width,
             containerSize.height,
           );
-
-          const festivalCount = clusterGroup.filter(
-            (p) => p.kind === "FESTIVAL" || p.stop?.categoryLabel.includes("축제"),
-          ).length;
-          const stopCount = clusterGroup.length - festivalCount;
-          const isMainlyFestival = festivalCount > stopCount;
-
-          finalClusters.push({
-            clusterKey: `cluster:${Math.round(avgLat * 1000)}:${Math.round(avgLng * 1000)}:${clusterGroup.length}`,
+          rawClusters.push({
+            clusterKey: `cluster:${Math.round(avgLat * 1000)}:${Math.round(avgLng * 1000)}:${group.length}`,
             latitude: avgLat,
             longitude: avgLng,
             x: clusterPx.x,
             y: clusterPx.y,
-            totalCount: clusterGroup.length,
+            totalCount: group.length,
             festivalCount,
             stopCount,
             isMainlyFestival,
             hasSelected: false,
             title: isMainlyFestival
               ? `행사·축제 ${festivalCount}곳`
-              : `주변 장소 ${clusterGroup.length}곳 (클릭하여 확대)`,
+              : `주변 장소 +${group.length}곳 (클릭하여 확대)`,
           });
-        } else {
-          unclusteredPins.push(pinA);
         }
       }
 
@@ -1743,21 +1912,21 @@ export function CourseRouteMap({
           hasSelected: a.hasSelected || b.hasSelected,
           title: isMainlyFestival
             ? `행사·축제 ${festivalCount}곳`
-            : `주변 장소 ${total}곳 (클릭하여 확대)`,
+            : `주변 장소 +${total}곳 (클릭하여 확대)`,
         };
       };
 
-      // Iteratively merge overlapping cluster badges until fixed point
-      let workingClusters = finalClusters.map((c) => ({ ...c }));
+      // Merge nearby hotspots so only clean major badges remain
+      let workingClusters = rawClusters;
       let mergedAny = true;
       let mergePasses = 0;
-      while (mergedAny && mergePasses < 24) {
+      while (mergedAny && mergePasses < 16) {
         mergedAny = false;
         mergePasses += 1;
         const nextPass: ProjectedCluster[] = [];
         for (const c of workingClusters) {
           const overlapIdx = nextPass.findIndex(
-            (m) => Math.abs(m.x - c.x) < 64 && Math.abs(m.y - c.y) < 36,
+            (m) => Math.hypot(m.x - c.x, m.y - c.y) < 105,
           );
           if (overlapIdx >= 0) {
             nextPass[overlapIdx] = mergeTwoClusters(nextPass[overlapIdx], c);
@@ -1769,115 +1938,82 @@ export function CourseRouteMap({
         workingClusters = nextPass;
       }
 
-      // Collision-aware placement: keep every cluster clear of pins, top button, and other clusters
+      workingClusters.sort((a, b) => b.totalCount - a.totalCount);
+
+      // Place top hotspot badges cleanly without colliding with route stops, walking badges, or pins
       const candidateOffsets: ReadonlyArray<readonly [number, number]> = [
         [0, 0],
-        [0, -38],
-        [0, 38],
-        [-66, 0],
-        [66, 0],
-        [-58, -36],
-        [58, -36],
-        [-58, 36],
-        [58, 36],
-        [0, -72],
-        [0, 72],
+        [0, -34],
+        [0, 34],
+        [-42, 0],
+        [42, 0],
+        [-36, -32],
+        [36, -32],
+        [-36, 32],
+        [36, 32],
       ];
       const placedClusters: ProjectedCluster[] = [];
       for (const c of workingClusters) {
-        const isClearOfPinsAndClusters = (cx: number, cy: number) =>
+        if (placedClusters.length >= MAX_CLUSTERS_PER_VIEW) break;
+
+        const isClearOfRouteAndPins = (cx: number, cy: number) =>
+          !alwaysVisiblePins.some(
+            (p) => Math.abs(cx - p.x) < 58 && Math.abs(cy - p.y) < 40,
+          ) &&
+          !draftLineMidpoints.some(
+            (m) => Math.abs(cx - m.x) < 68 && Math.abs(cy - m.y) < 32,
+          ) &&
           !unclusteredPins.some(
-            (p) => Math.abs(cx - p.x) < 50 && Math.abs(cy - p.y) < 34,
+            (p) => Math.abs(cx - p.x) < 36 && Math.abs(cy - p.y) < 32,
           ) &&
           !placedClusters.some(
-            (other) => Math.abs(cx - other.x) < 64 && Math.abs(cy - other.y) < 36,
+            (other) => Math.hypot(cx - other.x, cy - other.y) < 92,
           );
 
         const isInsideComfortableBounds = (cx: number, cy: number) =>
           cx >= 36 &&
           cx <= containerSize.width - 36 &&
-          cy >= 22 &&
-          cy <= containerSize.height - 22 &&
+          cy >= 26 &&
+          cy <= containerSize.height - 26 &&
           !(cy < 62 && Math.abs(cx - containerSize.width / 2) < 125);
 
         let chosen: { x: number; y: number } | null = null;
         for (const [dx, dy] of candidateOffsets) {
           const cx = c.x + dx;
           const cy = c.y + dy;
-          if (isInsideComfortableBounds(cx, cy) && isClearOfPinsAndClusters(cx, cy)) {
+          if (isInsideComfortableBounds(cx, cy) && isClearOfRouteAndPins(cx, cy)) {
             chosen = { x: cx, y: cy };
             break;
           }
         }
-
-        if (!chosen) {
-          for (const [dx, dy] of candidateOffsets) {
-            const cx = c.x + dx;
-            const cy = c.y + dy;
-            if (
-              cx >= 28 &&
-              cx <= containerSize.width - 28 &&
-              cy >= 18 &&
-              cy <= containerSize.height - 18 &&
-              isClearOfPinsAndClusters(cx, cy)
-            ) {
-              chosen = { x: cx, y: cy };
-              break;
-            }
-          }
-        }
-
         if (chosen) {
           placedClusters.push({ ...c, x: chosen.x, y: chosen.y });
-        } else if (placedClusters.length > 0) {
-          // Merge into nearest already-placed cluster without moving it into a collision
-          let nearestIdx = 0;
-          let nearestDist = Infinity;
-          for (let i = 0; i < placedClusters.length; i++) {
-            const other = placedClusters[i];
-            const dist = Math.hypot(other.x - c.x, other.y - c.y);
-            if (dist < nearestDist) {
-              nearestDist = dist;
-              nearestIdx = i;
-            }
-          }
-          placedClusters[nearestIdx] = mergeTwoClusters(
-            placedClusters[nearestIdx],
-            c,
-            true,
-          );
-        } else {
-          placedClusters.push(c);
         }
       }
 
-      finalClusters.length = 0;
       finalClusters.push(...placedClusters);
-    } else {
-      unclusteredPins = allPins.filter((p) => p.inViewport);
+    }
 
-      // Micro de-collision for identically overlapping coordinates (only if distance < 3px)
-      // Uses deterministic index offset instead of volatile iterative relaxation to PREVENT JITTER
-      for (let i = 0; i < unclusteredPins.length; i++) {
-        const pA = unclusteredPins[i];
-        let overlapCount = 0;
-        for (let j = 0; j < i; j++) {
-          const pB = unclusteredPins[j];
-          if (Math.hypot(pA.rawX - pB.rawX, pA.rawY - pB.rawY) < 3) {
-            overlapCount++;
-          }
+    // Micro de-collision for any identically overlapping visible pins (< 3px)
+    for (let i = 0; i < unclusteredPins.length; i++) {
+      const pA = unclusteredPins[i];
+      let overlapCount = 0;
+      for (let j = 0; j < i; j++) {
+        const pB = unclusteredPins[j];
+        if (Math.hypot(pA.rawX - pB.rawX, pA.rawY - pB.rawY) < 3) {
+          overlapCount++;
         }
-        if (overlapCount > 0) {
-          const angle = (overlapCount * 2.39996) % (Math.PI * 2);
-          const offset = Math.min(18, overlapCount * 12);
-          pA.x = pA.rawX + Math.cos(angle) * offset;
-          pA.y = pA.rawY + Math.sin(angle) * offset;
-          pA.isOffset = true;
-        } else {
-          pA.x = pA.rawX;
-          pA.y = pA.rawY;
-          pA.isOffset = false;
-        }
+      }
+      if (overlapCount > 0) {
+        const angle = (overlapCount * 2.39996) % (Math.PI * 2);
+        const offset = Math.min(18, overlapCount * 12);
+        pA.x = pA.rawX + Math.cos(angle) * offset;
+        pA.y = pA.rawY + Math.sin(angle) * offset;
+        pA.isOffset = true;
+      } else {
+        pA.x = pA.rawX;
+        pA.y = pA.rawY;
+        pA.isOffset = false;
       }
     }
 
@@ -2054,6 +2190,7 @@ export function CourseRouteMap({
     return { visiblePins: unclusteredPins, clusters: finalClusters };
   }, [
     stops,
+    connectRoute,
     festivalStops,
     showFestivalLayer,
     showSubwayLayer,
@@ -2685,7 +2822,7 @@ export function CourseRouteMap({
                 ))}
             </svg>
 
-            {/* Walking Segment Minute Badges */}
+            {/* Walking Segment Minute Badges (Always above background clusters) */}
             {projectedPolylines.map((seg) =>
               seg.pixelLen >= 68 ? (
                 <div
@@ -2695,7 +2832,7 @@ export function CourseRouteMap({
                     left: `${Math.round(seg.midX)}px`,
                     top: `${Math.round(seg.midY)}px`,
                   }}
-                  className="pointer-events-none absolute z-[16] -translate-x-1/2 -translate-y-1/2 rounded-xs border border-primary/30 bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-primary shadow-xs"
+                  className="pointer-events-none absolute z-[45] -translate-x-1/2 -translate-y-1/2 rounded-xs border border-primary/30 bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-primary shadow-xs"
                 >
                   도보 {seg.minutes}분 · {seg.distanceLabel}
                 </div>
@@ -2720,19 +2857,19 @@ export function CourseRouteMap({
                   : "-translate-x-[14px] -translate-y-1/2 gap-1.5 pl-1 pr-2.5 py-1";
 
               const zClass = isHovered
-                ? "z-40 scale-105"
+                ? "z-[60] scale-105"
                 : pin.isSelected
-                  ? "z-35"
-                  : !showFullLabel
-                    ? "z-25"
-                    : pin.priorityGroup === 1
-                      ? "z-[24]"
-                      : pin.priorityGroup === 2
-                        ? "z-[23]"
-                        : pin.priorityGroup === 3 || pin.priorityGroup === 4
-                          ? "z-[22]"
-                          : pin.isDraft
-                            ? "z-[21]"
+                  ? "z-[55]"
+                  : pin.isDraft
+                    ? "z-[46]"
+                    : !showFullLabel
+                      ? "z-[25]"
+                      : pin.priorityGroup === 1
+                        ? "z-[24]"
+                        : pin.priorityGroup === 2
+                          ? "z-[23]"
+                          : pin.priorityGroup === 3 || pin.priorityGroup === 4
+                            ? "z-[22]"
                             : "z-20";
 
               const isDarkMap = activeTheme.isDark || resolvedTheme === "dark";
@@ -2840,7 +2977,7 @@ export function CourseRouteMap({
               );
             })}
 
-            {/* Clustered Pin Badges (Rendered strictly on top of all pins with z-[50] so they never get obscured) */}
+            {/* Compact Hotspot Badges (Below active route stops & walking guides, z-[38]) */}
             {projectedClusters.map((cluster) => {
               if (
                 cluster.x < -60 ||
@@ -2853,8 +2990,8 @@ export function CourseRouteMap({
 
               const isFestivalTheme = cluster.isMainlyFestival;
               const clusterBgClass = isFestivalTheme
-                ? "bg-white text-zinc-900 border border-pink-200/90 ring-2 ring-pink-500/20 shadow-md"
-                : "bg-white text-zinc-900 border border-zinc-200/90 ring-2 ring-black/5 shadow-md";
+                ? "bg-white text-zinc-900 border-2 border-pink-500/80 px-2.5 h-7.5 gap-1 shadow-md"
+                : "bg-white text-zinc-900 border-2 border-primary/80 min-w-8 h-8 px-2 justify-center shadow-md";
 
               return (
                 <button
@@ -2877,17 +3014,19 @@ export function CourseRouteMap({
                     left: `${Math.round(cluster.x)}px`,
                     top: `${Math.round(cluster.y)}px`,
                   }}
-                  className={`absolute z-[50] -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-black whitespace-nowrap shadow-md transition-transform duration-100 hover:scale-105 active:scale-95 ${clusterBgClass} ${cluster.hasSelected
+                  className={`absolute z-[38] -translate-x-1/2 -translate-y-1/2 flex items-center rounded-full text-xs font-black whitespace-nowrap transition-transform duration-100 hover:scale-105 active:scale-95 ${clusterBgClass} ${cluster.hasSelected
                       ? "outline outline-2 outline-primary outline-offset-2 animate-pulse"
                       : ""
                     }`}
                 >
                   {isFestivalTheme ? (
-                    <PartyPopper className="h-3.5 w-3.5 shrink-0 text-pink-600 fill-pink-500" />
+                    <>
+                      <PartyPopper className="h-3.5 w-3.5 shrink-0 text-pink-600 fill-pink-500" />
+                      <span className="text-zinc-900">{cluster.totalCount}</span>
+                    </>
                   ) : (
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-primary fill-primary/20" />
+                    <span className="text-zinc-900">{cluster.totalCount}</span>
                   )}
-                  <span className="text-zinc-900">{cluster.totalCount}</span>
                 </button>
               );
             })}
