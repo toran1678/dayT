@@ -55,12 +55,14 @@ springdoc:
         url: /v3/api-spec.yaml
 
 dayt:
+  security:
+    docs-public: ${DAYT_DOCS_PUBLIC:false}
   jwt:
     secret: ${JWT_SECRET:dayt-local-dev-jwt-secret-key-change-in-production-2026}
     access-token-ttl-seconds: 3600
     refresh-token-ttl-seconds: 1209600
   oauth:
-    dev-mock-enabled: ${OAUTH_DEV_MOCK_ENABLED:true}
+    dev-mock-enabled: ${OAUTH_DEV_MOCK_ENABLED:false}
     kakao:
       client-id: ${KAKAO_CLIENT_ID:}
       client-secret: ${KAKAO_CLIENT_SECRET:}

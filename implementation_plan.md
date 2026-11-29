@@ -31,16 +31,15 @@
 
 > _새로운 기능이나 단계(Phase) 구현에 착수할 때 에이전트가 아래 섹션을 현재 작업의 세부 설계(대상 파일, 구현 순서, 검증 방법)로 갱신합니다._
 
-- **현재 목표**: **전국 1~3단계 행정구역(`depth1~3`) 및 전국 도시철도역 통합 지역 검색 구축 (사전 위·경도 시딩)**
+- **현재 목표**: **간편 회원가입·로그인(Plan A) · 닉네임 즉시 시작(Plan B) 및 개인정보처리방침·이용약관(위치 비저장 조항 포함) 풀스택 구현**
 - **세부 구현 내역**:
-  1. **사전 위·경도 시딩 데이터 생성 (`scratch/seed/*` → `V8__seed_search_regions.sql`)**:
-     - `법정동코드 전체자료.txt`에서 현존(`존재`) 및 `depth1~3`(끝 2자리 `00`, 리 제외) 약 5,351건을 추출하고, 카카오 주소 검색 API 1회 배치로 위·경도를 전부 사전 확보
-     - `전체_도시철도역사정보_20260630.xlsx`에서 전국 도시철도역 노선·환승·좌표를 파싱하고, 근접 동일역(600m 이내)을 환승 노선 배열로 병합하되 타 지역 동명역(예: 서울/부산/대전 시청역)은 구분 유지
-     - Flyway `V8__seed_search_regions.sql`로 `search_regions` 테이블 및 인덱스 일괄 시딩 (서버 기동 시 토큰/외부 호출 0건)
-  2. **백엔드 지역·역 자동완성 API (`GET /api/v1/places/regions/suggest`)**:
-     - `docs/api-spec.yaml`, `docs/erd.md` 반영 후 `SearchRegion` 엔티티·레포지토리·서비스·컨트롤러 구현
-     - `PlaceService.searchPlaces` 최대 검색 반경(`20km`) 및 `extractNeighborhoodKeyword`(`시`·`\d+가` 단위) 보완
-  3. **프론트 통합 자동완성 연동 (`ExploreClientView.tsx`, `AiCourseRecommendModal.tsx`)**:
-     - 기존 인기 상권(`SUBWAY_HINT_STATIONS`)과 `/api/v1/places/regions/suggest` 결과를 결합한 드롭다운 제공
-     - 행정구역·지하철역 선택 시 중복 지명(`강원 고성군` / `경남 고성군`) 구분 표기와 함께 저장된 `(latitude, longitude)` 및 단계별 적정 반경 즉시 반영
-  4. **검증**: 백엔드 Gradle 테스트, `web` `tsc --noEmit` 및 ESLint 통과 확인, `progress.md` 갱신
+  1. **계약 · DB 스키마 확장 (`docs/api-spec.yaml`, `docs/erd.md`, `V10__add_local_and_guest_auth_support.sql`)**:
+     - `OAuthProvider`에 `LOCAL`, `GUEST` 추가 및 `users.password_hash` 컬럼 추가
+     - `POST /api/v1/auth/signup` (아이디+비밀번호+닉네임), `POST /api/v1/auth/login` (아이디+비밀번호), `POST /api/v1/auth/guest` (닉네임 즉시 시작) 명세 추가
+  2. **백엔드 인증 구현 (`SecurityConfig`, `OAuthProvider`, `User`, `AuthService`, `AuthController`)**:
+     - `BCryptPasswordEncoder` 빈 등록 및 `/api/v1/auth/signup`, `/api/v1/auth/login`, `/api/v1/auth/guest` `permitAll()` 허용(`OAuthProvider.fromPath`는 소셜 경로 전용 유지)
+     - 아이디 중복 검증(`CONFLICT`), 비밀번호 해시 검증(`UNAUTHORIZED`), 기존 JWT·Refresh Token·커플/일기/협업 세션 100% 재사용
+  3. **프론트엔드 UI · 정책 페이지 구현 (`web/`)**:
+     - `openapi-typescript`로 `api.d.ts` 재생성 및 `auth-api.ts`, `AuthContext.tsx`, `AuthModals.tsx`에 간편 로그인/회원가입(A) + 닉네임 바로 시작(B) + 카카오·구글 OAuth UI 통합
+     - 공개 접근 가능한 `/privacy`(개인정보처리방침) 및 `/terms`(이용약관) 페이지 신설(위치정보 일시 사용·서버 비저장 원칙 명시), `AppShell` 푸터 및 `AuthModals` 하단 링크 연동
+  4. **검증**: 백엔드 Gradle 전체 테스트(`AuthAndUserIntegrationTest` 포함), `web` `tsc --noEmit` 및 ESLint 통과, `progress.md` 갱신

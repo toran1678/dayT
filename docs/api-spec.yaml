@@ -66,6 +66,73 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/auth/signup:
+    post:
+      tags: [Auth]
+      summary: 간편 회원가입 (아이디 + 비밀번호 + 닉네임)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalSignupRequest'
+      responses:
+        '201':
+          description: 회원가입 완료 및 JWT 발급
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: 간편 로그인 (아이디 + 비밀번호)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalLoginRequest'
+      responses:
+        '200':
+          description: 로그인 성공 및 JWT 발급
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/auth/guest:
+    post:
+      tags: [Auth]
+      summary: 닉네임으로 바로 시작 (간편 게스트 로그인)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestLoginRequest'
+      responses:
+        '201':
+          description: 게스트 계정 생성 및 JWT 발급
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
   /api/v1/auth/refresh:
     post:
       tags: [Auth]
@@ -786,6 +853,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 이미 사용 중이거나 충돌하는 요청
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
     # --- Common Error ---
@@ -806,7 +879,7 @@ components:
     # --- Enums ---
     OAuthProvider:
       type: string
-      enum: [KAKAO, GOOGLE]
+      enum: [KAKAO, GOOGLE, LOCAL, GUEST]
 
     PlaceCategoryGroup:
       type: string
@@ -843,6 +916,42 @@ components:
         redirectUri:
           type: string
           nullable: true
+
+    LocalSignupRequest:
+      type: object
+      required: [loginId, password, nickname]
+      properties:
+        loginId:
+          type: string
+          minLength: 4
+          maxLength: 30
+          description: 영문 소문자·숫자·._- 조합 아이디
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 50
+
+    LocalLoginRequest:
+      type: object
+      required: [loginId, password]
+      properties:
+        loginId:
+          type: string
+        password:
+          type: string
+
+    GuestLoginRequest:
+      type: object
+      required: [nickname]
+      properties:
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 50
 
     TokenRefreshRequest:
       type: object

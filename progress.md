@@ -6,8 +6,14 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **장소 상세 사진·후기 정밀 필터링(카카오맵 대표 사진 + 네이버·카카오 블로그 교차 검증) 및 Google Places DB 영구 캐시 완료**
+- **현재 단계**: **간편 회원가입·로그인(Plan A) · 닉네임 즉시 시작(Plan B) 및 개인정보처리방침·이용약관(위치정보 비저장 안내 포함) 구현 완료**
 - **현재 상태**: 
+  - **인증 API · DB 확장 (`docs/api-spec.yaml`, `docs/erd.md`, `V10`, `User`, `OAuthProvider`, `AuthService`, `AuthController`, `SecurityConfig`)**:
+    - `OAuthProvider`에 `LOCAL`, `GUEST` 추가 및 `users.password_hash` 컬럼 추가(`V10`).
+    - `POST /api/v1/auth/signup`(아이디+비밀번호+닉네임, `BCrypt` 해싱, 중복 `409 CONFLICT`), `POST /api/v1/auth/login`(아이디+비밀번호), `POST /api/v1/auth/guest`(닉네임 즉시 시작) 구현 및 `AuthAndUserIntegrationTest` 검증 통과.
+  - **프론트 로그인 UI & 정책 페이지 (`AuthModals.tsx`, `AuthContext.tsx`, `auth-api.ts`, `/privacy`, `/terms`, `AppShell.tsx`)**:
+    - 로그인 모달에 `간편 로그인` · `회원가입` · `닉네임 시작` 3단 탭과 카카오·Google 소셜 로그인, 이용약관·개인정보처리방침 링크 통합.
+    - 비로그인 상태에서도 열람 가능한 `/privacy`·`/terms` 공개 페이지 신설(소셜/자체/게스트 수집 항목 및 브라우저 위치 권한 일시 활용·서버 DB 비저장 원칙 명시) 및 `AppShell` 푸터 링크 연결.
   - **`/api/place-photos` · `/api/place-reviews` · `PlaceSpotlightCard.tsx`**:
     - 카카오맵 상세 URL의 공개 OpenGraph 대표 이미지(`og:image`, `staticmap` 폴백 제외)를 최우선 수집하고, 네이버·카카오 양쪽 블로그 검색을 교차 검증해 티스토리·뽈레·한국관광공사(VisitKorea)·네이버 포스트까지 미술관·박물관·카페·음식점 실제 사진을 폭넓게 확보.
     - 도로명 주소에 빠진 법정동/행정동(`coord2regioncode`) 보강, 광역시/특별시 별칭 매칭(`인천광역시립박물관`↔`인천시립박물관`), 단음절 상호명 독립어 검증(`소운` vs `소운당`)을 적용하고, 미확인 시 임의 스톡 이미지 대신 깔끔한 `"사진을 찾을 수 없어요"` + 카카오맵 바로가기 UI 제공.
@@ -22,6 +28,10 @@
   - `web` 전체 탭(`Explore`, `CourseBuilder`, `CourseDetail`, `MyCourses`, `Together`, `Diaries`, `Settings`, `CourseRouteMap`):
     - 카드·입력창 등 꼭 필요한 외곽 경계만 남기고, 중첩 박스 테두리(`border`)를 구분선(`border-t`/`border-b`/`border-y`/`divide-y`/`border-l-2`)과 무테두리 톤 배경(`bg-surface-subtle`)으로 정리.
     - 카드·모달·지도 래퍼(`rounded-md`), 입력창·버튼·필터 칩(`rounded-sm`/`rounded-xs`) 라운드 위계 유지. 
+  - **외부 도메인 멀티 환경 & 백엔드 보안 강화 (`client.ts`, `SecurityConfig.java`, `application.yml`, `SecurityExposureTest.java`)**:
+    - 브라우저 호스트명(`localhost` vs `dayt.date` vs 사설 IP)을 자동 판별해 API/WebSocket 주소를 전환하고 CORS를 동시 지원.
+    - `/docs`, `/swagger-ui/**`, `/v3/api-docs/**`, `/v3/api-spec.yaml`, `/actuator/**`는 프록시 헤더가 없는 직접 로컬(`localhost`) 요청만 허용하고 `api.dayt.date` 등 외부 프록시 경유 접근은 차단(`401`/`403`).
+    - `dayt.oauth.dev-mock-enabled` 기본값을 `false`로 전환하고 `.env`의 `JWT_SECRET`을 랜덤 시크릿으로 교체(`gradlew.bat test` 전체 통과).
   - `CourseRouteMap.tsx`:
     - **B안(네이버 지도 스타일 줌별 밀도 제한 + 굵직한 핫스팟 배지 + 내 코스 우선 레이어)**: 줌 레벨별 일반 스팟 상한(`Z12:14 · Z13:20 · Z14:24 · Z15:28 · Z16:60 · Z17:120 · Z18:전체`)과 카테고리 균형·최소 픽셀 간격 분산을 적용해 대표 스팟만 깔끔히 노출하고, 확대 시 숨겨진 장소가 단계적으로 등장하도록 개선.
     - 숨겨진 대규모 밀집 블록(`9~`곳 이상, 화면당 최대 5~7개)만 슬림 원형 `+N` 배지(축제는 🎉 아이콘+검정 숫자 유지)로 표시하며, 내 코스 경유지(`z-[46]`)·도보 안내(`z-[45]`)가 클러스터(`z-[38]`)보다 위 레이어에 오고 도보/경유지 반경을 회피하도록 정리.
@@ -73,6 +83,20 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-11-29 (간편 회원가입·로그인(Plan A) · 닉네임 게스트(Plan B) · 개인정보처리방침·이용약관 구현)
+- **명세·DB·백엔드 인증 확장 (`docs/api-spec.yaml`, `docs/erd.md`, `V10__add_local_and_guest_auth_support.sql`, `AuthService`, `AuthController`, `SecurityConfig`)**:
+  - `OAuthProvider`(`LOCAL`, `GUEST`)와 `users.password_hash`를 추가하고, `POST /api/v1/auth/signup`, `POST /api/v1/auth/login`, `POST /api/v1/auth/guest` 및 `BCryptPasswordEncoder` 연동 구현(`OAuthProvider.fromPath`는 `KAKAO`/`GOOGLE` 전용 유지).
+  - `AuthAndUserIntegrationTest`에 간편 가입·중복 차단(`409`)·비밀번호 검증(`401`)·게스트 세션 검증 추가 및 `gradlew.bat test` 전체 통과.
+- **프론트 인증 UX 및 약관·방침 페이지 (`AuthModals.tsx`, `AuthContext.tsx`, `auth-api.ts`, `/privacy`, `/terms`, `AppShell.tsx`)**:
+  - OpenAPI TypeScript 타입 재생성 후 `간편 로그인 | 회원가입 | 닉네임 시작` 3단 탭 + 카카오·Google 로그인 UI 적용.
+  - OAuth 심사·공개 서비스용 `/privacy`·`/terms` 페이지 신설(브라우저 위치정보 일시 탐색·서버 비저장 원칙 포함) 및 로그인 모달/`AppShell` 푸터 연동(`tsc --noEmit` · ESLint 0 errors).
+
+### 2026-11-29 (외부 도메인 보안 강화: Swagger·명세 외부 차단 및 Mock 로그인·JWT 시크릿 잠금)
+- **API 문서·Actuator 외부 노출 차단 (`SecurityConfig.java`, `application.yml`, `SecurityExposureTest.java`)**:
+  - `CF-Connecting-IP`/`Cf-Ray`/`X-Forwarded-*` 헤더가 없는 직접 로컬 루프백 요청(`localhost`/`127.0.0.1`)에만 `/docs`·`/swagger-ui/**`·`/v3/api-docs/**`·`/v3/api-spec.yaml`·`/actuator/**` 접근을 허용하고, Cloudflare 도메인(`api.dayt.date`) 경유 요청은 `401` 차단(Host 위조 포함 검증 완료).
+- **인증 보안 강화 (`application.yml`, `.env`, 통합 테스트 3종)**:
+  - `dayt.oauth.dev-mock-enabled` 기본값을 `true → false`로 변경하고 `.env`에 `OAUTH_DEV_MOCK_ENABLED=false` 및 랜덤 `JWT_SECRET` 적용(`gradlew.bat test` 전체 통과).
 
 ### 2026-11-29 (지도 Z15·Z16 밀집 구간 마커 클러스터링 확장 및 겹침 해소 · 네이버 지도 스타일 B안 적용)
 - **줌 레벨별 뷰포트 밀도 제한 & 슬림 클러스터 · 코스 우선 레이어 (`web/src/features/map/CourseRouteMap.tsx`)**:

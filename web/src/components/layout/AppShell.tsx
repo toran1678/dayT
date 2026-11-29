@@ -36,7 +36,7 @@ import {
 } from "@/features/together/together-api";
 import type { CouplePetResponse } from "@/shared/api/types";
 
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 
 interface NavItem {
   href: string;
@@ -180,11 +180,10 @@ function DesktopPillNavView({ pathname }: { pathname: string | null }) {
             left: `${activeRect.left}px`,
             width: `${activeRect.width}px`,
           }}
-          className={`pointer-events-none absolute top-1 bottom-1 rounded-sm border border-line/80 bg-surface shadow-2xs ${
-            activeRect.animate
+          className={`pointer-events-none absolute top-1 bottom-1 rounded-sm border border-line/80 bg-surface shadow-2xs ${activeRect.animate
               ? "transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
               : ""
-          }`}
+            }`}
         />
       )}
 
@@ -203,16 +202,14 @@ function DesktopPillNavView({ pathname }: { pathname: string | null }) {
               setClickedHref(item.href);
               setHoveredHref(null);
             }}
-            className={`relative z-10 flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 select-none ${
-              active
+            className={`relative z-10 flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 select-none ${active
                 ? "text-foreground"
                 : "text-muted hover:text-foreground"
-            }`}
+              }`}
           >
             <Icon
-              className={`h-3.5 w-3.5 transition-colors duration-150 ${
-                active ? "text-primary" : "text-muted"
-              }`}
+              className={`h-3.5 w-3.5 transition-colors duration-150 ${active ? "text-primary" : "text-muted"
+                }`}
             />
             <span>{item.label}</span>
           </Link>
@@ -271,18 +268,16 @@ function MobileFloatingDockView({ pathname }: { pathname: string | null }) {
                 onClick={() => {
                   setClickedHref(item.href);
                 }}
-                className={`relative z-10 flex h-full flex-col items-center justify-center gap-0.5 rounded-sm text-[11px] transition-colors duration-200 select-none ${
-                  active
+                className={`relative z-10 flex h-full flex-col items-center justify-center gap-0.5 rounded-sm text-[11px] transition-colors duration-200 select-none ${active
                     ? "font-bold text-primary"
                     : "font-medium text-muted hover:text-foreground"
-                }`}
+                  }`}
               >
                 <Icon
-                  className={`h-[18px] w-[18px] transition-transform duration-200 ${
-                    active
+                  className={`h-[18px] w-[18px] transition-transform duration-200 ${active
                       ? "stroke-[2.5] scale-105 text-primary"
                       : "stroke-[1.8] text-muted"
-                  }`}
+                    }`}
                 />
                 <span className="truncate leading-none">{item.mobileLabel}</span>
               </Link>
@@ -352,20 +347,18 @@ function HeaderProfileMenuInner({
         onClick={() => setIsProfileMenuOpen((prev) => !prev)}
         aria-expanded={isProfileMenuOpen}
         aria-haspopup="menu"
-        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors ${
-          isProfileMenuOpen || isOnSettings
+        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors ${isProfileMenuOpen || isOnSettings
             ? "border-primary/50"
             : "border-line hover:border-primary/40"
-        }`}
+          }`}
       >
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-dark text-[10px] font-black text-white">
           {nickname.slice(0, 1)}
         </span>
         <span className="max-w-24 truncate">{nickname}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 text-muted transition-transform duration-150 ${
-            isProfileMenuOpen ? "rotate-180" : ""
-          }`}
+          className={`h-3.5 w-3.5 text-muted transition-transform duration-150 ${isProfileMenuOpen ? "rotate-180" : ""
+            }`}
         />
       </button>
 
@@ -551,9 +544,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main Content Container (Full 7xl Width for Rich Split Map Views) */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-8 lg:py-8">
         {children}
       </main>
+
+      <footer className="border-t border-line/60 bg-background/80 px-4 pt-4 pb-24 text-[11px] text-muted sm:px-6 lg:px-8 lg:py-4">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+          <span>© 2026 DayT</span>
+          <div className="flex items-center gap-4">
+            <Link href="/terms" className="font-medium hover:text-foreground">
+              이용약관
+            </Link>
+            <Link href="/privacy" className="font-semibold hover:text-primary">
+              개인정보처리방침
+            </Link>
+          </div>
+        </div>
+      </footer>
 
       {/* Mobile Floating Island Bottom Dock */}
       <Suspense fallback={<MobileFloatingDockView pathname={null} />}>

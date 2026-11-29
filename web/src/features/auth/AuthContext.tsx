@@ -12,6 +12,9 @@ import {
 import { ApiError, apiFetch, type ApiRequestOptions } from "@/shared/api/client";
 import type {
   AuthTokenResponse,
+  GuestLoginRequest,
+  LocalLoginRequest,
+  LocalSignupRequest,
   OAuthLoginRequest,
   OAuthProvider,
   UserSummary,
@@ -19,9 +22,12 @@ import type {
 } from "@/shared/api/types";
 import {
   getMyProfileApi,
+  loginGuestApi,
+  loginLocalApi,
   loginWithOAuthApi,
   logoutApi,
   refreshTokensApi,
+  signupLocalApi,
   updateMyProfileApi,
 } from "./auth-api";
 import { AuthModals } from "./AuthModals";
@@ -47,6 +53,9 @@ interface AuthContextValue {
     provider: OAuthProvider,
     payload: OAuthLoginRequest,
   ) => Promise<UserSummary>;
+  signupLocal: (payload: LocalSignupRequest) => Promise<UserSummary>;
+  loginLocal: (payload: LocalLoginRequest) => Promise<UserSummary>;
+  loginAsGuest: (payload: GuestLoginRequest) => Promise<UserSummary>;
   updateProfile: (payload: UserUpdateRequest) => Promise<UserSummary>;
   refreshProfile: () => Promise<UserSummary | null>;
   logout: () => Promise<void>;
@@ -166,6 +175,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyAuthSession],
   );
 
+  const signupLocal = useCallback(
+    async (payload: LocalSignupRequest): Promise<UserSummary> => {
+      const auth = await signupLocalApi(payload);
+      applyAuthSession(auth);
+      setIsLoginModalOpen(false);
+      return auth.user;
+    },
+    [applyAuthSession],
+  );
+
+  const loginLocal = useCallback(
+    async (payload: LocalLoginRequest): Promise<UserSummary> => {
+      const auth = await loginLocalApi(payload);
+      applyAuthSession(auth);
+      setIsLoginModalOpen(false);
+      return auth.user;
+    },
+    [applyAuthSession],
+  );
+
+  const loginAsGuest = useCallback(
+    async (payload: GuestLoginRequest): Promise<UserSummary> => {
+      const auth = await loginGuestApi(payload);
+      applyAuthSession(auth);
+      setIsLoginModalOpen(false);
+      return auth.user;
+    },
+    [applyAuthSession],
+  );
+
   const authenticatedFetch = useCallback(
     async <TResponse,>(
       endpoint: `/api/v1/${string}`,
@@ -260,6 +299,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openProfileModal: () => setIsProfileModalOpen(true),
       closeProfileModal: () => setIsProfileModalOpen(false),
       loginWithOAuth,
+      signupLocal,
+      loginLocal,
+      loginAsGuest,
       updateProfile,
       refreshProfile,
       logout,
@@ -272,6 +314,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoginModalOpen,
       isProfileModalOpen,
       loginWithOAuth,
+      signupLocal,
+      loginLocal,
+      loginAsGuest,
       updateProfile,
       refreshProfile,
       logout,

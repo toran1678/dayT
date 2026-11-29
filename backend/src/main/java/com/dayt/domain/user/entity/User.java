@@ -43,6 +43,9 @@ public class User extends BaseTimeEntity {
 	@Column(name = "oauth_id", length = 100, nullable = false)
 	private String oauthId;
 
+	@Column(name = "password_hash", length = 255)
+	private String passwordHash;
+
 	@Builder
 	private User(
 			Long coupleId,
@@ -50,7 +53,8 @@ public class User extends BaseTimeEntity {
 			String nickname,
 			String profileImageUrl,
 			OAuthProvider oauthProvider,
-			String oauthId
+			String oauthId,
+			String passwordHash
 	) {
 		this.coupleId = coupleId;
 		this.email = email;
@@ -58,6 +62,7 @@ public class User extends BaseTimeEntity {
 		this.profileImageUrl = profileImageUrl;
 		this.oauthProvider = oauthProvider;
 		this.oauthId = oauthId;
+		this.passwordHash = passwordHash;
 	}
 
 	public void updateProfile(String nickname, String profileImageUrl) {

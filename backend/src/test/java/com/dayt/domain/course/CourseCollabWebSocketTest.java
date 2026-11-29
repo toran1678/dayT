@@ -44,7 +44,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 		properties = {
 				"dayt.kakao-local.enabled=false",
 				"dayt.ai-service.enabled=false",
-				"dayt.google-places.enabled=false"
+				"dayt.google-places.enabled=false",
+				"dayt.oauth.dev-mock-enabled=true"
 		}
 )
 class CourseCollabWebSocketTest {

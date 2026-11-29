@@ -1,6 +1,12 @@
 package com.dayt.domain.auth.service;
 
+import java.util.Locale;
+import java.util.UUID;
+
 import com.dayt.domain.auth.dto.AuthTokenResponse;
+import com.dayt.domain.auth.dto.GuestLoginRequest;
+import com.dayt.domain.auth.dto.LocalLoginRequest;
+import com.dayt.domain.auth.dto.LocalSignupRequest;
 import com.dayt.domain.auth.dto.OAuthLoginRequest;
 import com.dayt.domain.auth.dto.TokenRefreshRequest;
 import com.dayt.domain.auth.oauth.OAuthUserInfoClient;
@@ -14,6 +20,7 @@ import com.dayt.domain.user.repository.UserRepository;
 import com.dayt.global.error.BusinessException;
 import com.dayt.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +34,7 @@ public class AuthService {
 	private final OAuthUserInfoClient oauthUserInfoClient;
 	private final JwtTokenProvider jwtTokenProvider;
 	private final RefreshTokenStore refreshTokenStore;
+	private final PasswordEncoder passwordEncoder;
 
 	@Transactional
 	public AuthTokenResponse loginWithOAuth(OAuthProvider provider, OAuthLoginRequest request) {
@@ -41,6 +49,57 @@ public class AuthService {
 				.orElseGet(() -> registerNewUser(profile));
 
 		return issueAndPersistTokens(user);
+	}
+
+	@Transactional
+	public AuthTokenResponse signupLocal(LocalSignupRequest request) {
+		String normalizedLoginId = request.loginId().trim().toLowerCase(Locale.ROOT);
+		if (userRepository.findByOauthProviderAndOauthId(OAuthProvider.LOCAL, normalizedLoginId).isPresent()) {
+			throw new BusinessException(ErrorCode.CONFLICT, "이미 사용 중인 아이디입니다.");
+		}
+
+		String safeNickname = normalizeNickname(request.nickname());
+		String passwordHash = passwordEncoder.encode(request.password());
+
+		User user = User.builder()
+				.oauthProvider(OAuthProvider.LOCAL)
+				.oauthId(normalizedLoginId)
+				.email(null)
+				.nickname(safeNickname)
+				.passwordHash(passwordHash)
+				.build();
+
+		User saved = userRepository.save(user);
+		return issueAndPersistTokens(saved);
+	}
+
+	@Transactional(readOnly = true)
+	public AuthTokenResponse loginLocal(LocalLoginRequest request) {
+		String normalizedLoginId = request.loginId().trim().toLowerCase(Locale.ROOT);
+		User user = userRepository.findByOauthProviderAndOauthId(OAuthProvider.LOCAL, normalizedLoginId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."));
+
+		if (user.getPasswordHash() == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+			throw new BusinessException(ErrorCode.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다.");
+		}
+
+		return issueAndPersistTokens(user);
+	}
+
+	@Transactional
+	public AuthTokenResponse loginAsGuest(GuestLoginRequest request) {
+		String safeNickname = normalizeNickname(request.nickname());
+		String guestId = "guest_" + UUID.randomUUID().toString().replace("-", "");
+
+		User guest = User.builder()
+				.oauthProvider(OAuthProvider.GUEST)
+				.oauthId(guestId)
+				.email(null)
+				.nickname(safeNickname)
+				.build();
+
+		User saved = userRepository.save(guest);
+		return issueAndPersistTokens(saved);
 	}
 
 	@Transactional(readOnly = true)
@@ -84,12 +143,7 @@ public class AuthService {
 			safeEmail = null;
 		}
 
-		String rawNickname = (profile.nickname() == null || profile.nickname().isBlank())
-				? "DayT 사용자"
-				: profile.nickname().trim();
-		String safeNickname = rawNickname.length() > MAX_NICKNAME_LENGTH
-				? rawNickname.substring(0, MAX_NICKNAME_LENGTH)
-				: rawNickname;
+		String safeNickname = normalizeNickname(profile.nickname());
 
 		User newUser = User.builder()
 				.oauthProvider(profile.provider())
@@ -100,6 +154,15 @@ public class AuthService {
 				.build();
 
 		return userRepository.save(newUser);
+	}
+
+	private static String normalizeNickname(String rawNickname) {
+		String trimmed = (rawNickname == null || rawNickname.isBlank())
+				? "DayT 사용자"
+				: rawNickname.trim();
+		return trimmed.length() > MAX_NICKNAME_LENGTH
+				? trimmed.substring(0, MAX_NICKNAME_LENGTH)
+				: trimmed;
 	}
 }
 

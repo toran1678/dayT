@@ -48,6 +48,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 간편 회원가입 (아이디 + 비밀번호 + 닉네임) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LocalSignupRequest"];
+                };
+            };
+            responses: {
+                /** @description 회원가입 완료 및 JWT 발급 */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthTokenResponse"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 간편 로그인 (아이디 + 비밀번호) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LocalLoginRequest"];
+                };
+            };
+            responses: {
+                /** @description 로그인 성공 및 JWT 발급 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthTokenResponse"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 닉네임으로 바로 시작 (간편 게스트 로그인) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GuestLoginRequest"];
+                };
+            };
+            responses: {
+                /** @description 게스트 계정 생성 및 JWT 발급 */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthTokenResponse"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -1181,7 +1306,7 @@ export interface components {
             timestamp: string;
         };
         /** @enum {string} */
-        OAuthProvider: "KAKAO" | "GOOGLE";
+        OAuthProvider: "KAKAO" | "GOOGLE" | "LOCAL" | "GUEST";
         /** @enum {string} */
         PlaceCategoryGroup: "RESTAURANT" | "CAFE" | "ACTIVITY" | "EXHIBITION" | "PARK" | "ETC";
         /** @enum {string} */
@@ -1198,6 +1323,19 @@ export interface components {
             /** @description 소셜 OAuth 인가 코드 또는 SDK 액세스 토큰 */
             authorizationCode: string;
             redirectUri?: string | null;
+        };
+        LocalSignupRequest: {
+            /** @description 영문 소문자·숫자·._- 조합 아이디 */
+            loginId: string;
+            password: string;
+            nickname: string;
+        };
+        LocalLoginRequest: {
+            loginId: string;
+            password: string;
+        };
+        GuestLoginRequest: {
+            nickname: string;
         };
         TokenRefreshRequest: {
             refreshToken: string;
@@ -1550,6 +1688,15 @@ export interface components {
         };
         /** @description 요청한 리소스를 찾을 수 없음 */
         NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description 이미 사용 중이거나 충돌하는 요청 */
+        Conflict: {
             headers: {
                 [name: string]: unknown;
             };

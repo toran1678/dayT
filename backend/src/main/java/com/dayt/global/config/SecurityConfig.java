@@ -9,6 +9,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import com.dayt.global.error.ErrorCode;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -20,6 +21,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -32,6 +35,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -40,8 +44,23 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableWebSecurity
 public class SecurityConfig {
 
+	private static final List<String> INTERNAL_DOC_PREFIXES = List.of(
+			"/docs",
+			"/swagger-ui",
+			"/swagger-ui.html",
+			"/v3/api-docs",
+			"/v3/api-spec.yaml",
+			"/actuator"
+	);
+
 	@Bean
-	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	public SecurityFilterChain securityFilterChain(
+			HttpSecurity http,
+			@Value("${dayt.security.docs-public:false}") boolean docsPublic
+	) throws Exception {
+		RequestMatcher localOnlyDocsMatcher = request ->
+				(docsPublic || isDirectLocalRequest(request)) && isInternalDocPath(request);
+
 		http
 				.csrf(AbstractHttpConfigurer::disable)
 				.cors(Customizer.withDefaults())
@@ -49,9 +68,15 @@ public class SecurityConfig {
 				.httpBasic(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/actuator/health", "/actuator/info").permitAll()
-						.requestMatchers("/docs", "/docs/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/v3/api-spec.yaml").permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/v1/auth/oauth/*", "/api/v1/auth/refresh").permitAll()
+						.requestMatchers(localOnlyDocsMatcher).permitAll()
+						.requestMatchers("/docs", "/docs/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/v3/api-spec.yaml", "/actuator/**").denyAll()
+						.requestMatchers(HttpMethod.POST,
+								"/api/v1/auth/oauth/*",
+								"/api/v1/auth/signup",
+								"/api/v1/auth/login",
+								"/api/v1/auth/guest",
+								"/api/v1/auth/refresh"
+						).permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/places/**", "/api/v1/courses/shared/*").permitAll()
 						.requestMatchers("/ws/collab/**").permitAll()
 						.anyRequest().authenticated()
@@ -71,6 +96,11 @@ public class SecurityConfig {
 				);
 
 		return http.build();
+	}
+
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
 	}
 
 	@Bean
@@ -103,7 +133,13 @@ public class SecurityConfig {
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
 		CorsConfiguration config = new CorsConfiguration();
-		config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+		config.setAllowedOriginPatterns(List.of(
+				"http://localhost:*",
+				"http://127.0.0.1:*",
+				"http://192.168.*:*",
+				"https://dayt.date",
+				"https://www.dayt.date"
+		));
 		config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		config.setAllowedHeaders(List.of("*"));
 		config.setAllowCredentials(true);
@@ -124,6 +160,38 @@ public class SecurityConfig {
 				Instant.now().toString()
 		);
 		response.getWriter().write(json);
+	}
+
+	private static boolean isInternalDocPath(HttpServletRequest request) {
+		String uri = request.getRequestURI();
+		if (uri == null) {
+			return false;
+		}
+		for (String prefix : INTERNAL_DOC_PREFIXES) {
+			if (uri.equals(prefix) || uri.startsWith(prefix + "/")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isDirectLocalRequest(HttpServletRequest request) {
+		// Reject traffic proxied through Cloudflare Tunnel or any external reverse proxy
+		if (request.getHeader("CF-Connecting-IP") != null
+				|| request.getHeader("Cf-Ray") != null
+				|| request.getHeader("X-Forwarded-For") != null
+				|| request.getHeader("X-Forwarded-Host") != null
+				|| request.getHeader("X-Forwarded-Proto") != null) {
+			return false;
+		}
+		String remoteAddr = request.getRemoteAddr();
+		boolean isLoopback = "127.0.0.1".equals(remoteAddr)
+				|| "0:0:0:0:0:0:0:1".equals(remoteAddr)
+				|| "::1".equals(remoteAddr);
+		String serverName = request.getServerName();
+		boolean isLocalHost = "localhost".equalsIgnoreCase(serverName)
+				|| "127.0.0.1".equals(serverName);
+		return isLoopback && isLocalHost;
 	}
 }
 

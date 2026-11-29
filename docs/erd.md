@@ -37,8 +37,9 @@ erDiagram
         varchar email UK
         varchar nickname
         text profile_image_url
-        varchar oauth_provider "KAKAO | GOOGLE"
+        varchar oauth_provider "KAKAO | GOOGLE | LOCAL | GUEST"
         varchar oauth_id
+        varchar password_hash "nullable (LOCAL 전용 BCrypt)"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -173,8 +174,9 @@ erDiagram
 | `email` | `VARCHAR(255)` | `UNIQUE`, `NULL` | 이메일 (소셜 제공 여부에 따라 선택) |
 | `nickname` | `VARCHAR(50)` | `NOT NULL` | 서비스 표시 닉네임 |
 | `profile_image_url` | `TEXT` | `NULL` | 프로필 이미지 URL |
-| `oauth_provider` | `VARCHAR(20)` | `NOT NULL` | `'KAKAO'` \| `'GOOGLE'` |
-| `oauth_id` | `VARCHAR(100)` | `NOT NULL` | OAuth 제공자 측 고유 사용자 ID |
+| `oauth_provider` | `VARCHAR(20)` | `NOT NULL` | `'KAKAO'` \| `'GOOGLE'` \| `'LOCAL'` \| `'GUEST'` |
+| `oauth_id` | `VARCHAR(100)` | `NOT NULL` | OAuth 제공자 측 고유 ID, `LOCAL` 로그인 아이디, 또는 `GUEST` 식별자 |
+| `password_hash` | `VARCHAR(255)` | `NULL` | 간편 가입(`LOCAL`) 전용 BCrypt 비밀번호 해시 |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | 가입 일시 |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | 수정 일시 |
 

@@ -1,14 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { Check, Loader2, LogOut, X } from "lucide-react";
+import { Check, Loader2, LogOut } from "lucide-react";
 import { ApiError } from "@/shared/api/client";
 import type { OAuthProvider } from "@/shared/api/types";
 import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import { buildOAuthAuthorizeUrl } from "./auth-api";
 import { useAuth } from "./AuthContext";
 
+type AuthMode = "login" | "signup" | "guest";
 type DevSeedPreset = "dayt" | "partner";
+
+const PROVIDER_LABELS: Record<OAuthProvider, string> = {
+  KAKAO: "카카오",
+  GOOGLE: "Google",
+  LOCAL: "간편 계정",
+  GUEST: "게스트",
+};
 
 function KakaoSymbol() {
   return (
@@ -93,15 +102,54 @@ function hasAnyMissingOAuthKey(): boolean {
 
 function LoginDialog({ onClose }: { onClose: () => void }) {
   useModalScrollLock(true);
-  const { loginWithOAuth } = useAuth();
+  const { loginWithOAuth, loginLocal, signupLocal, loginAsGuest } = useAuth();
+  const [authMode, setAuthMode] = useState<AuthMode>("login");
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
+  const [nickname, setNickname] = useState("");
   const [devSeed, setDevSeed] = useState<DevSeedPreset>("dayt");
-  const [loadingProvider, setLoadingProvider] = useState<OAuthProvider | null>(
-    null,
-  );
+  const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const showDevPresetBox = hasAnyMissingOAuthKey();
 
-  async function handleProviderClick(provider: OAuthProvider) {
+  const isBusy = loadingAction !== null;
+
+  async function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErrorMessage(null);
+    setLoadingAction(authMode);
+
+    try {
+      if (authMode === "login") {
+        await loginLocal({
+          loginId: loginId.trim(),
+          password,
+        });
+      } else if (authMode === "signup") {
+        await signupLocal({
+          loginId: loginId.trim(),
+          password,
+          nickname: nickname.trim(),
+        });
+      } else {
+        await loginAsGuest({
+          nickname: nickname.trim(),
+        });
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage(
+          "백엔드 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.",
+        );
+      }
+    } finally {
+      setLoadingAction(null);
+    }
+  }
+
+  async function handleProviderClick(provider: "KAKAO" | "GOOGLE") {
     setErrorMessage(null);
     const authorizeUrl = buildOAuthAuthorizeUrl(
       provider,
@@ -113,8 +161,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
       return;
     }
 
-    // Local development fallback using real backend POST /api/v1/auth/oauth/{provider}
-    setLoadingProvider(provider);
+    setLoadingAction(provider);
     try {
       await loginWithOAuth(provider, {
         authorizationCode: `dev:${devSeed}`,
@@ -128,7 +175,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
         );
       }
     } finally {
-      setLoadingProvider(null);
+      setLoadingAction(null);
     }
   }
 
@@ -142,28 +189,187 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md rounded-md border border-line bg-surface p-6 shadow-2xl sm:p-7"
+        className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto modal-scroll-hidden rounded-lg border border-line bg-surface p-6 shadow-2xl sm:p-7"
       >
         <h2
           id="dayt-login-title"
           className="text-2xl font-black tracking-tight text-foreground"
         >
-          Day<span className="text-primary">T</span> 로그인
+          Day<span className="text-primary">T</span> 시작하기
         </h2>
         <p className="mt-1.5 text-xs leading-relaxed text-muted">
           로그인하면 나만의 데이트 코스를 보관하고 연인과 커플 스페이스·일기장을 함께 사용할 수 있습니다.
         </p>
 
+        {/* Auth Mode Tabs: Plan A (Login / Signup) + Plan B (Guest) */}
+        <div
+          role="tablist"
+          aria-label="로그인 방식 선택"
+          className="mt-5 grid grid-cols-3 rounded-sm border border-line bg-surface-subtle p-1"
+        >
+          {(
+            [
+              { id: "login", label: "간편 로그인" },
+              { id: "signup", label: "회원가입" },
+              { id: "guest", label: "닉네임 시작" },
+            ] as const
+          ).map((tab) => {
+            const active = authMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                disabled={isBusy}
+                onClick={() => {
+                  setAuthMode(tab.id);
+                  setErrorMessage(null);
+                }}
+                className={`rounded-xs py-1.5 text-xs font-extrabold transition-colors ${
+                  active
+                    ? "bg-surface text-foreground shadow-2xs"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Form Body */}
+        <form onSubmit={(e) => void handleFormSubmit(e)} className="mt-4 space-y-3">
+          {authMode !== "guest" && (
+            <div>
+              <label
+                htmlFor="dayt-auth-login-id"
+                className="block text-[11px] font-bold text-foreground"
+              >
+                아이디
+              </label>
+              <input
+                id="dayt-auth-login-id"
+                type="text"
+                required
+                minLength={authMode === "signup" ? 4 : 1}
+                maxLength={30}
+                autoComplete="username"
+                placeholder={
+                  authMode === "signup"
+                    ? "영문·숫자·._- 4~30자"
+                    : "아이디를 입력하세요"
+                }
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                className="mt-1 w-full rounded-sm border border-line bg-background px-3.5 py-2.5 text-sm font-medium text-foreground outline-none transition-colors focus:border-primary"
+              />
+            </div>
+          )}
+
+          {authMode !== "login" && (
+            <div>
+              <label
+                htmlFor="dayt-auth-nickname"
+                className="block text-[11px] font-bold text-foreground"
+              >
+                닉네임
+              </label>
+              <input
+                id="dayt-auth-nickname"
+                type="text"
+                required
+                maxLength={50}
+                autoComplete="nickname"
+                placeholder="예: 성수동데이트러버"
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                className="mt-1 w-full rounded-sm border border-line bg-background px-3.5 py-2.5 text-sm font-medium text-foreground outline-none transition-colors focus:border-primary"
+              />
+            </div>
+          )}
+
+          {authMode !== "guest" && (
+            <div>
+              <label
+                htmlFor="dayt-auth-password"
+                className="block text-[11px] font-bold text-foreground"
+              >
+                비밀번호
+              </label>
+              <input
+                id="dayt-auth-password"
+                type="password"
+                required
+                minLength={authMode === "signup" ? 8 : 1}
+                maxLength={72}
+                autoComplete={
+                  authMode === "signup" ? "new-password" : "current-password"
+                }
+                placeholder={
+                  authMode === "signup" ? "8자 이상 입력" : "비밀번호를 입력하세요"
+                }
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1 w-full rounded-sm border border-line bg-background px-3.5 py-2.5 text-sm font-medium text-foreground outline-none transition-colors focus:border-primary"
+              />
+            </div>
+          )}
+
+          {authMode === "guest" && (
+            <p className="rounded-sm bg-surface-subtle px-3 py-2 text-[11px] leading-relaxed text-muted">
+              닉네임만 입력하면 가입 없이 바로 이용합니다. 현재 브라우저 세션에 저장되며, 다른 기기에서 계정을 이어서 쓰려면{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("signup");
+                  setErrorMessage(null);
+                }}
+                className="font-bold text-primary underline underline-offset-2"
+              >
+                회원가입
+              </button>{" "}
+              또는 소셜 로그인을 이용해 주세요.
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={isBusy}
+            className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-primary px-4 text-sm font-extrabold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loadingAction === authMode && (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            )}
+            <span>
+              {authMode === "login"
+                ? "로그인"
+                : authMode === "signup"
+                  ? "가입하고 바로 시작"
+                  : "닉네임으로 바로 시작"}
+            </span>
+          </button>
+        </form>
+
+        {/* Divider */}
+        <div className="my-5 flex items-center gap-3">
+          <span className="h-px flex-1 bg-line" />
+          <span className="text-[11px] font-semibold text-muted">
+            또는 소셜 계정으로 계속
+          </span>
+          <span className="h-px flex-1 bg-line" />
+        </div>
+
         {/* Official Kakao & Google Brand Guideline Buttons */}
-        <div className="mt-6 space-y-2.5">
+        <div className="space-y-2.5">
           <button
             type="button"
-            disabled={loadingProvider !== null}
+            disabled={isBusy}
             onClick={() => void handleProviderClick("KAKAO")}
-            className="relative flex h-12 w-full cursor-pointer items-center justify-center rounded-sm bg-[#FEE500] px-4 text-[15px] font-semibold text-black/85 transition-colors hover:bg-[#FDD800] disabled:cursor-not-allowed disabled:opacity-60"
+            className="relative flex h-11 w-full cursor-pointer items-center justify-center rounded-sm bg-[#FEE500] px-4 text-[14px] font-semibold text-black/85 transition-colors hover:bg-[#FDD800] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span className="absolute left-4 flex items-center">
-              {loadingProvider === "KAKAO" ? (
+              {loadingAction === "KAKAO" ? (
                 <Loader2 className="h-[18px] w-[18px] animate-spin text-black/85" />
               ) : (
                 <KakaoSymbol />
@@ -174,12 +380,12 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
 
           <button
             type="button"
-            disabled={loadingProvider !== null}
+            disabled={isBusy}
             onClick={() => void handleProviderClick("GOOGLE")}
-            className="relative flex h-12 w-full cursor-pointer items-center justify-center rounded-sm border border-[#DADCE0] bg-white px-4 text-[15px] font-semibold text-[#1F1F1F] transition-colors hover:bg-[#F8FAFD] disabled:cursor-not-allowed disabled:opacity-60"
+            className="relative flex h-11 w-full cursor-pointer items-center justify-center rounded-sm border border-[#DADCE0] bg-white px-4 text-[14px] font-semibold text-[#1F1F1F] transition-colors hover:bg-[#F8FAFD] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span className="absolute left-4 flex items-center">
-              {loadingProvider === "GOOGLE" ? (
+              {loadingAction === "GOOGLE" ? (
                 <Loader2 className="h-[18px] w-[18px] animate-spin text-[#4285F4]" />
               ) : (
                 <GoogleSymbol />
@@ -190,7 +396,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {showDevPresetBox && (
-          <div className="mt-5 rounded-md bg-surface-subtle/80 p-3.5">
+          <div className="mt-4 rounded-sm bg-surface-subtle/80 p-3.5">
             <p className="text-[11px] font-bold text-foreground">
               로컬 개발 간편 인증 프리셋
             </p>
@@ -225,10 +431,31 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
         )}
 
         {errorMessage && (
-          <p className="mt-4 rounded-sm bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600">
+          <p className="mt-4 rounded-sm bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400">
             {errorMessage}
           </p>
         )}
+
+        {/* Legal links required for OAuth review & user transparency */}
+        <p className="mt-5 border-t border-line/70 pt-3.5 text-center text-[11px] leading-relaxed text-muted">
+          계속 진행하면 DayT{" "}
+          <Link
+            href="/terms"
+            onClick={onClose}
+            className="font-semibold text-foreground underline underline-offset-2 hover:text-primary"
+          >
+            이용약관
+          </Link>{" "}
+          및{" "}
+          <Link
+            href="/privacy"
+            onClick={onClose}
+            className="font-semibold text-foreground underline underline-offset-2 hover:text-primary"
+          >
+            개인정보처리방침
+          </Link>
+          에 동의하게 됩니다.
+        </p>
       </div>
     </div>
   );
@@ -280,7 +507,7 @@ function ProfileDialog({ onClose }: { onClose: () => void }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md rounded-md border border-line bg-surface p-6 shadow-2xl sm:p-7"
+        className="relative w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-2xl sm:p-7"
       >
         <div>
           <div className="flex items-center gap-2">
@@ -291,7 +518,7 @@ function ProfileDialog({ onClose }: { onClose: () => void }) {
               내 프로필 설정
             </h2>
             <span className="rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[10px] font-extrabold text-muted">
-              {user.oauthProvider}
+              {PROVIDER_LABELS[user.oauthProvider] ?? user.oauthProvider}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted">

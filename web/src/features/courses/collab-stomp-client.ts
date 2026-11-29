@@ -1,4 +1,4 @@
-import { WS_COLLAB_URL } from "@/shared/api/client";
+import { getWsCollabUrl } from "@/shared/api/client";
 import type { CourseDetail, CourseUpsertRequest } from "@/shared/api/types";
 
 export type CollabActionType =
@@ -146,7 +146,7 @@ export function connectCourseCollabStomp(
     receiveBuffer = "";
 
     try {
-      socket = new WebSocket(WS_COLLAB_URL);
+      socket = new WebSocket(getWsCollabUrl());
     } catch {
       callbacks.onConnectStateChange?.("disconnected");
       return;

@@ -44,9 +44,10 @@
   --color-primary-soft: var(--primary-soft);
   --color-accent-warm: var(--accent-warm);
   --color-line: var(--line);
-  --font-sans: var(--font-noto-kr), var(--font-geist-sans), "Pretendard",
-    -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Pretendard Variable", "Pretendard", "Noto Sans KR",
+    "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont,
+    system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 html {

@@ -28,7 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
 		"dayt.kakao-local.enabled=false",
 		"dayt.ai-service.enabled=false",
-		"dayt.google-places.enabled=false"
+		"dayt.google-places.enabled=false",
+		"dayt.oauth.dev-mock-enabled=true"
 })
 @Transactional
 class CouplePetDiaryIntegrationTest {

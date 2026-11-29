@@ -14,6 +14,9 @@ export type CourseSourceType = Schemas["CourseSourceType"];
 export type CoupleStatus = Schemas["CoupleStatus"];
 
 export type OAuthLoginRequest = Schemas["OAuthLoginRequest"];
+export type LocalSignupRequest = Schemas["LocalSignupRequest"];
+export type LocalLoginRequest = Schemas["LocalLoginRequest"];
+export type GuestLoginRequest = Schemas["GuestLoginRequest"];
 export type TokenRefreshRequest = Schemas["TokenRefreshRequest"];
 export type AuthTokenResponse = Schemas["AuthTokenResponse"];
 export type UserSummary = Schemas["UserSummary"];

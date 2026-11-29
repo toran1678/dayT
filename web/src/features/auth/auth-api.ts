@@ -1,6 +1,9 @@
 import { apiFetch } from "@/shared/api/client";
 import type {
   AuthTokenResponse,
+  GuestLoginRequest,
+  LocalLoginRequest,
+  LocalSignupRequest,
   OAuthLoginRequest,
   OAuthProvider,
   TokenRefreshRequest,
@@ -13,6 +16,33 @@ export function loginWithOAuthApi(
   payload: OAuthLoginRequest,
 ): Promise<AuthTokenResponse> {
   return apiFetch<AuthTokenResponse>(`/api/v1/auth/oauth/${provider}`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function signupLocalApi(
+  payload: LocalSignupRequest,
+): Promise<AuthTokenResponse> {
+  return apiFetch<AuthTokenResponse>("/api/v1/auth/signup", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function loginLocalApi(
+  payload: LocalLoginRequest,
+): Promise<AuthTokenResponse> {
+  return apiFetch<AuthTokenResponse>("/api/v1/auth/login", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function loginGuestApi(
+  payload: GuestLoginRequest,
+): Promise<AuthTokenResponse> {
+  return apiFetch<AuthTokenResponse>("/api/v1/auth/guest", {
     method: "POST",
     body: payload,
   });
@@ -73,14 +103,18 @@ export function buildOAuthAuthorizeUrl(
     return `https://kauth.kakao.com/oauth/authorize?${params.toString()}`;
   }
 
-  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  if (!isRealClientId(clientId)) return null;
-  const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri,
-    response_type: "code",
-    scope: "openid email profile",
-  });
-  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+  if (provider === "GOOGLE") {
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!isRealClientId(clientId)) return null;
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: "openid email profile",
+    });
+    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+  }
+
+  return null;
 }
 

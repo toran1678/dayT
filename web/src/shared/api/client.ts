@@ -1,10 +1,55 @@
 import type { ErrorResponse } from "./types";
 
-export const API_BASE_URL =
+const DEFAULT_LOCAL_API_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:18080";
-
-export const WS_COLLAB_URL =
+const DEFAULT_LOCAL_WS_URL =
   process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:18080/ws/collab";
+
+function isLocalhostUrl(url: string): boolean {
+  return /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(url);
+}
+
+export function getApiBaseUrl(): string {
+  if (typeof window === "undefined") {
+    return DEFAULT_LOCAL_API_URL;
+  }
+  const { protocol, hostname } = window.location;
+  if (hostname === "localhost" || hostname === "127.0.0.1") {
+    return isLocalhostUrl(DEFAULT_LOCAL_API_URL)
+      ? `http://${hostname}:18080`
+      : DEFAULT_LOCAL_API_URL;
+  }
+  if (hostname === "dayt.date" || hostname.endsWith(".dayt.date")) {
+    return "https://api.dayt.date";
+  }
+  if (!isLocalhostUrl(DEFAULT_LOCAL_API_URL)) {
+    return DEFAULT_LOCAL_API_URL;
+  }
+  return `${protocol}//${hostname}:18080`;
+}
+
+export function getWsCollabUrl(): string {
+  if (typeof window === "undefined") {
+    return DEFAULT_LOCAL_WS_URL;
+  }
+  const { protocol, hostname } = window.location;
+  if (hostname === "localhost" || hostname === "127.0.0.1") {
+    return isLocalhostUrl(DEFAULT_LOCAL_WS_URL)
+      ? `ws://${hostname}:18080/ws/collab`
+      : DEFAULT_LOCAL_WS_URL;
+  }
+  if (hostname === "dayt.date" || hostname.endsWith(".dayt.date")) {
+    return "wss://api.dayt.date/ws/collab";
+  }
+  if (!isLocalhostUrl(DEFAULT_LOCAL_WS_URL)) {
+    return DEFAULT_LOCAL_WS_URL;
+  }
+  const wsProto = protocol === "https:" ? "wss:" : "ws:";
+  return `${wsProto}//${hostname}:18080/ws/collab`;
+}
+
+export const API_BASE_URL = getApiBaseUrl();
+export const WS_COLLAB_URL = getWsCollabUrl();
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -51,7 +96,7 @@ export async function apiFetch<TResponse>(
     requestHeaders.set("Authorization", `Bearer ${accessToken}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
     ...rest,
     headers: requestHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,

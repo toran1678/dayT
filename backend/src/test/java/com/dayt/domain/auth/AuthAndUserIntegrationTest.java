@@ -163,6 +163,112 @@ class AuthAndUserIntegrationTest {
 								"""))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+		mockMvc.perform(post("/api/v1/auth/oauth/LOCAL")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "authorizationCode": "dev:test"
+								}
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+	}
+
+	@Test
+	@DisplayName("[F-01] 간편 회원가입·로그인(Plan A) 및 닉네임 게스트 시작(Plan B) 흐름 검증")
+	void localSignupLoginAndGuestFlow() throws Exception {
+		String uniqueLoginId = "dayt_user_" + System.nanoTime();
+
+		MvcResult signupRes = mockMvc.perform(post("/api/v1/auth/signup")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "loginId": "%s",
+								  "password": "password1234",
+								  "nickname": "성수러버"
+								}
+								""".formatted(uniqueLoginId)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.accessToken").isNotEmpty())
+				.andExpect(jsonPath("$.user.oauthProvider").value("LOCAL"))
+				.andExpect(jsonPath("$.user.nickname").value("성수러버"))
+				.andReturn();
+
+		long localUserId = objectMapper.readTree(signupRes.getResponse().getContentAsString(StandardCharsets.UTF_8))
+				.get("user").get("id").asLong();
+
+		try {
+			// 중복 아이디 가입 차단 (409 CONFLICT)
+			mockMvc.perform(post("/api/v1/auth/signup")
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("""
+									{
+									  "loginId": "%s",
+									  "password": "password1234",
+									  "nickname": "중복유저"
+									}
+									""".formatted(uniqueLoginId)))
+					.andExpect(status().isConflict())
+					.andExpect(jsonPath("$.code").value("CONFLICT"));
+
+			// 잘못된 비밀번호 로그인 차단 (401 UNAUTHORIZED)
+			mockMvc.perform(post("/api/v1/auth/login")
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("""
+									{
+									  "loginId": "%s",
+									  "password": "wrongpassword"
+									}
+									""".formatted(uniqueLoginId)))
+					.andExpect(status().isUnauthorized())
+					.andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+			// 정상 로그인 (200 OK)
+			mockMvc.perform(post("/api/v1/auth/login")
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("""
+									{
+									  "loginId": "%s",
+									  "password": "password1234"
+									}
+									""".formatted(uniqueLoginId)))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.accessToken").isNotEmpty())
+					.andExpect(jsonPath("$.user.id").value(localUserId));
+
+			// 게스트 즉시 시작 (Plan B -> 201 CREATED, /users/me 호출 가능)
+			MvcResult guestRes = mockMvc.perform(post("/api/v1/auth/guest")
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("""
+									{
+									  "nickname": "오늘만데이트"
+									}
+									"""))
+					.andExpect(status().isCreated())
+					.andExpect(jsonPath("$.accessToken").isNotEmpty())
+					.andExpect(jsonPath("$.user.oauthProvider").value("GUEST"))
+					.andExpect(jsonPath("$.user.nickname").value("오늘만데이트"))
+					.andReturn();
+
+			JsonNode guestJson = objectMapper.readTree(guestRes.getResponse().getContentAsString(StandardCharsets.UTF_8));
+			String guestToken = guestJson.get("accessToken").asText();
+			long guestUserId = guestJson.get("user").get("id").asLong();
+
+			try {
+				mockMvc.perform(get("/api/v1/users/me")
+								.header("Authorization", "Bearer " + guestToken))
+						.andExpect(status().isOk())
+						.andExpect(jsonPath("$.oauthProvider").value("GUEST"))
+						.andExpect(jsonPath("$.nickname").value("오늘만데이트"));
+			}
+			finally {
+				refreshTokenStore.deleteByUserId(guestUserId);
+			}
+		}
+		finally {
+			refreshTokenStore.deleteByUserId(localUserId);
+		}
 	}
 }
 

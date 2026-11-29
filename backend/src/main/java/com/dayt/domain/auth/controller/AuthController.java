@@ -1,6 +1,9 @@
 package com.dayt.domain.auth.controller;
 
 import com.dayt.domain.auth.dto.AuthTokenResponse;
+import com.dayt.domain.auth.dto.GuestLoginRequest;
+import com.dayt.domain.auth.dto.LocalLoginRequest;
+import com.dayt.domain.auth.dto.LocalSignupRequest;
 import com.dayt.domain.auth.dto.OAuthLoginRequest;
 import com.dayt.domain.auth.dto.TokenRefreshRequest;
 import com.dayt.domain.auth.service.AuthService;
@@ -11,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -20,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Auth", description = "소셜 로그인 및 토큰 인증")
+@Tag(name = "Auth", description = "소셜 로그인, 간편 가입 및 토큰 인증")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -36,6 +40,24 @@ public class AuthController {
 	) {
 		OAuthProvider provider = OAuthProvider.fromPath(rawProvider);
 		return ResponseEntity.ok(authService.loginWithOAuth(provider, request));
+	}
+
+	@Operation(summary = "간편 회원가입 (아이디 + 비밀번호 + 닉네임)")
+	@PostMapping("/signup")
+	public ResponseEntity<AuthTokenResponse> signup(@Valid @RequestBody LocalSignupRequest request) {
+		return ResponseEntity.status(HttpStatus.CREATED).body(authService.signupLocal(request));
+	}
+
+	@Operation(summary = "간편 로그인 (아이디 + 비밀번호)")
+	@PostMapping("/login")
+	public ResponseEntity<AuthTokenResponse> login(@Valid @RequestBody LocalLoginRequest request) {
+		return ResponseEntity.ok(authService.loginLocal(request));
+	}
+
+	@Operation(summary = "닉네임으로 바로 시작 (간편 게스트 로그인)")
+	@PostMapping("/guest")
+	public ResponseEntity<AuthTokenResponse> loginAsGuest(@Valid @RequestBody GuestLoginRequest request) {
+		return ResponseEntity.status(HttpStatus.CREATED).body(authService.loginAsGuest(request));
 	}
 
 	@Operation(summary = "Access Token 재발급")
@@ -54,4 +76,3 @@ public class AuthController {
 		return ResponseEntity.noContent().build();
 	}
 }
-

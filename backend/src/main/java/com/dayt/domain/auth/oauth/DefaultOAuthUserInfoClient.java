@@ -53,6 +53,7 @@ public class DefaultOAuthUserInfoClient implements OAuthUserInfoClient {
 		return switch (provider) {
 			case KAKAO -> fetchKakaoProfile(authorizationCode, redirectUri);
 			case GOOGLE -> fetchGoogleProfile(authorizationCode, redirectUri);
+			case LOCAL, GUEST -> throw new BusinessException(ErrorCode.INVALID_INPUT, "소셜 로그인 제공자가 아닙니다.");
 		};
 	}
 

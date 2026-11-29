@@ -1,5 +1,5 @@
 import {
-  API_BASE_URL,
+  getApiBaseUrl,
   ApiError,
   apiFetch,
   type ApiRequestOptions,
@@ -122,7 +122,7 @@ export async function downloadCourseKml(
   courseTitle: string,
 ): Promise<void> {
   const response = await fetch(
-    `${API_BASE_URL}/api/v1/courses/${courseId}/export.kml`,
+    `${getApiBaseUrl()}/api/v1/courses/${courseId}/export.kml`,
     {
       method: "GET",
       headers: {
