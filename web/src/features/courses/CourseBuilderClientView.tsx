@@ -758,7 +758,7 @@ export function CourseBuilderClientView({
   return (
     <div className="space-y-6">
       {/* Studio Header */}
-      <header className="overflow-hidden rounded-md border border-line bg-surface p-5 shadow-[0_8px_30px_rgba(24,24,27,0.03)] sm:p-7">
+      <header className="rounded-md border border-line bg-surface p-5 shadow-[0_8px_30px_rgba(24,24,27,0.03)] sm:p-7">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
           <div className="w-full min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
