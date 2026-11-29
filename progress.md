@@ -6,8 +6,13 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **간편 회원가입·로그인(Plan A) · 닉네임 즉시 시작(Plan B) 및 개인정보처리방침·이용약관(위치정보 비저장 안내 포함) 구현 완료**
+- **현재 단계**: **외부 도메인(`https://dayt.date/`) 응답·렌더링 병목 진단 및 풀스택 성능 최적화 완료**
 - **현재 상태**: 
+  - **외부 접속 성능 최적화 (`slippy-tile-math.ts`, `api/map/tiles/[z]/[x]/[y]/route.ts`, `ExploreClientView.tsx`, `SecurityConfig.java`, `application.yml`)**:
+    - 지도 타일 오프스크린 버퍼를 상하좌우 `±2`타일에서 `±1`타일(256px)로 축소해 초기·패닝 타일 프록시 요청 수를 약 절반(~56건→~30건)으로 절감하고, `/api/map/tiles` Route Handler에 `globalThis` 기반 LRU 메모리 캐시(최대 600타일, TTL 1시간), 동시 요청 중복 제거(in-flight dedup), `4.5s` 타임아웃, `s-maxage=604800` CDN 캐시 헤더를 적용.
+    - `ExploreClientView.tsx`의 `fetchPagedPlaces` 다중 페이지(2~3페이지) 조회를 순차 `for` 루프에서 `Promise.all` 병렬 요청으로 전환해 페이지당 추가 왕복 지연 제거.
+    - `SecurityConfig.java` CORS 설정에 `maxAge(3600L)` 추가(교차 도메인 `OPTIONS` 프리플라이트 1시간 캐싱) 및 `application.yml`에 Spring Boot Gzip 압축(`server.compression.enabled: true`, `min-response-size: 1024`) 활성화.
+    - Next.js 프로덕션 빌드(`npm --prefix web run build`, 18개 라우트) 및 `tsc --noEmit`, ESLint 통과 확인 완료 (`start-dev.ps1`의 `next dev` 대신 `npm run start`로 서빙 권장).
   - **인증 API · DB 확장 (`docs/api-spec.yaml`, `docs/erd.md`, `V10`, `User`, `OAuthProvider`, `AuthService`, `AuthController`, `SecurityConfig`)**:
     - `OAuthProvider`에 `LOCAL`, `GUEST` 추가 및 `users.password_hash` 컬럼 추가(`V10`).
     - `POST /api/v1/auth/signup`(아이디+비밀번호+닉네임, `BCrypt` 해싱, 중복 `409 CONFLICT`), `POST /api/v1/auth/login`(아이디+비밀번호), `POST /api/v1/auth/guest`(닉네임 즉시 시작) 구현 및 `AuthAndUserIntegrationTest` 검증 통과.
@@ -493,3 +498,5 @@
   - `coord2regioncode` 기반 동 보강·광역시/특별시 별칭 매칭·단음절 상호 독립어 검증·쇼핑몰 URL 차단을 적용하고, 미확인 시 스톡 이미지 대신 `"사진을 찾을 수 없어요"` + 카카오맵 바로가기 UI 제공.
 - **Google Places 1인 예상 비용 DB 영구 캐시 (`V9__add_place_google_price_checked_at.sql`) 및 `README.md` 안내 보강**:
   - `places.google_price_checked_at`를 추가해 가격 미확인 매장도 Redis 24h 만료 후 재조회되지 않도록 영구 차단하고 축제 행사는 조회 대상에서 제외했으며, `README.md`와 `.env.example`에 `GOOGLE_PLACES_API_KEY` 자동 활성화 및 `GOOGLE_PLACES_ENABLED=false` 비활성화 방법 명시.
+- **외부 도메인(`https://dayt.date/`) 체감 속도 저하 진단 및 풀스택 최적화**:
+  - 지도 타일 오프스크린 버퍼 축소(`±2`→`±1`, `slippy-tile-math.ts`), `/api/map/tiles` 인메모리 LRU 캐시·in-flight 중복 제거·타임아웃(`route.ts`), `fetchPagedPlaces` 페이지 병렬 요청(`ExploreClientView.tsx`), 백엔드 CORS `OPTIONS` 프리플라이트 1시간 캐싱(`SecurityConfig.java`) 및 Gzip JSON 압축(`application.yml`)을 반영하고 `next build`(18개 라우트)·`tsc --noEmit`·ESLint 통과를 확인함.

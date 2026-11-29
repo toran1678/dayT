@@ -237,15 +237,16 @@ async function fetchPagedPlaces(
   if (!first.hasNext || maxPages <= 1) {
     return first.items;
   }
-  const collected = [...first.items];
-  for (let page = 1; page < maxPages; page++) {
-    const next = await searchPlacesApi({ ...baseParams, page, size: 100 });
-    collected.push(...next.items);
-    if (!next.hasNext) {
-      break;
-    }
+  if (maxPages === 2) {
+    const second = await searchPlacesApi({ ...baseParams, page: 1, size: 100 });
+    return [...first.items, ...second.items];
   }
-  return collected;
+  const restPages = await Promise.all(
+    Array.from({ length: maxPages - 1 }, (_, idx) =>
+      searchPlacesApi({ ...baseParams, page: idx + 1, size: 100 }),
+    ),
+  );
+  return [first, ...restPages].flatMap((res) => res.items);
 }
 
 function formatRadiusLabel(meters: number): string {
