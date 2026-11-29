@@ -10,7 +10,6 @@ import {
   Clock,
   Compass,
   Footprints,
-  HeartHandshake,
   Loader2,
   Map as MapIcon,
   Plus,
@@ -93,6 +92,9 @@ const STAY_PRESETS: { minutes: number; label: string }[] = [
   { minutes: 150, label: "2시간 30분" },
   { minutes: 180, label: "3시간" },
 ];
+
+const COURSE_TITLE_MAX_LENGTH = 36;
+const COURSE_DESCRIPTION_MAX_LENGTH = 55;
 
 const ALL_THEMES: DateTheme[] = [
   "감성 카페",
@@ -256,9 +258,9 @@ export function CourseBuilderClientView({
     () => initialCourse?.sourceType ?? "CUSTOM",
   );
   const [startClock, setStartClock] = useState<string>("13:00");
-  const [shareWithCouple, setShareWithCouple] = useState<boolean>(() =>
-    Boolean(initialCourse?.coupleId),
-  );
+  const shareWithCouple = isEditMode
+    ? Boolean(initialCourse?.coupleId || initialCourse?.isCollabOpen)
+    : false;
 
   const draftPlaces = useDraftPlaces();
   const [stops, setStops] = useState<EditableCourseStop[]>(() =>
@@ -307,6 +309,12 @@ export function CourseBuilderClientView({
   const isCollabEnabled = Boolean(
     isEditMode && initialCourse?.isCollabOpen && accessToken,
   );
+  const initialCourseId = initialCourse?.id ?? null;
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
   const [collabStatus, setCollabStatus] = useState<
     "connecting" | "connected" | "disconnected"
   >("disconnected");
@@ -316,12 +324,12 @@ export function CourseBuilderClientView({
   const skipInitialBroadcastRef = useRef(true);
 
   useEffect(() => {
-    if (!isCollabEnabled || !initialCourse || !accessToken) {
+    if (!isCollabEnabled || !initialCourseId || !accessToken) {
       return;
     }
 
     skipInitialBroadcastRef.current = true;
-    const handle = connectCourseCollabStomp(initialCourse.id, accessToken, {
+    const handle = connectCourseCollabStomp(initialCourseId, accessToken, {
       onConnectStateChange: (state) => {
         setCollabStatus(state);
       },
@@ -336,6 +344,16 @@ export function CourseBuilderClientView({
           setCollabNotice(`${event.editorNickname}님이 함께 보고 있어요`);
           return;
         }
+        if (
+          event.action === "COLLAB_STATUS" &&
+          event.course &&
+          !event.course.isCollabOpen &&
+          event.course.creatorId !== user?.id &&
+          event.course.coupleId === null
+        ) {
+          routerRef.current.replace("/courses");
+          return;
+        }
         if (event.action === "SYNC_COURSE" && event.course) {
           isApplyingRemoteRef.current = true;
           setTitle(event.course.title);
@@ -348,7 +366,6 @@ export function CourseBuilderClientView({
           }
           setPlanDate(event.course.datePlanDate ?? "");
           setSourceType(event.course.sourceType);
-          setShareWithCouple(Boolean(event.course.coupleId));
           setStops(buildInitialStops(event.course));
           setCollabNotice(
             `${event.editorNickname}님이 방금 수정했어요`,
@@ -362,7 +379,7 @@ export function CourseBuilderClientView({
       handle.disconnect();
       collabHandleRef.current = null;
     };
-  }, [isCollabEnabled, initialCourse, accessToken]);
+  }, [isCollabEnabled, initialCourseId, accessToken, user?.id]);
 
   useEffect(() => {
     if (!isCollabEnabled || collabStatus !== "connected") {
@@ -526,8 +543,8 @@ export function CourseBuilderClientView({
       datePlanDate?: string | null;
     },
   ) {
-    setTitle(preview.suggestedTitle);
-    setDescription(preview.aiReason);
+    setTitle(preview.suggestedTitle.slice(0, COURSE_TITLE_MAX_LENGTH));
+    setDescription(preview.aiReason.slice(0, COURSE_DESCRIPTION_MAX_LENGTH));
     if (meta.themes.length > 0) {
       setSelectedThemes(meta.themes);
     }
@@ -572,8 +589,11 @@ export function CourseBuilderClientView({
     },
   ) {
     const payload: CourseUpsertRequest = {
-      title: preview.suggestedTitle.trim() || "AI 맞춤 추천 데이트 코스",
-      description: preview.aiReason.trim() || null,
+      title:
+        preview.suggestedTitle.trim().slice(0, COURSE_TITLE_MAX_LENGTH) ||
+        "AI 맞춤 추천 데이트 코스",
+      description:
+        preview.aiReason.trim().slice(0, COURSE_DESCRIPTION_MAX_LENGTH) || null,
       themeTags: meta.themes.length > 0 ? meta.themes : selectedThemes,
       timeSlot: meta.timeSlot,
       datePlanDate: meta.datePlanDate || null,
@@ -713,9 +733,9 @@ export function CourseBuilderClientView({
 
   const mapStops = useMemo<RouteMapStop[]>(
     () =>
-      timelineWithClocks.map((item) => ({
+      stops.map((item, idx) => ({
         id: item.place.id,
-        order: item.order,
+        order: idx + 1,
         name: item.place.name,
         address: item.place.address,
         categoryLabel: CATEGORY_LABELS[item.place.categoryGroup],
@@ -727,7 +747,7 @@ export function CourseBuilderClientView({
         placeUrl: item.place.placeUrl,
         isDraft: true,
       })),
-    [timelineWithClocks],
+    [stops],
   );
 
   const existingPlaceIds = useMemo(
@@ -738,58 +758,108 @@ export function CourseBuilderClientView({
   return (
     <div className="space-y-6">
       {/* Studio Header */}
-      <header className="rounded-md border border-line bg-surface p-6 shadow-[0_8px_30px_rgba(24,24,27,0.03)] sm:p-7">
+      <header className="overflow-hidden rounded-md border border-line bg-surface p-5 shadow-[0_8px_30px_rgba(24,24,27,0.03)] sm:p-7">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-          <div className="min-w-0 flex-1 space-y-3">
+          <div className="w-full min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
                 {isEditMode ? "EDIT ITINERARY" : "ITINERARY STUDIO"}
               </span>
-              {isCollabEnabled && (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-0.5 text-[11px] font-bold ${
-                    collabStatus === "connected"
-                      ? "bg-primary-soft text-primary"
-                      : "bg-surface-subtle text-muted"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      collabStatus === "connected"
-                        ? "bg-primary"
-                        : "bg-amber-400 animate-pulse"
-                    }`}
-                  />
-                  <span>
-                    {collabStatus === "connected" ? "함께 편집 중" : "연결 중..."}
-                  </span>
-                </span>
-              )}
               <span className="text-xs font-semibold text-muted">
                 {collabNotice ??
                   "경유지 순서를 바꾸면 도보 거리·소요 시간·예산이 실시간 재계산됩니다"}
               </span>
             </div>
 
-            <input
-              type="text"
-              value={title}
-              maxLength={100}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="데이트 코스 제목을 입력하세요"
-              className="w-full border-b border-transparent bg-transparent pb-1 text-xl font-black tracking-tight text-foreground outline-none transition-colors focus:border-primary sm:text-2xl"
-            />
+            <div className="flex items-center gap-2 border-b border-line/60 pb-1.5 transition-colors focus-within:border-primary">
+              <input
+                type="text"
+                value={title}
+                maxLength={COURSE_TITLE_MAX_LENGTH}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  const nativeEvt = e.nativeEvent as InputEvent;
+                  setTitle(
+                    nativeEvt.isComposing
+                      ? next
+                      : next.slice(0, COURSE_TITLE_MAX_LENGTH),
+                  );
+                }}
+                onCompositionEnd={(e) =>
+                  setTitle(
+                    e.currentTarget.value.slice(0, COURSE_TITLE_MAX_LENGTH),
+                  )
+                }
+                placeholder="데이트 코스 제목을 입력하세요"
+                className="min-w-0 flex-1 bg-transparent text-lg font-black tracking-tight text-foreground outline-none sm:text-2xl"
+              />
+              <span
+                className={`shrink-0 text-[11px] font-semibold tabular-nums ${
+                  title.length >= COURSE_TITLE_MAX_LENGTH
+                    ? "text-primary"
+                    : "text-muted"
+                }`}
+              >
+                {Math.min(title.length, COURSE_TITLE_MAX_LENGTH)}/
+                {COURSE_TITLE_MAX_LENGTH}
+              </span>
+            </div>
 
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="코스에 대한 한 줄 메모나 분위기를 적어보세요 (선택)"
-              className="w-full bg-transparent text-xs font-medium text-muted outline-none focus:text-foreground sm:text-sm"
-            />
+            <div className="flex items-center gap-2 border-b border-line/60 pb-1.5 transition-colors focus-within:border-primary">
+              <input
+                type="text"
+                value={description}
+                maxLength={COURSE_DESCRIPTION_MAX_LENGTH}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  const nativeEvt = e.nativeEvent as InputEvent;
+                  setDescription(
+                    nativeEvt.isComposing
+                      ? next
+                      : next.slice(0, COURSE_DESCRIPTION_MAX_LENGTH),
+                  );
+                }}
+                onCompositionEnd={(e) =>
+                  setDescription(
+                    e.currentTarget.value.slice(
+                      0,
+                      COURSE_DESCRIPTION_MAX_LENGTH,
+                    ),
+                  )
+                }
+                placeholder="코스에 대한 한 줄 메모나 분위기를 적어보세요 (선택)"
+                className="min-w-0 flex-1 bg-transparent text-xs font-medium text-muted outline-none focus:text-foreground sm:text-sm"
+              />
+              <span
+                className={`shrink-0 text-[11px] font-semibold tabular-nums ${
+                  description.length >= COURSE_DESCRIPTION_MAX_LENGTH
+                    ? "text-primary"
+                    : "text-muted"
+                }`}
+              >
+                {Math.min(description.length, COURSE_DESCRIPTION_MAX_LENGTH)}/
+                {COURSE_DESCRIPTION_MAX_LENGTH}
+              </span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2.5 lg:w-auto lg:shrink-0">
+            {isCollabEnabled && (
+              <span className="inline-flex items-center gap-1.5 pr-1 text-xs font-bold text-foreground">
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${
+                    collabStatus === "connected"
+                      ? "bg-emerald-500"
+                      : "bg-amber-400 animate-pulse"
+                  }`}
+                />
+                <span>
+                  {collabStatus === "connected" ? "함께 편집 중" : "연결 중..."}
+                </span>
+              </span>
+            )}
+
             {!isEditMode && (
               <button
                 type="button"
@@ -798,23 +868,6 @@ export function CourseBuilderClientView({
               >
                 <Compass className="h-3.5 w-3.5 text-amber-300" />
                 <span>AI 추천 코스 받기</span>
-              </button>
-            )}
-
-            {user?.coupleId && (
-              <button
-                type="button"
-                onClick={() => setShareWithCouple((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 rounded-sm border px-4 py-2 text-xs font-extrabold transition-colors ${
-                  shareWithCouple
-                    ? "border-primary bg-primary-soft text-primary"
-                    : "border-line bg-background text-muted hover:text-foreground"
-                }`}
-              >
-                <HeartHandshake className="h-3.5 w-3.5" />
-                <span>
-                  {shareWithCouple ? "커플 공유 ON" : "나만 보기"}
-                </span>
               </button>
             )}
 
@@ -846,7 +899,7 @@ export function CourseBuilderClientView({
         </div>
 
         {/* Course Configuration Controls (3 Clean, Dedicated Horizontal Sections) */}
-        <div className="mt-6 space-y-4 border-t border-line/80 pt-4">
+        <div className="mt-4 space-y-4">
           {/* Row 1: Course Theme Tags */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2.5 shrink-0 text-xs font-bold text-foreground sm:w-28">

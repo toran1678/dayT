@@ -4,6 +4,59 @@ import {
   type AuthenticatedFetchFn,
 } from "./courses-api";
 
+function isWithinSouthKorea(latitude: number, longitude: number): boolean {
+  return latitude >= 33.0 && latitude <= 38.7 && longitude >= 124.5 && longitude <= 132.0;
+}
+
+function formatStopForGoogleMaps(item: CourseDetail["places"][number]): string {
+  const name = item.place.name.trim();
+  const address = item.place.address?.trim() ?? "";
+  if (name && address) {
+    return address.includes(name) ? address : `${name} ${address}`;
+  }
+  if (name) return name;
+  if (address) return address;
+  return `${item.place.latitude},${item.place.longitude}`;
+}
+
+function sanitizeKakaoStopName(name: string): string {
+  return name.replace(/[,/]/g, " ").replace(/\s+/g, " ").trim() || "장소";
+}
+
+export function buildKakaoMapWalkLinkFromCourse(
+  course: CourseDetail,
+): string | null {
+  if (course.places.length === 0) {
+    return null;
+  }
+
+  if (course.places.length === 1) {
+    const only = course.places[0].place;
+    const label = encodeURIComponent(sanitizeKakaoStopName(only.name));
+    return `https://map.kakao.com/link/map/${label},${only.latitude},${only.longitude}`;
+  }
+
+  // KakaoMap multi-stop walking supports start + up to 5 waypoints + destination (max 7 stops)
+  const stops =
+    course.places.length <= 7
+      ? course.places
+      : [course.places[0], ...course.places.slice(1, 6), course.places[course.places.length - 1]];
+
+  const segments = stops.map((item) => {
+    const label = encodeURIComponent(sanitizeKakaoStopName(item.place.name));
+    return `${label},${item.place.latitude},${item.place.longitude}`;
+  });
+
+  return `https://map.kakao.com/link/by/walk/${segments.join("/")}`;
+}
+
+export function openCourseKakaoWalkNavigation(course: CourseDetail): void {
+  if (typeof window === "undefined") return;
+  const url = buildKakaoMapWalkLinkFromCourse(course);
+  if (!url) return;
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
 export function buildGoogleMapsLinksFromCourse(
   course: CourseDetail,
 ): GoogleMapsLinkResponse | null {
@@ -11,13 +64,11 @@ export function buildGoogleMapsLinksFromCourse(
     return null;
   }
 
-  const coords = course.places.map(
-    (item) => `${item.place.latitude},${item.place.longitude}`,
-  );
-  const first = coords[0];
-  const last = coords[coords.length - 1];
+  const queries = course.places.map(formatStopForGoogleMaps);
+  const first = queries[0];
+  const last = queries[queries.length - 1];
 
-  if (coords.length === 1) {
+  if (queries.length === 1) {
     const query = encodeURIComponent(first);
     return {
       deepLinkUrl: `comgooglemaps://?q=${query}`,
@@ -25,22 +76,30 @@ export function buildGoogleMapsLinksFromCourse(
     };
   }
 
-  const waypoints = coords.slice(1, -1).join("|");
+  const allInKorea = course.places.every((item) =>
+    isWithinSouthKorea(item.place.latitude, item.place.longitude),
+  );
+  // Google Maps blocks turn-by-turn walking routing in South Korea; use transit so routes resolve cleanly
+  const travelMode = allInKorea ? "transit" : "walking";
+
+  const waypoints = queries.slice(1, -1).join("|");
   const webParams = new URLSearchParams({
     api: "1",
     origin: first,
     destination: last,
-    travelmode: "walking",
+    travelmode: travelMode,
   });
   if (waypoints) {
     webParams.set("waypoints", waypoints);
   }
 
-  const daddr =
-    coords.length > 2 ? `${coords.slice(1, -1).join("+to:")}+to:${last}` : last;
+  const daddr = queries
+    .slice(1)
+    .map((q) => encodeURIComponent(q))
+    .join("+to:");
 
   return {
-    deepLinkUrl: `comgooglemaps://?saddr=${encodeURIComponent(first)}&daddr=${encodeURIComponent(daddr)}&directionsmode=walking`,
+    deepLinkUrl: `comgooglemaps://?saddr=${encodeURIComponent(first)}&daddr=${daddr}&directionsmode=${travelMode}`,
     webFallbackUrl: `https://www.google.com/maps/dir/?${webParams.toString()}`,
   };
 }
@@ -139,4 +198,3 @@ export async function shareCoursePass(params: {
     return "prompted";
   }
 }
-

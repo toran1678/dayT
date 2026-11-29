@@ -30,12 +30,6 @@ import {
 import { useAuth } from "@/features/auth/AuthContext";
 import { useTheme } from "@/features/theme/ThemeContext";
 import { isValidImageSrc } from "@/shared/lib/image-upload";
-import { PetStageIcon } from "@/features/together/PetStageIcon";
-import {
-  fetchMyPetApi,
-  PET_UPDATED_EVENT,
-} from "@/features/together/together-api";
-import type { CouplePetResponse } from "@/shared/api/types";
 
 const emptySubscribe = () => () => { };
 
@@ -388,7 +382,7 @@ function HeaderProfileMenuInner({
         onClick={() => setIsProfileMenuOpen((prev) => !prev)}
         aria-expanded={isProfileMenuOpen}
         aria-haspopup="menu"
-        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-2.5 pl-1 text-xs font-bold text-foreground shadow-2xs transition-colors ${isProfileMenuOpen || isOnSettings
+        className={`inline-flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-2.5 pl-2 text-xs font-bold text-foreground shadow-2xs transition-colors ${isProfileMenuOpen || isOnSettings
             ? "border-primary/50"
             : "border-line hover:border-primary/40"
           }`}
@@ -456,50 +450,13 @@ function HeaderProfileMenuInner({
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const {
-    user,
-    isInitializing,
-    openLoginModal,
-    logout,
-    authenticatedFetch,
-  } = useAuth();
+  const { user, isInitializing, openLoginModal, logout } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
   const isMounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false,
   );
-  const [headerPet, setHeaderPet] = useState<CouplePetResponse | null>(null);
-  const activeHeaderPet = user?.coupleId ? headerPet : null;
-
-  useEffect(() => {
-    const coupleId = user?.coupleId;
-    if (!coupleId) {
-      return;
-    }
-    let active = true;
-    async function syncPetBadge() {
-      try {
-        const pet = await fetchMyPetApi(authenticatedFetch);
-        if (active) setHeaderPet(pet);
-      } catch {
-        if (active) setHeaderPet(null);
-      }
-    }
-    void syncPetBadge();
-
-    function handlePetUpdated(event: Event) {
-      const custom = event as CustomEvent<CouplePetResponse>;
-      if (custom.detail) {
-        setHeaderPet(custom.detail);
-      }
-    }
-    window.addEventListener(PET_UPDATED_EVENT, handlePetUpdated);
-    return () => {
-      active = false;
-      window.removeEventListener(PET_UPDATED_EVENT, handlePetUpdated);
-    };
-  }, [user?.coupleId, authenticatedFetch]);
 
   return (
     <>
@@ -527,28 +484,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Right Quick Actions */}
           <div className="flex items-center gap-2 sm:gap-2.5">
             <Link
-              href="/together"
-              className="hidden items-center gap-1.5 rounded-sm border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-surface-subtle sm:inline-flex"
-            >
-              <PetStageIcon
-                variant="badge"
-                characterType={activeHeaderPet?.characterType}
-                className="h-4 w-4 shrink-0 text-primary"
-              />
-              {activeHeaderPet ? (
-                <>
-                  <span>Lv.{activeHeaderPet.level}</span>
-                  <span className="h-2.5 w-px bg-line" />
-                  <span className="text-primary font-bold">
-                    만남 {activeHeaderPet.totalMeetDays}회
-                  </span>
-                </>
-              ) : (
-                <span className="text-muted">커플 스페이스</span>
-              )}
-            </Link>
-
-            <Link
               href="/courses/new"
               className="hidden items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover shadow-2xs md:inline-flex"
             >
@@ -559,7 +494,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {user ? (
               <Suspense
                 fallback={
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pr-3 pl-1 text-xs font-bold text-foreground shadow-2xs">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pr-3 pl-2 text-xs font-bold text-foreground shadow-2xs">
                     <UserAvatarBadge
                       nickname={user.nickname}
                       profileImageUrl={user.profileImageUrl}

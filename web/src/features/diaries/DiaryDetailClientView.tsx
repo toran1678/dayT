@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   CalendarHeart,
-  ImageIcon,
-  ImagePlus,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
+  Maximize2,
   Pencil,
   PenLine,
-  Plus,
   Route,
   Trash2,
   X,
@@ -20,6 +20,7 @@ import { DatePickerField } from "@/components/ui/DatePickerField";
 import { useAuth } from "@/features/auth/AuthContext";
 import { fetchMyCourses } from "@/features/courses/courses-api";
 import { ApiError } from "@/shared/api/client";
+import { useModalScrollLock } from "@/shared/ui/useModalScrollLock";
 import type {
   CourseListItem,
   DiaryDetail,
@@ -30,10 +31,8 @@ import {
   fetchDiaryDetailApi,
   updateDiaryApi,
 } from "./diaries-api";
-import {
-  formatDiaryDateDisplay,
-  readFileAsCompressedDataUrl,
-} from "./diary-utils";
+import { formatDiaryDateDisplay } from "./diary-utils";
+import { DiaryPhotoAttachmentPanel } from "./DiaryPhotoAttachmentPanel";
 
 interface DiaryDetailClientViewProps {
   diaryId: number;
@@ -57,9 +56,31 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
   const [content, setContent] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
-  const [photoUrlInput, setPhotoUrlInput] = useState("");
+  const [isPhotoProcessing, setIsPhotoProcessing] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  useModalScrollLock(lightboxIndex !== null);
+
+  useEffect(() => {
+    if (lightboxIndex === null || !diary || diary.imageUrls.length === 0) {
+      return;
+    }
+    const total = diary.imageUrls.length;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setLightboxIndex(null);
+      } else if (e.key === "ArrowLeft" && total > 1) {
+        setLightboxIndex((prev) =>
+          prev === null ? 0 : (prev - 1 + total) % total,
+        );
+      } else if (e.key === "ArrowRight" && total > 1) {
+        setLightboxIndex((prev) => (prev === null ? 0 : (prev + 1) % total));
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [lightboxIndex, diary]);
 
   useEffect(() => {
     if (!isValidDiaryId || isInitializing || !user) {
@@ -106,43 +127,8 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
     setContent(diary.content);
     setSelectedCourseId(diary.courseId !== null ? String(diary.courseId) : "");
     setImageUrls(diary.imageUrls);
-    setPhotoUrlInput("");
     setErrorMessage(null);
     setIsEditing(true);
-  }
-
-  function handleAddImageUrl() {
-    const trimmed = photoUrlInput.trim();
-    if (!trimmed) return;
-    if (imageUrls.length >= 6) {
-      setErrorMessage("사진은 한 일기당 최대 6장까지 첨부할 수 있습니다.");
-      return;
-    }
-    setImageUrls((prev) => [...prev, trimmed]);
-    setPhotoUrlInput("");
-    setErrorMessage(null);
-  }
-
-  async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-
-    const remainingSlots = Math.max(0, 6 - imageUrls.length);
-    const chosen = Array.from(files).slice(0, remainingSlots);
-
-    const converted: string[] = [];
-    for (const file of chosen) {
-      try {
-        const dataUrl = await readFileAsCompressedDataUrl(file);
-        converted.push(dataUrl);
-      } catch {
-        // skip unreadable file
-      }
-    }
-    if (converted.length > 0) {
-      setImageUrls((prev) => [...prev, ...converted]);
-    }
-    event.target.value = "";
   }
 
   async function handleSaveEdit() {
@@ -396,89 +382,13 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
               </div>
             </div>
 
-            <div className="space-y-3 bg-surface-subtle/60 p-4 sm:p-5 lg:col-span-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-extrabold text-foreground">
-                    추억 사진 첨부 ({imageUrls.length}/6)
-                  </span>
-                  <p className="text-[11px] text-muted">
-                    첫 번째 사진이 아카이브 카드의 커버로 표시됩니다.
-                  </p>
-                </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm bg-primary-soft px-3.5 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary/15">
-                  <ImagePlus className="h-3.5 w-3.5" />
-                  <span>사진 선택</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={(e) => void handleFileSelect(e)}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-
-              <div className="flex gap-2">
-                <input
-                  type="url"
-                  value={photoUrlInput}
-                  onChange={(e) => setPhotoUrlInput(e.target.value)}
-                  placeholder="이미지 URL 붙여넣기 (https://...)"
-                  className="min-w-0 flex-1 rounded-sm border border-line bg-surface px-3 py-2 text-xs text-foreground outline-none transition-colors focus:border-primary"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddImageUrl}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-line bg-surface px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary/40"
-                >
-                  <Plus className="h-3.5 w-3.5 text-primary" />
-                  <span>추가</span>
-                </button>
-              </div>
-
-              {imageUrls.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
-                  {imageUrls.map((url, index) => (
-                    <div
-                      key={`${url.slice(0, 24)}-${index}`}
-                      className="group relative aspect-square overflow-hidden rounded-sm bg-surface"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={url}
-                        alt={`첨부 사진 ${index + 1}`}
-                        className="h-full w-full object-cover"
-                      />
-                      {index === 0 && (
-                        <span className="absolute bottom-1.5 left-1.5 rounded-xs bg-black/65 px-2 py-0.5 text-[9px] font-bold text-white backdrop-blur-xs">
-                          커버
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setImageUrls((prev) =>
-                            prev.filter((_, i) => i !== index),
-                          )
-                        }
-                        aria-label={`첨부 사진 ${index + 1} 삭제`}
-                        className="absolute top-1.5 right-1.5 rounded-xs bg-black/65 p-1 text-white transition-colors hover:bg-black"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex min-h-40 flex-col items-center justify-center rounded-sm border border-dashed border-line bg-surface/60 p-6 text-center">
-                  <ImageIcon className="h-7 w-7 text-muted/60" />
-                  <p className="mt-2 text-xs font-semibold text-muted">
-                    사진을 첨부하지 않아도 일기로 저장됩니다.
-                  </p>
-                </div>
-              )}
-            </div>
+            <DiaryPhotoAttachmentPanel
+              imageUrls={imageUrls}
+              onChangeImages={setImageUrls}
+              onError={setErrorMessage}
+              isProcessingChange={setIsPhotoProcessing}
+              emptyHintText="사진을 첨부하지 않아도 일기로 저장됩니다."
+            />
           </div>
 
           <div className="mt-6 flex items-center justify-end gap-2 border-t border-line/70 pt-4">
@@ -491,16 +401,16 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
             </button>
             <button
               type="button"
-              disabled={isSaving}
+              disabled={isSaving || isPhotoProcessing}
               onClick={() => void handleSaveEdit()}
               className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-6 py-2 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
-              {isSaving ? (
+              {isSaving || isPhotoProcessing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <PenLine className="h-3.5 w-3.5" />
               )}
-              <span>수정 완료</span>
+              <span>{isPhotoProcessing ? "사진 첨부 중..." : "수정 완료"}</span>
             </button>
           </div>
         </section>
@@ -534,29 +444,104 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
           </div>
 
           {diary.imageUrls.length > 0 && (
-            <div
-              className={`mt-8 grid gap-4 ${
-                diary.imageUrls.length === 1
-                  ? "grid-cols-1"
-                  : "grid-cols-1 sm:grid-cols-2"
-              }`}
-            >
-              {diary.imageUrls.map((url, idx) => (
-                <div
-                  key={`detail-${diary.id}-img-${idx}`}
-                  className="overflow-hidden rounded-sm bg-surface-subtle"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={url}
-                    alt={`${diary.title} 사진 ${idx + 1}`}
-                    className="max-h-[480px] w-full object-cover"
-                  />
-                </div>
-              ))}
+            <div className="mt-8 border-t border-line/60 pt-5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                {diary.imageUrls.map((url, idx) => (
+                  <button
+                    key={`detail-${diary.id}-img-${idx}`}
+                    type="button"
+                    onClick={() => setLightboxIndex(idx)}
+                    aria-label={`${diary.title} 사진 ${idx + 1} 크게 보기`}
+                    className="group relative h-20 w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-sm border border-line bg-surface-subtle transition-all hover:border-primary/50 sm:h-24 sm:w-24"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={`${diary.title} 사진 ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                    <span className="pointer-events-none absolute right-1 bottom-1 flex h-5 w-5 items-center justify-center rounded-xs bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                      <Maximize2 className="h-3 w-3" />
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </article>
+      )}
+
+      {lightboxIndex !== null && diary.imageUrls[lightboxIndex] && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${diary.title} 사진 확대 보기`}
+          className="fixed inset-0 z-[80] flex flex-col bg-black/92 text-white select-none animate-in fade-in duration-150"
+          onClick={() => setLightboxIndex(null)}
+        >
+          <div
+            className="flex items-center justify-between px-4 py-3 sm:px-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-xs font-bold text-white/85">
+              {lightboxIndex + 1} / {diary.imageUrls.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              aria-label="확대 보기 닫기"
+              className="flex h-9 w-9 items-center justify-center rounded-sm bg-white/10 text-white transition-colors hover:bg-white/20"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="relative flex flex-1 items-center justify-center p-4 sm:p-8">
+            {diary.imageUrls.length > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const total = diary.imageUrls.length;
+                  setLightboxIndex((prev) =>
+                    prev === null ? 0 : (prev - 1 + total) % total,
+                  );
+                }}
+                aria-label="이전 사진"
+                className="absolute left-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 sm:left-6"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+            )}
+
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={diary.imageUrls[lightboxIndex]}
+              alt={`${diary.title} 사진 ${lightboxIndex + 1}`}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[82dvh] max-w-full rounded-sm object-contain shadow-2xl"
+            />
+
+            {diary.imageUrls.length > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const total = diary.imageUrls.length;
+                  setLightboxIndex((prev) =>
+                    prev === null ? 0 : (prev + 1) % total,
+                  );
+                }}
+                aria-label="다음 사진"
+                className="absolute right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 sm:right-6"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

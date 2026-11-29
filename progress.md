@@ -6,7 +6,7 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **탐색 필터·지도 명소 상세보기·모바일 스팟라이트 모달 여백 및 달력 연·월 빠른 선택 개선 완료**
+- **현재 단계**: **코스 제목/설명 한 줄 제한·`커플 공유` 버튼 제거 및 `함께 편집` 기반 연인 코스 보관함 연동 구현 완료**
 - **현재 상태**: 
   - **외부 접속 성능 최적화 (`slippy-tile-math.ts`, `api/map/tiles/[z]/[x]/[y]/route.ts`, `ExploreClientView.tsx`, `SecurityConfig.java`, `application.yml`)**:
     - 지도 타일 오프스크린 버퍼를 상하좌우 `±2`타일에서 `±1`타일(256px)로 축소해 초기·패닝 타일 프록시 요청 수를 약 절반(~56건→~30건)으로 절감하고, `/api/map/tiles` Route Handler에 `globalThis` 기반 LRU 메모리 캐시(최대 600타일, TTL 1시간), 동시 요청 중복 제거(in-flight dedup), `4.5s` 타임아웃, `s-maxage=604800` CDN 캐시 헤더를 적용.
@@ -518,3 +518,22 @@
   - `layout.tsx`에 `public/og-image.png`(1672×941) 기반 Open Graph / Twitter 카드 메타데이터 및 프로덕션 `metadataBase` 폴백(`https://www.dayt.date`) 등록.
   - 일기장 제목 placeholder 문구 정제(`DiariesClientView`), 탐색·지도 기본 위치 `서울역` 통일(`ExploreClientView`, `slippy-tile-math.ts`, `CourseRouteMap.tsx`, `map-context.ts`, `subway-search-data.ts`), 탐색 페이지 헤더(`ROUTE & SPOTS`) 위치 일치화 및 `DatePickerField` 연·월 그리드 빠른 선택 구현.
   - 탐색 카테고리에서 `산책·야외`와 `행사·축제`를 제거해 지도 상단 레이어와의 중복을 없애고, `CourseRouteMap`의 `명소·공원` 마커 선택 시 `상세 보기` 버튼 추가 및 공통 `PlaceSpotlightModal`(모바일 좌우·하단 여백 없는 꽉 찬 바텀시트) 적용 완료(`tsc --noEmit`·ESLint 통과).
+- **모바일 내비·퓨어 뉴트럴 팔레트, 탭별 카드 통일 및 일기장·소셜 로그인·헤더 정리**:
+  - `layout.tsx`/`AppShell.tsx`에서 `html` `h-full` 제거·`viewportFit: "cover"` 추가 및 `MobileFloatingDock`을 `overflow-x-clip` 밖으로 분리해 모바일 스크롤 고정 이탈 해소, 모바일 테스트용 플로팅 다크 모드 토글 숨김, 우측 상단 커플 스페이스 배지 제거, `globals.css` Zinc 뉴트럴 팔레트 적용.
+  - `ExploreClientView` 지도 하단 기본 안내 문구 제거, `auth/callback/[provider]/page.tsx` 심플 중앙 로딩 카드 개선, 공통 `AuthGateCard`(`src/shared/ui/AuthGateCard.tsx`)로 보관함·커플 스페이스·일기장 로그인/빈 상태 박스 크기 통일.
+  - `DiariesClientView` 목록 카드를 균일 높이(`h-[296px]`) + 내용 하단 최대 3개 썸네일(`+N` 오버레이) 구조로 개편하고, 사진 첨부 시 인라인 진행률 바 추가 및 다른 입력 요소 비차단 처리(`tsc --noEmit`·ESLint 통과).
+- **지도 하단 담은 곳 배너 제거, 일기장 상세 소형 썸네일/확대 보기 및 사진 업로드 프리징 해소**:
+  - `ExploreClientView`에서 `<CourseRouteMap>` 하단 `footerNode`(담은 곳/예산/코스 메이커 이동 배너)를 제거해 마커·지도를 넓게 표시하도록 개선.
+  - `DiaryDetailClientView` 상세 뷰의 큰 세로 이미지 목록을 내용 좌측 하단 소형 정사각형 썸네일(`h-20 w-20 sm:h-24 sm:w-24`)과 클릭 시 확대 라이트박스 모달(이전/다음 이동, ESC·화살표 키 지원)로 개편.
+  - `image-upload.ts`의 `readFileAsCompressedDataUrl`을 `OffscreenCanvas` + 단일 패스 `createImageBitmap` 기반 백그라운드 `Web Worker`(미지원 시 폴백)로 전환해 메인 스레드 GPU/디코딩 블로킹을 제거하고, `DiaryPhotoAttachmentPanel`에 `requestAnimationFrame` 프레임 양보, `<input className="hidden">` 전환 및 드래그 앤 드롭 첨부를 추가함.
+- **일기장 사진 첨부 정리, 코스 보관함 날짜 배지 및 상세 보기 공유·공동편집·길안내 개선**:
+  - `DiaryPhotoAttachmentPanel`에서 이미지 URL 붙여넣기 입력창과 초과 시 중복 경고 문구를 제거하고 버튼·진행 바를 무채색 계열로 정제했으며, 최대 6장 도달 시 버튼 비활성화로 탐색기가 열리지 않도록 수정.
+  - `MyCoursesClientView`에서 날짜가 지정된 코스 카드의 날짜 배지를 붉은 계열(`bg-primary-soft text-primary`)로 구분 표시하고, `CourseDetailClientView`에서 `카톡 · 링크 공유` 선택 효과를 짧은 브랜드 톤(`border-primary/45 bg-primary-soft text-primary`, 700ms)으로 다듬고, `함께 편집` 토글 스위치를 상단 내비게이션 바 우측으로 분리 배치함.
+  - `CourseDetailClientView`·`MyCoursesClientView`의 길안내 버튼을 국내 다중 경유지 도보 경로(`카카오맵 길안내`)로 단일화해 구글맵 길안내 버튼을 제거함.
+- **전반적 페이지 렌더링·스크롤·지도 패닝 성능 최적화**:
+  - `AppShell.tsx`에서 중복 내비게이션(데스크톱·모바일 총 10개 링크)의 강제 `prefetch={true}` 및 상시 고정 바(`header`, 모바일 독, 테마 버튼)의 무거운 `backdrop-blur-md/xl`을 제거하고, `DesktopPillNavView.measure()`의 불필요한 상태 갱신·리플로우를 방지.
+  - `ThemeContext.tsx`가 초기 페이지 마운트 시에도 `globals.css`의 전역 `theme-transitioning` 클래스를 붙여 모든 DOM 요소에 트랜지션을 강제하던 문제를 수정(테마 전환 버튼 조작 시에만 활성화)하고, `AuthContext.tsx` 모달 콜백을 `useCallback`으로 메모이즈.
+  - `CourseRouteMap.tsx` 드래그 패닝을 매 픽셀 `setState` 리렌더에서 `panLayerRef` + `requestAnimationFrame` 직접 DOM `translate3d` 갱신으로 전환하고, 다크 지도 개별 마커·구간 배지의 `backdrop-blur-xs` 레이어를 제거했으며, 일기장 이미지 썸네일에 `loading="lazy" decoding="async"`를 적용함.
+- **코스 제목/설명 길이 제한·줄바꿈 방지 및 `함께 편집` 연인 보관함 연동 정리**:
+  - `CourseBuilderClientView`에서 코스 제목(`maxLength=36`)·설명(`maxLength=55`) 입력 우측 실시간 글자수 카운터(`0/36`, `0/55`)를 추가하고 `커플 공유 ON / 나만 보기` 버튼 제거 및 `함께 편집 중` 상태를 취소 버튼 좌측(테두리 없음)으로 이동했으며, `CourseDetailClientView` 헤더에 `overflow-hidden`·`w-full min-w-0`·`[overflow-wrap:anywhere]`(`sm:truncate`)를 적용해 모바일 가로 이탈과 데스크톱 줄바꿈을 모두 방지함.
+  - `Course.java`·`CourseService.java`에서 `함께 편집`을 켜면 `coupleId`가 연결되어 연인의 `코스 보관함`에 즉시 노출·공동 수정 시 원본이 함께 저장되고, `함께 편집`을 끄면 `unlinkCouple()`로 `coupleId`를 해제해 연인의 코스 보관함에서 즉시 사라지도록 수정.

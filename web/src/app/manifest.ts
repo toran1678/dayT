@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
       "맛집·카페·전시·산책 탐색부터 AI 맞춤 데이트 코스 추천, 동선 지도 시각화, 커플 기록까지 한곳에서 완성하세요.",
     start_url: "/",
     display: "standalone",
-    background_color: "#fbfbfa",
+    background_color: "#fafafa",
     theme_color: "#df5435",
     icons: [
       {

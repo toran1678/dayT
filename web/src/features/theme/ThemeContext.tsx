@@ -5,6 +5,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -31,10 +33,12 @@ function getSystemTheme(): ResolvedTheme {
     : "light";
 }
 
-function applyThemeToDocument(target: ResolvedTheme) {
+function applyThemeToDocument(target: ResolvedTheme, animate: boolean) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.classList.add("theme-transitioning");
+  if (animate) {
+    root.classList.add("theme-transitioning");
+  }
 
   if (target === "dark") {
     root.classList.add("dark");
@@ -44,9 +48,11 @@ function applyThemeToDocument(target: ResolvedTheme) {
     root.setAttribute("data-theme", "light");
   }
 
-  window.setTimeout(() => {
-    root.classList.remove("theme-transitioning");
-  }, 250);
+  if (animate) {
+    window.setTimeout(() => {
+      root.classList.remove("theme-transitioning");
+    }, 250);
+  }
 }
 
 function subscribeMedia(callback: () => void) {
@@ -70,6 +76,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return "system";
   });
 
+  const shouldAnimateRef = useRef(false);
+
   const systemTheme = useSyncExternalStore(
     subscribeMedia,
     getSystemTheme,
@@ -80,10 +88,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     theme === "system" ? systemTheme : theme;
 
   useEffect(() => {
-    applyThemeToDocument(resolvedTheme);
+    const animate = shouldAnimateRef.current;
+    shouldAnimateRef.current = false;
+    applyThemeToDocument(resolvedTheme, animate);
   }, [resolvedTheme]);
 
   const setTheme = useCallback((next: Theme) => {
+    shouldAnimateRef.current = true;
     setThemeState(next);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
@@ -97,15 +108,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setTheme(next);
   }, [resolvedTheme, setTheme]);
 
+  const value = useMemo<ThemeContextType>(
+    () => ({
+      theme,
+      resolvedTheme,
+      setTheme,
+      toggleTheme,
+    }),
+    [theme, resolvedTheme, setTheme, toggleTheme],
+  );
+
   return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        resolvedTheme,
-        setTheme,
-        toggleTheme,
-      }}
-    >
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

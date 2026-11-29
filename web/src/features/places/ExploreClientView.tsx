@@ -1367,44 +1367,6 @@ export function ExploreClientView() {
                 buildPlaceDetailFromMapStop(stop);
               handleAddDraft(target);
             }}
-            footerNode={
-              draftPlaces.length > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-foreground">
-                      담은 {draftPlaces.length}곳 · 2인 약{" "}
-                      {totalDraftCostForTwo.toLocaleString()}원
-                    </span>
-                    {draftPlaces.length >= 2 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setMapPreviewMode((m) =>
-                            m === "draft" ? "places" : "draft",
-                          )
-                        }
-                        className="rounded-xs bg-surface-subtle px-2 py-0.5 text-[10px] font-bold text-muted hover:text-foreground"
-                      >
-                        {isShowingDraftRoute
-                          ? "전체 스팟 보기"
-                          : "담은 동선만 보기"}
-                      </button>
-                    )}
-                  </div>
-                  <Link
-                    href="/courses/new"
-                    className="inline-flex items-center gap-1 font-extrabold text-primary hover:underline"
-                  >
-                    <span>코스 메이커로 이동</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              ) : (
-                <p className="text-xs font-semibold text-muted">
-                  지도에서 마커를 클릭하면 음식·매장 실제 사진과 상세 정보 창이 열립니다.
-                </p>
-              )
-            }
           />
         </aside>
       </section>

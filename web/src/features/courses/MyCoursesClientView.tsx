@@ -21,9 +21,10 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { formatDurationKo } from "@/features/map/geo-utils";
 import { ApiError } from "@/shared/api/client";
 import type { CourseListItem } from "@/shared/api/types";
-import { openCourseGoogleMapsNavigation } from "./course-actions";
+import { AuthGateCard } from "@/shared/ui/AuthGateCard";
+import { openCourseKakaoWalkNavigation } from "./course-actions";
 import { formatDateThemeLabel } from "./course-theme-labels";
-import { deleteCourse, fetchMyCourses } from "./courses-api";
+import { deleteCourse, fetchCourseDetail, fetchMyCourses } from "./courses-api";
 
 function formatDatePlanDisplay(dateStr?: string | null) {
   if (!dateStr) return null;
@@ -67,11 +68,14 @@ export function MyCoursesClientView() {
   async function handleQuickNavigate(courseId: number) {
     setNavigatingId(courseId);
     try {
-      await openCourseGoogleMapsNavigation({
-        authenticatedFetch,
-        courseId,
-        isAuthenticated: true,
-      });
+      const detail = await fetchCourseDetail(authenticatedFetch, courseId);
+      openCourseKakaoWalkNavigation(detail);
+    } catch (err) {
+      alert(
+        err instanceof ApiError
+          ? err.message
+          : "길안내 경로를 불러오지 못했습니다.",
+      );
     } finally {
       setNavigatingId(null);
     }
@@ -182,35 +186,30 @@ export function MyCoursesClientView() {
         </div>
       ) : !user ? (
         /* Guest State */
-        <div className="rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-surface p-8 sm:p-12 text-center shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm bg-primary-soft text-primary">
-            <Ticket className="h-5 w-5" />
-          </div>
-          <h2 className="mt-4 text-base font-black text-foreground">
-            로그인 후 나만의 데이트 패스를 보관하세요
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted leading-relaxed">
-            카카오 또는 Google 계정으로 로그인하면 설계한 동선이 안전하게 저장되며,
-            일정 관리와 실시간 공동 편집 기능을 모두 사용할 수 있습니다.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <button
-              type="button"
-              onClick={openLoginModal}
-              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition-colors"
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              <span>간편 로그인</span>
-            </button>
-            <Link
-              href="/courses/new"
-              className="inline-flex items-center gap-1.5 rounded-sm border border-black/[0.08] dark:border-white/[0.08] bg-background px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle transition-colors"
-            >
-              <Compass className="h-3.5 w-3.5 text-primary" />
-              <span>둘러보며 코스 짜기</span>
-            </Link>
-          </div>
-        </div>
+        <AuthGateCard
+          icon={<Ticket className="h-5 w-5" />}
+          title="로그인 후 나만의 데이트 패스를 보관하세요"
+          description="카카오 또는 Google 계정으로 로그인하면 설계한 동선이 안전하게 저장되며, 일정 관리와 실시간 공동 편집 기능을 모두 사용할 수 있습니다."
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={openLoginModal}
+                className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>간편 로그인</span>
+              </button>
+              <Link
+                href="/courses/new"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-background px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
+              >
+                <Compass className="h-3.5 w-3.5 text-primary" />
+                <span>둘러보며 코스 짜기</span>
+              </Link>
+            </>
+          }
+        />
       ) : isLoading ? (
         /* Loading Skeleton */
         <div className="flex min-h-60 flex-col items-center justify-center rounded-md border border-black/[0.08] dark:border-white/[0.08] bg-surface p-10">
@@ -225,32 +224,29 @@ export function MyCoursesClientView() {
         </div>
       ) : courses.length === 0 ? (
         /* Empty State */
-        <div className="rounded-md border border-dashed border-black/[0.12] dark:border-white/[0.12] bg-surface/50 p-12 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-sm bg-surface-subtle text-muted">
-            <Compass className="h-5 w-5" />
-          </div>
-          <h2 className="mt-3 text-sm font-black text-foreground">
-            보관함에 저장된 패스가 없습니다
-          </h2>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-muted leading-relaxed">
-            지역·음식 탐색에서 마음에 드는 스팟을 담거나, AI 추천으로 10초 만에 완벽한 첫 데이트 패스를 만들어 보세요.
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-sm border border-black/[0.08] dark:border-white/[0.08] bg-surface px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle transition-colors"
-            >
-              <span>스팟 탐색하러 가기</span>
-            </Link>
-            <Link
-              href="/courses/new?ai=1"
-              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition-colors"
-            >
-              <Compass className="h-3.5 w-3.5 text-white" />
-              <span>AI 추천 코스 받기</span>
-            </Link>
-          </div>
-        </div>
+        <AuthGateCard
+          dashed
+          icon={<Compass className="h-5 w-5 text-muted" />}
+          title="보관함에 저장된 패스가 없습니다"
+          description="지역·음식 탐색에서 마음에 드는 스팟을 담거나, AI 추천으로 10초 만에 완벽한 첫 데이트 패스를 만들어 보세요."
+          actions={
+            <>
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
+              >
+                <span>스팟 탐색하러 가기</span>
+              </Link>
+              <Link
+                href="/courses/new?ai=1"
+                className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
+              >
+                <Compass className="h-3.5 w-3.5 text-white" />
+                <span>AI 추천 코스 받기</span>
+              </Link>
+            </>
+          }
+        />
       ) : (
         /* Pass Grid List (Editorial Voucher Layout) */
         <div className="space-y-4">
@@ -288,8 +284,8 @@ export function MyCoursesClientView() {
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-0.5 text-[11px] font-bold ${
                               plan.isUpcoming
-                                ? "bg-surface-subtle text-foreground"
-                                : "bg-surface-subtle text-muted"
+                                ? "bg-primary-soft text-primary"
+                                : "bg-primary-soft/65 text-primary/80"
                             }`}
                           >
                             <Calendar className="h-3 w-3 text-primary" />
@@ -378,7 +374,7 @@ export function MyCoursesClientView() {
                           type="button"
                           disabled={navigatingId === course.id}
                           onClick={() => void handleQuickNavigate(course.id)}
-                          title="구글 지도 원클릭 길안내"
+                          title="카카오맵 도보 길안내"
                           className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary-soft hover:text-primary transition-colors disabled:opacity-50"
                         >
                           {navigatingId === course.id ? (

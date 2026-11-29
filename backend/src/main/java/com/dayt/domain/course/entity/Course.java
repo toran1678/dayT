@@ -144,5 +144,9 @@ public class Course extends BaseTimeEntity {
 			this.coupleId = coupleId;
 		}
 	}
+
+	public void unlinkCouple() {
+		this.coupleId = null;
+	}
 }
 

@@ -4,32 +4,32 @@
 
 :root {
   color-scheme: light;
-  --background: #fbfbfa;
+  --background: #fafafa;
   --surface: #ffffff;
-  --surface-subtle: #f5f4f0;
-  --surface-dark: #191817;
-  --foreground: #191817;
-  --muted: #797670;
+  --surface-subtle: #f4f4f5;
+  --surface-dark: #18181b;
+  --foreground: #18181b;
+  --muted: #71717a;
   --primary: #df5435;
   --primary-hover: #c94326;
-  --primary-soft: #fdf2ee;
+  --primary-soft: #fef2ef;
   --accent-warm: #fef3c7;
-  --line: #eae7e1;
+  --line: #e4e4e7;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #131211;
-  --surface: #1b1a18;
-  --surface-subtle: #242220;
-  --surface-dark: #2c2926;
-  --foreground: #f6f5f2;
-  --muted: #9e9a92;
+  --background: #0f0f11;
+  --surface: #18181b;
+  --surface-subtle: #232327;
+  --surface-dark: #27272a;
+  --foreground: #f4f4f5;
+  --muted: #a1a1aa;
   --primary: #e65d3e;
   --primary-hover: #f17255;
-  --primary-soft: #2c1c18;
+  --primary-soft: #2b1917;
   --accent-warm: #3b2814;
-  --line: #2c2925;
+  --line: #27272a;
 }
 
 @theme inline {
@@ -57,11 +57,11 @@ html {
 @supports not selector(::-webkit-scrollbar) {
   html {
     scrollbar-width: thin;
-    scrollbar-color: rgba(121, 118, 112, 0.32) transparent;
+    scrollbar-color: rgba(113, 113, 122, 0.32) transparent;
   }
 
   html.dark {
-    scrollbar-color: rgba(158, 154, 146, 0.3) transparent;
+    scrollbar-color: rgba(161, 161, 170, 0.3) transparent;
   }
 }
 
@@ -76,20 +76,20 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(121, 118, 112, 0.28);
+  background-color: rgba(113, 113, 122, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(121, 118, 112, 0.48);
+  background-color: rgba(113, 113, 122, 0.48);
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-  background-color: rgba(158, 154, 146, 0.26);
+  background-color: rgba(161, 161, 170, 0.26);
 }
 
 html.dark ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(158, 154, 146, 0.46);
+  background-color: rgba(161, 161, 170, 0.46);
 }
 
 ::-webkit-scrollbar-corner {

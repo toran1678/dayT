@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BookmarkPlus,
   Calendar,
   Check,
   Clock,
-  Download,
   ExternalLink,
   Footprints,
   Loader2,
-  Navigation,
   Pencil,
   Share2,
   Trash2,
@@ -48,13 +46,12 @@ import { CourseBuilderClientView } from "./CourseBuilderClientView";
 import { connectCourseCollabStomp } from "./collab-stomp-client";
 import { formatDateThemeLabel } from "./course-theme-labels";
 import {
-  openCourseGoogleMapsNavigation,
+  openCourseKakaoWalkNavigation,
   shareCoursePass,
 } from "./course-actions";
 import {
   createCourse,
   deleteCourse,
-  downloadCourseKml,
   fetchCourseDetail,
   fetchSharedCourseApi,
   updateCourseCollaboration,
@@ -110,15 +107,21 @@ export function CourseDetailClientView({
     [draftPlaces],
   );
   const [copiedShare, setCopiedShare] = useState(false);
-  const [isOpeningMaps, setIsOpeningMaps] = useState(false);
-  const [isDownloadingKml, setIsDownloadingKml] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const [isTogglingCollab, setIsTogglingCollab] = useState(false);
   const [isCloningShared, setIsCloningShared] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [liveCollabState, setLiveCollabState] = useState<
     "connecting" | "connected" | "disconnected"
   >("disconnected");
-  const [liveCollabToast, setLiveCollabToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isSharedPublicView && (isInitializing || !user)) {
@@ -165,6 +168,11 @@ export function CourseDetailClientView({
       ? course.id
       : null;
 
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
   useEffect(() => {
     if (!activeCollabCourseId || !accessToken) {
       return;
@@ -182,16 +190,16 @@ export function CourseDetailClientView({
           return;
         }
         if (event.course) {
+          if (
+            event.action === "COLLAB_STATUS" &&
+            !event.course.isCollabOpen &&
+            event.course.creatorId !== user?.id &&
+            event.course.coupleId === null
+          ) {
+            routerRef.current.replace("/courses");
+            return;
+          }
           setCourse(event.course);
-        }
-        if (event.action === "SYNC_COURSE") {
-          setLiveCollabToast(
-            `${event.editorNickname}님이 동선을 실시간으로 수정했어요`,
-          );
-        } else if (event.action === "PRESENCE_JOIN") {
-          setLiveCollabToast(
-            `${event.editorNickname}님이 함께 코스를 보고 있어요`,
-          );
         }
       },
     });
@@ -199,7 +207,7 @@ export function CourseDetailClientView({
     return () => {
       handle.disconnect();
     };
-  }, [activeCollabCourseId, accessToken]);
+  }, [activeCollabCourseId, accessToken, user?.id]);
 
   const timelineItems = useMemo(() => {
     if (!course) return [];
@@ -251,21 +259,6 @@ export function CourseDetailClientView({
     [timelineItems],
   );
 
-  async function handleOpenGoogleMaps() {
-    if (!course) return;
-    setIsOpeningMaps(true);
-    try {
-      await openCourseGoogleMapsNavigation({
-        authenticatedFetch,
-        courseId: course.id,
-        isAuthenticated: Boolean(user) && !isSharedPublicView,
-        fallbackCourse: course,
-      });
-    } finally {
-      setIsOpeningMaps(false);
-    }
-  }
-
   async function handleCopyShareLink() {
     if (!course) return;
     const outcome = await shareCoursePass({
@@ -275,27 +268,13 @@ export function CourseDetailClientView({
     });
     if (outcome === "copied") {
       setCopiedShare(true);
-      setTimeout(() => setCopiedShare(false), 2000);
-    }
-  }
-
-  async function handleDownloadKml() {
-    if (!course) return;
-    if (!user || !accessToken) {
-      openLoginModal();
-      return;
-    }
-    setIsDownloadingKml(true);
-    try {
-      await downloadCourseKml(accessToken, course.id, course.title);
-    } catch (err) {
-      alert(
-        err instanceof ApiError
-          ? err.message
-          : "KML 파일을 내려받는 중 오류가 발생했습니다.",
-      );
-    } finally {
-      setIsDownloadingKml(false);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedShare(false);
+        copyTimerRef.current = null;
+      }, 700);
     }
   }
 
@@ -309,11 +288,6 @@ export function CourseDetailClientView({
         !course.isCollabOpen,
       );
       setCourse(updated);
-      setLiveCollabToast(
-        updated.isCollabOpen
-          ? "실시간 공동 편집이 켜졌어요! 이제 연인과 동시에 경유지를 편집할 수 있습니다."
-          : "실시간 공동 편집이 종료되었습니다.",
-      );
     } catch (err) {
       alert(
         err instanceof ApiError
@@ -458,11 +432,14 @@ export function CourseDetailClientView({
     );
   }
 
+  const isCoupleConnected = Boolean(user?.coupleId);
+  const isCollabDisabled =
+    isTogglingCollab || (!isCoupleConnected && !course.isCollabOpen);
   const hasRouteStops = course.places.length > 0;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/courses"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-muted hover:text-foreground"
@@ -470,45 +447,82 @@ export function CourseDetailClientView({
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>코스 보관함</span>
         </Link>
-        {isSharedPublicView && (
+        {isSharedPublicView ? (
           <span className="rounded-xs bg-primary-soft px-3 py-1 text-[11px] font-extrabold text-primary">
             공유된 데이트 패스
           </span>
+        ) : (
+          isOwnerOrPartner && (
+            <button
+              type="button"
+              disabled={isCollabDisabled}
+              aria-pressed={course.isCollabOpen}
+              title={
+                !isCoupleConnected && !course.isCollabOpen
+                  ? "커플 스페이스에서 연인과 연결된 후 함께 편집을 켤 수 있습니다."
+                  : course.isCollabOpen
+                    ? liveCollabState === "connected"
+                      ? "연인과 실시간 공동 편집이 활성화되어 있습니다."
+                      : "실시간 공동 편집 연결 중"
+                    : "연인과 실시간 공동 편집 켜기"
+              }
+              onClick={() => void handleToggleCollaboration()}
+              className={`inline-flex items-center gap-2 rounded-sm border px-3 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                course.isCollabOpen
+                  ? "border-foreground/30 bg-surface text-foreground shadow-2xs"
+                  : "border-line bg-surface text-foreground hover:border-foreground/30"
+              }`}
+            >
+              {isTogglingCollab ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-muted" />
+              ) : course.isCollabOpen ? (
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full bg-emerald-500 ${
+                    liveCollabState === "connected" ? "" : "animate-pulse"
+                  }`}
+                />
+              ) : (
+                <Users className="h-3.5 w-3.5 text-muted" />
+              )}
+              <span>{course.isCollabOpen ? "함께 편집 중" : "함께 편집"}</span>
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                  course.isCollabOpen ? "bg-foreground" : "bg-line"
+                }`}
+              >
+                <span
+                  className={`h-3 w-3 rounded-full bg-surface shadow-2xs transition-transform ${
+                    course.isCollabOpen ? "translate-x-3" : "translate-x-0"
+                  }`}
+                />
+              </span>
+            </button>
+          )
         )}
       </div>
 
-      {course.isCollabOpen && !isSharedPublicView && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-primary bg-surface-subtle/75 px-4 py-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  liveCollabState === "connected"
-                    ? "bg-primary"
-                    : "bg-amber-400 animate-pulse"
-                }`}
-              />
-              <span>함께 편집 켜짐</span>
-            </span>
-            <span className="font-semibold text-muted">
-              {liveCollabToast ?? "연인과 동시에 코스를 보고 수정할 수 있어요"}
-            </span>
-          </div>
-          {canModify && (
-            <button
-              type="button"
-              onClick={() => setIsEditing(true)}
-              className="rounded-sm bg-primary px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-primary-hover"
-            >
-              함께 편집하기 →
-            </button>
-          )}
-        </div>
-      )}
-
       {/* Course Header */}
-      <header className="flex flex-col justify-between gap-4 rounded-md border border-line bg-surface p-6 shadow-xs sm:flex-row sm:items-center sm:p-7">
-        <div className="space-y-2">
+      <header className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-md border border-line bg-surface p-5 shadow-xs sm:flex-row sm:items-end sm:p-7 sm:pt-9">
+        {isOwnerOrPartner && !isSharedPublicView && (
+          <button
+            type="button"
+            disabled={isDeleting}
+            onClick={() => void handleDelete()}
+            aria-label="코스 삭제"
+            title="코스 삭제"
+            className="absolute top-3.5 right-3.5 flex h-8 w-8 items-center justify-center rounded-sm text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/35"
+          >
+            {isDeleting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4" />
+            )}
+          </button>
+        )}
+
+        <div className="w-full min-w-0 flex-1 space-y-2 pr-10 sm:pr-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[11px] font-bold text-foreground">
               <span>
@@ -535,44 +549,32 @@ export function CourseDetailClientView({
             ))}
           </div>
 
-          <h1 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">
+          <h1
+            title={course.title}
+            className="line-clamp-2 break-words [overflow-wrap:anywhere] text-xl font-black tracking-tight text-foreground sm:block sm:truncate sm:text-2xl"
+          >
             {course.title}
           </h1>
           {course.description && (
-            <p className="text-xs text-muted sm:text-sm">{course.description}</p>
+            <p
+              title={course.description}
+              className="line-clamp-2 break-words [overflow-wrap:anywhere] text-xs text-muted sm:block sm:truncate sm:text-sm"
+            >
+              {course.description}
+            </p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 self-end sm:shrink-0 sm:self-end">
           {hasRouteStops && (
             <button
               type="button"
-              disabled={isOpeningMaps}
-              onClick={() => void handleOpenGoogleMaps()}
-              className="inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-black disabled:opacity-60 transition-colors"
+              onClick={() => openCourseKakaoWalkNavigation(course)}
+              title="카카오맵에서 도보 경로 열기"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-black"
             >
-              {isOpeningMaps ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-300" />
-              ) : (
-                <Navigation className="h-3.5 w-3.5 text-primary" />
-              )}
-              <span>구글맵 길안내</span>
-            </button>
-          )}
-
-          {hasRouteStops && !isSharedPublicView && (
-            <button
-              type="button"
-              disabled={isDownloadingKml}
-              onClick={() => void handleDownloadKml()}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground hover:bg-surface-subtle disabled:opacity-60 transition-colors"
-            >
-              {isDownloadingKml ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-              ) : (
-                <Download className="h-3.5 w-3.5 text-muted" />
-              )}
-              <span>KML 내보내기</span>
+              <Footprints className="h-3.5 w-3.5 text-amber-300" />
+              <span>카카오맵 길안내</span>
             </button>
           )}
 
@@ -592,44 +594,22 @@ export function CourseDetailClientView({
             </button>
           )}
 
-          {isOwnerOrPartner && !isSharedPublicView && (
-            <button
-              type="button"
-              disabled={isTogglingCollab}
-              onClick={() => void handleToggleCollaboration()}
-              className={`inline-flex items-center gap-1.5 rounded-sm border px-4 py-2 text-xs font-extrabold transition-colors disabled:opacity-60 ${
-                course.isCollabOpen
-                  ? "border-primary/30 bg-primary-soft text-primary"
-                  : "border-line bg-background text-foreground hover:border-primary/40"
-              }`}
-            >
-              {isTogglingCollab ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Users className="h-3.5 w-3.5" />
-              )}
-              <span>
-                {course.isCollabOpen ? "함께 편집 켜짐" : "함께 편집 켜기"}
-              </span>
-            </button>
-          )}
-
           <button
             type="button"
+            aria-pressed={copiedShare}
             onClick={() => void handleCopyShareLink()}
-            className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-background px-4 py-2 text-xs font-bold text-foreground hover:border-primary/40"
+            className={`inline-flex items-center gap-1.5 rounded-sm border px-4 py-2 text-xs font-bold transition-colors duration-150 ${
+              copiedShare
+                ? "border-primary/45 bg-primary-soft text-primary"
+                : "border-line bg-background text-foreground hover:border-foreground/30"
+            }`}
           >
             {copiedShare ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                <span>공유 링크 복사됨!</span>
-              </>
+              <Check className="h-3.5 w-3.5 text-primary" />
             ) : (
-              <>
-                <Share2 className="h-3.5 w-3.5 text-primary" />
-                <span>카톡 · 링크 공유</span>
-              </>
+              <Share2 className="h-3.5 w-3.5 text-muted" />
             )}
+            <span>카톡 · 링크 공유</span>
           </button>
 
           {canModify && !isSharedPublicView && (
@@ -640,18 +620,6 @@ export function CourseDetailClientView({
             >
               <Pencil className="h-3.5 w-3.5" />
               <span>{course.isCollabOpen ? "공동 편집" : "코스 수정"}</span>
-            </button>
-          )}
-
-          {isOwnerOrPartner && !isSharedPublicView && (
-            <button
-              type="button"
-              disabled={isDeleting}
-              onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1 rounded-sm border border-line bg-background px-3.5 py-2 text-xs font-bold text-muted hover:border-red-300 hover:text-red-600 disabled:opacity-50"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>삭제</span>
             </button>
           )}
         </div>

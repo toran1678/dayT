@@ -1,13 +1,14 @@
 export { readFileAsCompressedDataUrl } from "@/shared/lib/image-upload";
 
+const SEOUL_TODAY_FORMATTER = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 export function getTodayIso(): string {
-  const formatter = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  return formatter.format(new Date());
+  return SEOUL_TODAY_FORMATTER.format(new Date());
 }
 
 export function formatDiaryDateDisplay(dateStr: string): string {

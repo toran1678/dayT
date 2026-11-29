@@ -3,9 +3,9 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useAuth } from "@/features/auth/AuthContext";
 import { ApiError } from "@/shared/api/client";
 import type { OAuthProvider } from "@/shared/api/types";
-import { useAuth } from "@/features/auth/AuthContext";
 
 function parseProviderParam(
   raw: string | string[] | undefined,
@@ -16,6 +16,30 @@ function parseProviderParam(
     return upper;
   }
   return null;
+}
+
+function getProviderLabel(provider: OAuthProvider | null): string {
+  if (provider === "KAKAO") return "카카오";
+  if (provider === "GOOGLE") return "Google";
+  return "소셜";
+}
+
+function OAuthLoadingCard({ label }: { label: string }) {
+  return (
+    <div className="flex min-h-[55vh] items-center justify-center px-4">
+      <div className="w-full max-w-sm rounded-md border border-line bg-surface px-6 py-9 text-center shadow-xs">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm bg-surface-subtle">
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        </div>
+        <h1 className="mt-4 text-sm font-black tracking-tight text-foreground">
+          {label} 계정으로 로그인 중
+        </h1>
+        <p className="mt-1.5 text-xs text-muted">
+          계정을 확인한 뒤 자동으로 이동합니다.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 function OAuthCallbackHandler() {
@@ -57,38 +81,32 @@ function OAuthCallbackHandler() {
 
   if (displayError) {
     return (
-      <div className="mx-auto max-w-md rounded-3xl border border-line bg-surface p-8 text-center">
-        <p className="text-sm font-extrabold text-red-600">{displayError}</p>
-        <button
-          type="button"
-          onClick={() => router.replace("/")}
-          className="mt-4 rounded-full bg-surface-dark px-5 py-2 text-xs font-bold text-white"
-        >
-          홈으로 돌아가기
-        </button>
+      <div className="flex min-h-[55vh] items-center justify-center px-4">
+        <div className="w-full max-w-sm rounded-md border border-line bg-surface px-6 py-8 text-center shadow-xs">
+          <p className="text-sm font-extrabold text-red-600 dark:text-red-400">
+            {displayError}
+          </p>
+          <p className="mt-1.5 text-xs text-muted">
+            문제가 계속되면 다시 로그인을 시도해 주세요.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.replace("/")}
+            className="mt-5 rounded-sm bg-surface-dark px-5 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+          >
+            홈으로 돌아가기
+          </button>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-3xl border border-line bg-surface p-10 text-center">
-      <Loader2 className="h-7 w-7 animate-spin text-primary" />
-      <p className="mt-3 text-sm font-extrabold text-foreground">
-        소셜 계정으로 로그인하고 있어요...
-      </p>
-    </div>
-  );
+  return <OAuthLoadingCard label={getProviderLabel(provider)} />;
 }
 
 export default function OAuthCallbackPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-3xl border border-line bg-surface p-10 text-center">
-          <Loader2 className="h-7 w-7 animate-spin text-primary" />
-        </div>
-      }
-    >
+    <Suspense fallback={<OAuthLoadingCard label="소셜" />}>
       <OAuthCallbackHandler />
     </Suspense>
   );

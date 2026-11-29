@@ -541,10 +541,8 @@ export function CourseRouteMap({
     useState<MapViewportState>(defaultAnchorCenter);
   const [zoomAnimScale, setZoomAnimScale] = useState<number>(1);
   const zoomAnimTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const [dragPanOffset, setDragPanOffset] = useState<{ x: number; y: number }>({
-    x: 0,
-    y: 0,
-  });
+  const panLayerRef = useRef<HTMLDivElement | null>(null);
+  const panRafRef = useRef<number | null>(null);
   const dragTotalOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [settledCenter, setSettledCenter] = useState<{
     lat: number;
@@ -618,14 +616,17 @@ export function CourseRouteMap({
       prevActiveOrderRef.current = activeOrder;
       const target = stops.find((s) => s.order === activeOrder);
       if (target) {
-        commitViewport(
-          {
-            centerLat: target.latitude,
-            centerLng: target.longitude,
-            zoom: Math.max(currentViewport.zoom, 16),
-          },
-          true,
-        );
+        const nextZoom = Math.max(currentViewport.zoom, 16);
+        queueMicrotask(() => {
+          commitViewport(
+            {
+              centerLat: target.latitude,
+              centerLng: target.longitude,
+              zoom: nextZoom,
+            },
+            true,
+          );
+        });
       }
     }
   }, [activeOrder, stops, currentViewport.zoom, commitViewport]);
@@ -639,14 +640,17 @@ export function CourseRouteMap({
       prevSelectedStopIdRef.current = externalSelectedStopId;
       const target = stops.find((s) => s.id === externalSelectedStopId);
       if (target) {
-        commitViewport(
-          {
-            centerLat: target.latitude,
-            centerLng: target.longitude,
-            zoom: Math.max(currentViewport.zoom, 16),
-          },
-          true,
-        );
+        const nextZoom = Math.max(currentViewport.zoom, 16);
+        queueMicrotask(() => {
+          commitViewport(
+            {
+              centerLat: target.latitude,
+              centerLng: target.longitude,
+              zoom: nextZoom,
+            },
+            true,
+          );
+        });
       }
     }
   }, [externalSelectedStopId, stops, currentViewport.zoom, commitViewport]);
@@ -927,7 +931,9 @@ export function CourseRouteMap({
     hasUserInteractedMapRef.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragTotalOffsetRef.current = { x: 0, y: 0 };
-    setDragPanOffset({ x: 0, y: 0 });
+    if (panLayerRef.current) {
+      panLayerRef.current.style.transform = "translate3d(0px, 0px, 0)";
+    }
     dragStateRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -956,11 +962,15 @@ export function CourseRouteMap({
       st.lastY = e.clientY;
       dragTotalOffsetRef.current.x += dx;
       dragTotalOffsetRef.current.y += dy;
-      // GPU translate3d layer panning - guarantees 0 jittering during drag
-      setDragPanOffset({
-        x: dragTotalOffsetRef.current.x,
-        y: dragTotalOffsetRef.current.y,
-      });
+      if (panRafRef.current === null) {
+        panRafRef.current = window.requestAnimationFrame(() => {
+          panRafRef.current = null;
+          if (panLayerRef.current) {
+            const { x, y } = dragTotalOffsetRef.current;
+            panLayerRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+          }
+        });
+      }
     }
   }
 
@@ -970,11 +980,17 @@ export function CourseRouteMap({
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
+    if (panRafRef.current !== null) {
+      window.cancelAnimationFrame(panRafRef.current);
+      panRafRef.current = null;
+    }
     const totalDx = dragTotalOffsetRef.current.x;
     const totalDy = dragTotalOffsetRef.current.y;
     dragStateRef.current = null;
     dragTotalOffsetRef.current = { x: 0, y: 0 };
-    setDragPanOffset({ x: 0, y: 0 });
+    if (panLayerRef.current) {
+      panLayerRef.current.style.transform = "translate3d(0px, 0px, 0)";
+    }
     setIsDragging(false);
 
     // Commit final settled viewport only on drag release
@@ -1844,7 +1860,7 @@ export function CourseRouteMap({
       selectedPois.push(poi);
     }
 
-    let unclusteredPins: ProjectedPin[] = [
+    const unclusteredPins: ProjectedPin[] = [
       ...alwaysVisiblePins,
       ...selectedGeneralStops,
       ...selectedFestivals,
@@ -2712,17 +2728,19 @@ export function CourseRouteMap({
           >
             {/* Smooth Zoom & GPU Pan Camera Viewport Layer */}
             <div
+              ref={panLayerRef}
+              style={{ willChange: "transform" }}
+              className="absolute inset-0 h-full w-full"
+            >
+            <div
               style={{
-                transform: `translate3d(${dragPanOffset.x}px, ${dragPanOffset.y}px, 0)${
-                  zoomAnimScale !== 1 ? ` scale(${zoomAnimScale})` : ""
-                }`,
+                transform:
+                  zoomAnimScale !== 1 ? `scale(${zoomAnimScale})` : undefined,
                 transformOrigin: "center center",
-                transition: isDragging
-                  ? "none"
-                  : zoomAnimScale !== 1
+                transition:
+                  zoomAnimScale !== 1
                     ? "transform 150ms cubic-bezier(0.16, 1, 0.3, 1)"
                     : "none",
-                willChange: "transform",
               }}
               className="absolute inset-0 h-full w-full"
             >
@@ -2868,9 +2886,9 @@ export function CourseRouteMap({
                     top: `${Math.round(seg.midY)}px`,
                     color: activeTheme.routeStroke,
                   }}
-                  className={`pointer-events-none absolute z-[45] -translate-x-1/2 -translate-y-1/2 rounded-xs border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap backdrop-blur-xs ${
+                  className={`pointer-events-none absolute z-[45] -translate-x-1/2 -translate-y-1/2 rounded-xs border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
                     isDarkMap
-                      ? "border-zinc-700/80 bg-zinc-900/92 shadow-md"
+                      ? "border-zinc-700/80 bg-zinc-900/95 shadow-md"
                       : "border-primary/30 bg-surface/95 shadow-xs"
                   }`}
                 >
@@ -2914,10 +2932,10 @@ export function CourseRouteMap({
 
               const surfaceClass = isDarkMap
                 ? isFocusedOrSelected
-                  ? "bg-zinc-900/95 text-zinc-100 ring-2 ring-primary shadow-lg backdrop-blur-xs"
+                  ? "bg-zinc-900/95 text-zinc-100 ring-2 ring-primary shadow-lg"
                   : pin.isDraft
-                    ? "bg-zinc-900/90 text-zinc-100 ring-1.5 ring-primary/70 shadow-md backdrop-blur-xs"
-                    : "bg-zinc-900/90 text-zinc-200 ring-1 ring-zinc-700/80 shadow-md backdrop-blur-xs hover:text-white"
+                    ? "bg-zinc-900/95 text-zinc-100 ring-1.5 ring-primary/70 shadow-md"
+                    : "bg-zinc-900/95 text-zinc-200 ring-1 ring-zinc-700/80 shadow-md hover:text-white"
                 : isFocusedOrSelected
                   ? "bg-surface text-foreground ring-2 ring-primary shadow-md"
                   : pin.isDraft
@@ -3068,6 +3086,7 @@ export function CourseRouteMap({
                 </button>
               );
             })}
+            </div>
             </div>
 
             {/* Empty State Banner */}

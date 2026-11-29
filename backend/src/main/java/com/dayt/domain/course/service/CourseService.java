@@ -444,20 +444,26 @@ public class CourseService {
 
 		if (sorted.size() == 1) {
 			Place only = sorted.getFirst().getPlace();
-			String coord = "%s,%s".formatted(only.getLatitude(), only.getLongitude());
+			String placeQuery = formatGoogleMapsPlaceQuery(only);
 			String webUrl = "https://www.google.com/maps/search/?api=1&query="
-					+ URLEncoder.encode(coord, StandardCharsets.UTF_8);
-			String deepUrl = "comgooglemaps://?q=" + URLEncoder.encode(coord, StandardCharsets.UTF_8);
+					+ URLEncoder.encode(placeQuery, StandardCharsets.UTF_8);
+			String deepUrl = "comgooglemaps://?q=" + URLEncoder.encode(placeQuery, StandardCharsets.UTF_8);
 			return new GoogleMapsLinkResponse(deepUrl, webUrl);
 		}
 
 		Place first = sorted.getFirst().getPlace();
 		Place last = sorted.getLast().getPlace();
-		String origin = "%s,%s".formatted(first.getLatitude(), first.getLongitude());
-		String destination = "%s,%s".formatted(last.getLatitude(), last.getLongitude());
+		String origin = formatGoogleMapsPlaceQuery(first);
+		String destination = formatGoogleMapsPlaceQuery(last);
+
+		boolean allInSouthKorea = sorted.stream()
+				.map(CoursePlace::getPlace)
+				.allMatch(p -> isWithinSouthKorea(p.getLatitude(), p.getLongitude()));
+		// Google Maps blocks turn-by-turn walking routes inside South Korea; default to transit there.
+		String travelMode = allInSouthKorea ? "transit" : "walking";
 
 		String waypoints = sorted.subList(1, sorted.size() - 1).stream()
-				.map(cp -> "%s,%s".formatted(cp.getPlace().getLatitude(), cp.getPlace().getLongitude()))
+				.map(cp -> formatGoogleMapsPlaceQuery(cp.getPlace()))
 				.collect(Collectors.joining("|"));
 
 		StringBuilder webBuilder = new StringBuilder("https://www.google.com/maps/dir/?api=1")
@@ -466,17 +472,37 @@ public class CourseService {
 		if (!waypoints.isEmpty()) {
 			webBuilder.append("&waypoints=").append(URLEncoder.encode(waypoints, StandardCharsets.UTF_8));
 		}
-		webBuilder.append("&travelmode=walking");
+		webBuilder.append("&travelmode=").append(travelMode);
 		String webUrl = webBuilder.toString();
 
 		String daddrChain = sorted.subList(1, sorted.size()).stream()
-				.map(cp -> "%s,%s".formatted(cp.getPlace().getLatitude(), cp.getPlace().getLongitude()))
+				.map(cp -> URLEncoder.encode(formatGoogleMapsPlaceQuery(cp.getPlace()), StandardCharsets.UTF_8))
 				.collect(Collectors.joining("+to:"));
-		String deepUrl = "comgooglemaps://?saddr=%s&daddr=%s&directionsmode=walking".formatted(
+		String deepUrl = "comgooglemaps://?saddr=%s&daddr=%s&directionsmode=%s".formatted(
 				URLEncoder.encode(origin, StandardCharsets.UTF_8),
-				daddrChain);
+				daddrChain,
+				travelMode);
 
 		return new GoogleMapsLinkResponse(deepUrl, webUrl);
+	}
+
+	private static boolean isWithinSouthKorea(double latitude, double longitude) {
+		return latitude >= 33.0 && latitude <= 38.7 && longitude >= 124.5 && longitude <= 132.0;
+	}
+
+	private static String formatGoogleMapsPlaceQuery(Place place) {
+		String name = place.getName() != null ? place.getName().trim() : "";
+		String address = place.getAddress() != null ? place.getAddress().trim() : "";
+		if (!name.isEmpty() && !address.isEmpty()) {
+			return address.contains(name) ? address : name + " " + address;
+		}
+		if (!name.isEmpty()) {
+			return name;
+		}
+		if (!address.isEmpty()) {
+			return address;
+		}
+		return "%s,%s".formatted(place.getLatitude(), place.getLongitude());
 	}
 
 	@Transactional
@@ -502,11 +528,15 @@ public class CourseService {
 		}
 
 		PreparedStops prepared = prepareStops(request.places());
-		Long nextCoupleId = Boolean.TRUE.equals(request.shareWithCouple())
-				? (user.getCoupleId() != null ? user.getCoupleId() : course.getCoupleId())
-				: course.getCoupleId();
+		Long nextCoupleId = Boolean.TRUE.equals(course.getIsCollabOpen())
+				? (course.getCoupleId() != null ? course.getCoupleId() : user.getCoupleId())
+				: Boolean.TRUE.equals(request.shareWithCouple())
+						? (user.getCoupleId() != null ? user.getCoupleId() : course.getCoupleId())
+						: course.getCoupleId();
 
-		if (!Boolean.TRUE.equals(request.shareWithCouple()) && isOwnerOrPartner(course, user)) {
+		if (!Boolean.TRUE.equals(course.getIsCollabOpen())
+				&& !Boolean.TRUE.equals(request.shareWithCouple())
+				&& isOwnerOrPartner(course, user)) {
 			nextCoupleId = null;
 		}
 
@@ -542,8 +572,12 @@ public class CourseService {
 		}
 
 		course.updateCollaboration(isCollabOpen);
-		if (isCollabOpen && user.getCoupleId() != null) {
-			course.linkCoupleIfAbsent(user.getCoupleId());
+		if (isCollabOpen) {
+			if (user.getCoupleId() != null) {
+				course.linkCoupleIfAbsent(user.getCoupleId());
+			}
+		} else {
+			course.unlinkCouple();
 		}
 
 		Course saved = courseRepository.saveAndFlush(course);

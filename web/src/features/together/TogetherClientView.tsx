@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { ApiError } from "@/shared/api/client";
+import { AuthGateCard } from "@/shared/ui/AuthGateCard";
 import type {
   CoupleInviteResponse,
   CouplePetResponse,
@@ -342,24 +343,20 @@ export function TogetherClientView() {
           </p>
         </header>
 
-        <div className="rounded-md border border-line bg-surface p-10 text-center shadow-xs">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-sm bg-surface-subtle border border-line">
-            <PetStageIcon className="h-10 w-10" />
-          </div>
-          <h2 className="mt-4 text-lg font-black text-foreground">
-            우리 커플만의 캐릭터를 함께 키워보세요
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted">
-            만남 인증과 작은 데이트 미션을 달성할 때마다 아기 삐약이가 설렘 앵무, 로맨틱 백조로 진화합니다.
-          </p>
-          <button
-            type="button"
-            onClick={openLoginModal}
-            className="mt-5 rounded-sm bg-surface-dark px-6 py-2.5 text-xs font-bold text-white hover:bg-black transition-colors"
-          >
-            로그인하고 커플 스페이스 시작하기
-          </button>
-        </div>
+        <AuthGateCard
+          icon={<PetStageIcon className="h-7 w-7" />}
+          title="우리 커플만의 캐릭터를 함께 키워보세요"
+          description="만남 인증과 작은 데이트 미션을 달성할 때마다 아기 삐약이가 설렘 앵무, 로맨틱 백조로 진화합니다."
+          actions={
+            <button
+              type="button"
+              onClick={openLoginModal}
+              className="rounded-sm bg-surface-dark px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-black"
+            >
+              로그인하고 커플 스페이스 시작하기
+            </button>
+          }
+        />
       </div>
     );
   }

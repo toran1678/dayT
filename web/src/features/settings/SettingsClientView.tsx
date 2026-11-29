@@ -177,13 +177,13 @@ function ThemePreviewSwatch({ mode }: { mode: Theme }) {
     return (
       <div
         aria-hidden="true"
-        className="flex h-9 w-12 shrink-0 flex-col justify-between overflow-hidden rounded-sm border border-[#eae7e1] bg-[#fbfbfa] p-1.5"
+        className="flex h-9 w-12 shrink-0 flex-col justify-between overflow-hidden rounded-sm border border-[#e4e4e7] bg-[#fafafa] p-1.5"
       >
         <div className="flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-[#df5435]" />
-          <span className="h-1 w-4 rounded-full bg-[#191817]/20" />
+          <span className="h-1 w-4 rounded-full bg-[#18181b]/20" />
         </div>
-        <div className="h-3 w-full rounded-xs bg-[#ffffff] border border-[#eae7e1]" />
+        <div className="h-3 w-full rounded-xs border border-[#e4e4e7] bg-[#ffffff]" />
       </div>
     );
   }
@@ -192,13 +192,13 @@ function ThemePreviewSwatch({ mode }: { mode: Theme }) {
     return (
       <div
         aria-hidden="true"
-        className="flex h-9 w-12 shrink-0 flex-col justify-between overflow-hidden rounded-sm border border-[#2c2925] bg-[#131211] p-1.5"
+        className="flex h-9 w-12 shrink-0 flex-col justify-between overflow-hidden rounded-sm border border-[#27272a] bg-[#0f0f11] p-1.5"
       >
         <div className="flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-[#e65d3e]" />
-          <span className="h-1 w-4 rounded-full bg-[#f6f5f2]/30" />
+          <span className="h-1 w-4 rounded-full bg-[#f4f4f5]/30" />
         </div>
-        <div className="h-3 w-full rounded-xs bg-[#1b1a18] border border-[#2c2925]" />
+        <div className="h-3 w-full rounded-xs border border-[#27272a] bg-[#18181b]" />
       </div>
     );
   }
@@ -208,13 +208,13 @@ function ThemePreviewSwatch({ mode }: { mode: Theme }) {
       aria-hidden="true"
       className="grid h-9 w-12 shrink-0 grid-cols-2 overflow-hidden rounded-sm border border-line"
     >
-      <div className="flex flex-col justify-between bg-[#fbfbfa] p-1">
+      <div className="flex flex-col justify-between bg-[#fafafa] p-1">
         <span className="h-1.5 w-1.5 rounded-full bg-[#df5435]" />
-        <div className="h-3 rounded-xs bg-[#ffffff] border border-[#eae7e1]" />
+        <div className="h-3 rounded-xs border border-[#e4e4e7] bg-[#ffffff]" />
       </div>
-      <div className="flex flex-col justify-between bg-[#131211] p-1">
+      <div className="flex flex-col justify-between bg-[#0f0f11] p-1">
         <span className="h-1.5 w-1.5 rounded-full bg-[#e65d3e]" />
-        <div className="h-3 rounded-xs bg-[#1b1a18] border border-[#2c2925]" />
+        <div className="h-3 rounded-xs border border-[#27272a] bg-[#18181b]" />
       </div>
     </div>
   );

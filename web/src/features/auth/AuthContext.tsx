@@ -287,6 +287,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [tokens, clearAuthSession]);
 
+  const openLoginModal = useCallback(() => setIsLoginModalOpen(true), []);
+  const closeLoginModal = useCallback(() => setIsLoginModalOpen(false), []);
+  const openProfileModal = useCallback(() => setIsProfileModalOpen(true), []);
+  const closeProfileModal = useCallback(() => setIsProfileModalOpen(false), []);
+
   const contextValue = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -294,10 +299,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isInitializing,
       isLoginModalOpen,
       isProfileModalOpen,
-      openLoginModal: () => setIsLoginModalOpen(true),
-      closeLoginModal: () => setIsLoginModalOpen(false),
-      openProfileModal: () => setIsProfileModalOpen(true),
-      closeProfileModal: () => setIsProfileModalOpen(false),
+      openLoginModal,
+      closeLoginModal,
+      openProfileModal,
+      closeProfileModal,
       loginWithOAuth,
       signupLocal,
       loginLocal,
@@ -313,6 +318,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isInitializing,
       isLoginModalOpen,
       isProfileModalOpen,
+      openLoginModal,
+      closeLoginModal,
+      openProfileModal,
+      closeProfileModal,
       loginWithOAuth,
       signupLocal,
       loginLocal,
