@@ -1,8 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { ThemeProvider } from "@/features/theme/ThemeContext";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 const SITE_TITLE = "DayT — 하루 전체를 책임지는 올인원 데이트 코스";
 const SITE_DESCRIPTION =
@@ -60,7 +66,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" suppressHydrationWarning className="h-full antialiased">
+    <html lang="ko" suppressHydrationWarning className="antialiased">
       <head>
         <link
           rel="stylesheet"
@@ -84,7 +90,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body suppressHydrationWarning className="min-h-full">
+      <body suppressHydrationWarning className="min-h-dvh bg-background text-foreground">
         <ThemeProvider>
           <AuthProvider>
             <AppShell>{children}</AppShell>

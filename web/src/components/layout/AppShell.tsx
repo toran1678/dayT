@@ -240,7 +240,7 @@ function MobileFloatingDockView({ pathname }: { pathname: string | null }) {
   );
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 [transform:translateZ(0)] lg:hidden">
       <nav
         aria-label="모바일 하단 메뉴"
         className="w-full border-t border-line/90 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(24,24,27,0.06)] backdrop-blur-xl"
@@ -502,8 +502,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [user?.coupleId, authenticatedFetch]);
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground">
-      {/* Top Floating Editorial Header */}
+    <>
+      <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground">
+        {/* Top Floating Editorial Header */}
       <header className="sticky top-0 z-30 border-b border-line bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[68px] lg:px-8">
           {/* Brand Logo */}
@@ -609,19 +610,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </footer>
+      </div>
 
-      {/* Mobile Floating Island Bottom Dock */}
+      {/* Mobile Bottom Navigation (Outside overflow-x-clip so fixed bottom-0 stays locked on mobile scroll) */}
       <Suspense fallback={<MobileFloatingDockView pathname={null} />}>
         <MobileFloatingDock />
       </Suspense>
 
-      {/* Global Floating Theme Toggle (Accessible everywhere including above modals) */}
+      {/* Global Floating Theme Toggle (Desktop testing only; hidden on mobile) */}
       <button
         type="button"
         onClick={toggleTheme}
         aria-label="화면 테마 전환"
         title="화이트·다크 모드 전환"
-        className="fixed right-4 bottom-20 z-[70] inline-flex items-center gap-2 rounded-sm border border-line bg-surface/95 px-3.5 py-2 text-xs font-extrabold text-foreground shadow-lg backdrop-blur-md transition-transform hover:scale-105 lg:right-6 lg:bottom-6"
+        className="fixed right-6 bottom-6 z-[70] hidden items-center gap-2 rounded-sm border border-line bg-surface/95 px-3.5 py-2 text-xs font-extrabold text-foreground shadow-lg backdrop-blur-md transition-transform hover:scale-105 lg:inline-flex"
       >
         {isMounted && resolvedTheme === "dark" ? (
           <>
@@ -635,6 +637,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </>
         )}
       </button>
-    </div>
+    </>
   );
 }
