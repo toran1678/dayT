@@ -129,6 +129,7 @@ erDiagram
 
     daily_missions {
         bigint id PK
+        varchar mission_code "nullable, server verification key"
         varchar title
         varchar description
         integer reward_exp
@@ -319,7 +320,7 @@ erDiagram
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | 수정 일시 |
 
 #### `daily_missions` & `couple_mission_logs` (오늘의 성장 미션)
-- **`daily_missions`**: 미션 마스터 풀 (`id`, `title`, `description`, `reward_exp`, `is_active`)
+- **`daily_missions`**: 미션 마스터 풀 (`id`, `mission_code`, `title`, `description`, `reward_exp`, `is_active`)
 - **`couple_mission_logs`**: 커플별 일일 배정 및 달성 기록 (`id`, `couple_id`, `mission_id`, `assigned_date`, `is_completed`, `completed_at`) — `UNIQUE (couple_id, mission_id, assigned_date)`
 
 #### `diaries` & `diary_images` (데이트 일기장)
@@ -336,4 +337,6 @@ erDiagram
 | AI 맞춤 코스 추천 결과 캐시 | `ai:recommend:{hash(조건파라미터)}` | `1시간` | JSON Object |
 | 실시간 공동 코스 편집 세션 | `collab:course:{share_token}` | `세션 종료 시` | Hash / Pub-Sub 채널 |
 | JWT Refresh Token 저장 | `auth:refresh:{user_id}` | `14일` | String |
+| 커플 만남 근접 임시 좌표 | `dayt:meet:ping:{couple_id}:{user_id}` | `90초` | JSON (`lat`, `lng`, `pingedAt`) |
+| 당일 만남 근접 누적 확인 | `dayt:meet:streak:{couple_id}:{date}` | `24시간` | JSON (`verifiedSeconds`, `verified`) |
 

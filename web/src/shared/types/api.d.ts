@@ -1019,6 +1019,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pets/meet-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 현재 커플 만남 근접 거리·1분 인증 진행 상태 조회 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 근접 거리 및 1분 인증 진행 상태 반환 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetProximityStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pets/meet-ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 1분 단위 위치 핑 전송 및 커플 근접 거리(300m 이내)·지속 시간(60초) 확인 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MeetPingRequest"];
+                };
+            };
+            responses: {
+                /** @description 갱신된 커플 근접 거리·인증 상태 반환 (좌표는 Redis에 90초간만 임시 보관) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetProximityStatus"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pets/check-in": {
         parameters: {
             query?: never;
@@ -1028,7 +1104,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 오늘의 만남 인증 (하루 1회 경험치 성장 반영) */
+        /** 오늘의 만남 인증 (300m 이내 1분 이상 근접 확인 완료 시 하루 1회 경험치 반영) */
         post: {
             parameters: {
                 query?: never;
@@ -1047,6 +1123,7 @@ export interface paths {
                         "application/json": components["schemas"]["CouplePetResponse"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
                 /** @description 오늘 이미 만남 인증을 완료한 경우 */
                 409: {
                     headers: {
@@ -1687,14 +1764,41 @@ export interface components {
         DailyMissionItem: {
             /** Format: int64 */
             missionLogId: number;
+            missionCode: string | null;
             title: string;
             description: string;
             rewardExp: number;
             /** Format: date */
             assignedDate: string;
+            isEligible: boolean;
+            progressText: string;
+            actionHint: string | null;
             isCompleted: boolean;
             /** Format: date-time */
             completedAt: string | null;
+        };
+        MeetPingRequest: {
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
+        MeetProximityStatus: {
+            coupleConnected: boolean;
+            callerPingActive: boolean;
+            partnerPingActive: boolean;
+            partnerNickname: string | null;
+            /** Format: double */
+            distanceMeters: number | null;
+            withinRange: boolean;
+            maxAllowedMeters: number;
+            elapsedSeconds: number;
+            requiredSeconds: number;
+            isProximityVerified: boolean;
+            alreadyCheckedInToday: boolean;
+            /** Format: date-time */
+            lastPingAt: string | null;
+            statusMessage: string;
         };
         /** @enum {string} */
         DiaryVisibility: "PERSONAL" | "SHARED";

@@ -1,5 +1,6 @@
 package com.dayt.domain.course.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,5 +44,17 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 	Optional<Course> findWithPlacesByShareToken(@Param("shareToken") String shareToken);
 
 	List<Course> findAllByCoupleId(Long coupleId);
+
+	@Query("""
+			SELECT COUNT(c) FROM Course c
+			WHERE c.coupleId = :coupleId
+			  AND c.updatedAt >= :startOfDay
+			  AND c.updatedAt < :endOfDay
+			""")
+	long countTodaySharedCourses(
+			@Param("coupleId") Long coupleId,
+			@Param("startOfDay") Instant startOfDay,
+			@Param("endOfDay") Instant endOfDay
+	);
 }
 

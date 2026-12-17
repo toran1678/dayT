@@ -183,36 +183,36 @@ export function MyCoursesClientView() {
       : "/courses/new";
 
   return (
-    <div className="space-y-7 pb-12">
+    <div className="space-y-4 pb-8 sm:space-y-7 sm:pb-12">
       {/* Editorial Header */}
-      <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end sm:gap-5">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-2 sm:flex">
             <span className="h-0.5 w-5 bg-primary" />
             <p className="text-xs font-bold tracking-widest text-primary uppercase">
               COURSES & PASSES
             </p>
           </div>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-foreground sm:text-3xl">
+          <h1 className="text-xl font-black tracking-tight text-foreground sm:mt-2 sm:text-3xl">
             코스 보관함
           </h1>
-          <p className="mt-1 text-xs sm:text-sm font-medium text-muted">
+          <p className="mt-1 hidden text-xs font-medium text-muted sm:block sm:text-sm">
             혼자 계획하는 개인 코스와 연인과 함께 쓰는 공유 코스를 영역별로 관리하고 길안내로 이어갑니다.
           </p>
         </div>
 
         {/* Action Controls */}
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <Link
             href="/courses/new?ai=1"
-            className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-3.5 py-2 text-xs font-bold text-foreground shadow-2xs hover:border-primary/50 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 rounded-sm border border-line bg-surface px-3 py-2 text-xs font-bold text-foreground shadow-2xs transition-colors hover:border-primary/50 sm:px-3.5"
           >
             <Compass className="h-3.5 w-3.5 text-primary" />
             <span>자동 코스 추천</span>
           </Link>
           <Link
             href={newCourseHref}
-            className="inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-black transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 rounded-sm bg-surface-dark px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-black sm:px-4"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>새 코스 작성</span>
@@ -267,9 +267,39 @@ export function MyCoursesClientView() {
           {errorMessage}
         </div>
       ) : (
-        <div className="space-y-5">
-          {/* Personal / Shared Area Selector */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-4 sm:space-y-5">
+          {/* Mobile Compact 2-Column Segmented Switcher */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-md bg-surface-subtle p-1 sm:hidden">
+            <button
+              type="button"
+              onClick={() => setAreaTab("PERSONAL")}
+              className={`flex items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs font-extrabold transition-colors ${
+                areaTab === "PERSONAL"
+                  ? "bg-surface text-foreground shadow-2xs"
+                  : "text-muted"
+              }`}
+            >
+              <Lock className={`h-3.5 w-3.5 ${areaTab === "PERSONAL" ? "text-primary" : "text-muted"}`} />
+              <span>개인 코스</span>
+              <span className="text-[11px] font-black text-primary">{areaCounts.personal}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAreaTab("SHARED")}
+              className={`flex items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs font-extrabold transition-colors ${
+                areaTab === "SHARED"
+                  ? "bg-surface text-foreground shadow-2xs"
+                  : "text-muted"
+              }`}
+            >
+              <HeartHandshake className={`h-3.5 w-3.5 ${areaTab === "SHARED" ? "text-primary" : "text-muted"}`} />
+              <span>공유 코스</span>
+              <span className="text-[11px] font-black text-primary">{areaCounts.shared}</span>
+            </button>
+          </div>
+
+          {/* Desktop/Tablet Rich Area Cards */}
+          <div className="hidden grid-cols-2 gap-3 sm:grid">
             <button
               type="button"
               onClick={() => setAreaTab("PERSONAL")}
@@ -436,14 +466,14 @@ export function MyCoursesClientView() {
                 </span>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-3 sm:gap-4 md:grid-cols-2">
                 {areaCourses.map((course) => {
                   const plan = formatDatePlanDisplay(course.datePlanDate);
                   const isSharedCourse = course.coupleId !== null;
                   return (
                     <article
                       key={course.id}
-                      className="group relative flex flex-col justify-between overflow-hidden rounded-md border border-line bg-surface p-5 shadow-xs hover:border-foreground/30 transition-all duration-150"
+                      className="group relative flex flex-col justify-between overflow-hidden rounded-md border border-line bg-surface p-3.5 shadow-xs transition-all duration-150 hover:border-foreground/30 sm:p-5"
                     >
                       {/* Top Header: Schedule & Metadata */}
                       <div>

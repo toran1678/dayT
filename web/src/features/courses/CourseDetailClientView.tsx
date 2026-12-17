@@ -411,7 +411,7 @@ export function CourseDetailClientView({
   const hasRouteStops = course.places.length > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/courses"
@@ -428,7 +428,7 @@ export function CourseDetailClientView({
       </div>
 
       {/* Course Header */}
-      <header className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-md border border-line bg-surface p-5 shadow-xs sm:flex-row sm:items-end sm:p-7 sm:pt-9">
+      <header className="relative flex flex-col justify-between gap-3.5 overflow-hidden rounded-md border border-line bg-surface p-4 shadow-xs sm:flex-row sm:items-end sm:gap-4 sm:p-7 sm:pt-9">
         {isOwnerOrPartner && !isSharedPublicView && (
           <button
             type="button"
@@ -568,7 +568,7 @@ export function CourseDetailClientView({
       {/* Split Layout: Timeline (Left) + Route Map & Summary (Right) */}
       <div className="grid gap-6 lg:grid-cols-12">
         <section className="min-w-0 space-y-4 lg:col-span-7">
-          <div className="rounded-md border border-line bg-surface p-5 sm:p-7">
+          <div className="rounded-md border border-line bg-surface p-4 sm:p-7">
             <div>
               {timelineItems.map((step, idx) => {
                 const isLast = idx === timelineItems.length - 1;
@@ -594,6 +594,9 @@ export function CourseDetailClientView({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
+                        <span className="inline-flex h-5 items-center justify-center rounded-full bg-primary px-2 text-[10px] font-black text-white sm:hidden">
+                          {step.visitOrder}번째
+                        </span>
                         <span className="font-mono text-xs font-extrabold text-primary">
                           {step.arrivalClock}
                         </span>
@@ -655,23 +658,25 @@ export function CourseDetailClientView({
 
         <aside className="min-w-0 space-y-4 lg:col-span-5">
           <div className="space-y-4 lg:sticky lg:top-24">
-            <CourseRouteMap
-              stops={mapStops}
-              polyline={course.routePolyline}
-              connectRoute={true}
-              activeOrder={focusedOrder}
-              onSelectStop={(s) => setFocusedOrder(s.order)}
-              onOpenStopDetail={(stop) => {
-                const matched = course.places.find((s) => s.place.id === stop.id);
-                setSpotlightPlace(
-                  matched ? matched.place : buildPlaceDetailFromMapStop(stop),
-                );
-              }}
-              headerTitle={`확정 데이트 동선 (${course.places.length}곳)`}
-              heightClassName="h-80 lg:h-96"
-            />
+            <div className="-mx-3 sm:mx-0">
+              <CourseRouteMap
+                stops={mapStops}
+                polyline={course.routePolyline}
+                connectRoute={true}
+                activeOrder={focusedOrder}
+                onSelectStop={(s) => setFocusedOrder(s.order)}
+                onOpenStopDetail={(stop) => {
+                  const matched = course.places.find((s) => s.place.id === stop.id);
+                  setSpotlightPlace(
+                    matched ? matched.place : buildPlaceDetailFromMapStop(stop),
+                  );
+                }}
+                headerTitle={`확정 데이트 동선 (${course.places.length}곳)`}
+                heightClassName="h-80 lg:h-96"
+              />
+            </div>
 
-            <div className="rounded-md bg-surface-dark p-6 text-white shadow-md">
+            <div className="rounded-md bg-surface-dark p-4 text-white shadow-md sm:p-6">
               <p className="text-[11px] font-bold tracking-widest text-amber-300">
                 PASS SUMMARY
               </p>

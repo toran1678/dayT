@@ -155,7 +155,7 @@ function DesktopPillNavView({ pathname }: { pathname: string | null }) {
       ref={navRef}
       onMouseLeave={() => setHoveredHref(null)}
       aria-label="주요 메뉴"
-      className="relative hidden items-center rounded-md border border-line bg-surface-subtle/80 p-1 lg:flex"
+      className="relative hidden items-center rounded-md border border-line bg-surface-subtle/80 p-1 lg:flex lg:justify-self-center"
     >
       {/* 1. Subtle Hover Highlight (Glides to hovered tab) */}
       {hoverRect && (
@@ -200,7 +200,7 @@ function DesktopPillNavView({ pathname }: { pathname: string | null }) {
                 window.dispatchEvent(new CustomEvent("dayt:diaries-reset"));
               }
             }}
-            className={`relative z-10 flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 select-none ${active
+            className={`relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 select-none xl:px-3.5 ${active
                 ? "text-foreground"
                 : "text-muted hover:text-foreground"
               }`}
@@ -466,12 +466,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <div className="flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground">
+      <div className="flex min-h-dvh flex-col overflow-x-clip bg-surface text-foreground lg:bg-background">
         {/* Top Floating Editorial Header */}
-      <header className="sticky top-0 z-30 border-b border-line bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[68px] lg:px-8">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md lg:bg-background/90">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-3.5 sm:h-16 sm:gap-4 sm:px-6 lg:grid lg:h-[68px] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-3 lg:px-8">
           {/* Brand Logo */}
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-4 lg:justify-self-start">
             <Link href="/" className="group flex flex-col transition-opacity hover:opacity-85">
               <span className="text-lg leading-none font-black tracking-tight text-foreground">
                 Day<span className="text-primary">T</span>
@@ -488,10 +488,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Suspense>
 
           {/* Right Quick Actions */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5 lg:justify-self-end">
             <Link
               href="/courses/new"
-              className="hidden items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover shadow-2xs md:inline-flex"
+              className="hidden items-center gap-1.5 whitespace-nowrap rounded-sm bg-primary px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-primary-hover shadow-2xs md:inline-flex xl:px-3.5"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>새 코스 만들기</span>
@@ -534,11 +534,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main Content Container (Full 7xl Width for Rich Split Map Views) */}
-      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pt-5 pb-6 sm:px-6 lg:px-8 lg:py-8">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 pt-3 pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-5 lg:px-8 lg:py-8">
         {children}
       </main>
 
-      <footer className="border-t border-line/60 bg-background/80 px-4 pt-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] text-[11px] text-muted sm:px-6 lg:px-8 lg:py-4">
+      <footer className="hidden border-t border-line/60 bg-background/80 px-3.5 py-4 text-[11px] text-muted sm:px-6 lg:block lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <span>© 2026 DayT</span>
           <div className="flex items-center gap-4">

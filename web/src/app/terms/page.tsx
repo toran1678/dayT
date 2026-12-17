@@ -18,7 +18,7 @@ export default function TermsOfServicePage() {
           DayT 이용약관
         </h1>
         <p className="mt-2 text-xs text-muted">
-          시행일: 2026년 11월 29일 · 최종 수정: 2026년 11월 29일
+          시행일: 2026년 11월 29일 · 최종 수정: 2026년 12월 17일
         </p>
       </div>
 
@@ -59,19 +59,40 @@ export default function TermsOfServicePage() {
 
         <section className="space-y-2 border-t border-line/70 pt-5">
           <h2 className="text-base font-extrabold">
-            제3조 (위치 정보 기반 탐색 기능 안내)
+            제3조 (위치 정보 기반 탐색 및 커플 만남 인증 안내)
           </h2>
           <p className="text-muted">
             이용자가 브라우저 위치 권한 제공에 동의할 경우, 현재 위치 좌표를
-            기준으로 지도 중심을 맞추고 주변 데이트 장소 및 행사·축제를 탐색할
-            수 있습니다. 해당 위치 좌표는 탐색 요청 처리에만 일시적으로
-            활용되며 서버에 별도 이동 이력으로 저장되지 않습니다.
+            기준으로 지도 중심을 맞추고 주변 데이트 장소 및 행사·축제를 탐색하거나
+            커플 스페이스(&quot;우리 둘&quot;)에서 1분 단위 근접 거리 확인을 통한
+            만남·미션 인증을 이용할 수 있습니다. 해당 좌표는 탐색 요청 및
+            근접 거리 비교(Redis 최대 90초 임시 유지)에만 사용되며 영구
+            데이터베이스에 이동 이력으로 저장되지 않습니다.
           </p>
         </section>
 
         <section className="space-y-2 border-t border-line/70 pt-5">
           <h2 className="text-base font-extrabold">
-            제4조 (장소 정보 및 AI 추천 결과에 대한 고지)
+            제4조 (커플 공유 공간 및 연결 해제 시 데이터 처리)
+          </h2>
+          <ul className="list-disc space-y-1.5 pl-5 text-muted">
+            <li>
+              커플로 연결된 이용자는 공유 코스(실시간 함께 수정 포함) 및 공유
+              일기장 기능을 이용할 수 있습니다. 공유 코스·공유 일기를 개인
+              영역으로 되돌리는 권한은 원작성자에게 있습니다.
+            </li>
+            <li>
+              어느 한쪽이 환경설정에서 커플 연결을 해제하면 공유 일기는 해제
+              시점으로부터 30일간 잠금·보관된 뒤 자동 영구 삭제되며, 30일 이내
+              동일 두 계정이 다시 연결하면 기존 공유 기록과 커플 펫이 복구됩니다.
+              개인 일기 및 개인 코스는 연결 해제와 무관하게 유지됩니다.
+            </li>
+          </ul>
+        </section>
+
+        <section className="space-y-2 border-t border-line/70 pt-5">
+          <h2 className="text-base font-extrabold">
+            제5조 (장소 정보 및 AI 추천 결과에 대한 고지)
           </h2>
           <p className="text-muted">
             서비스 내 매장 영업 여부, 메뉴 가격, 행사·축제 일정, 예상 이동 시간 및
@@ -84,7 +105,7 @@ export default function TermsOfServicePage() {
 
         <section className="space-y-2 border-t border-line/70 pt-5">
           <h2 className="text-base font-extrabold">
-            제5조 (서비스 변경 및 중단)
+            제6조 (서비스 변경 및 중단)
           </h2>
           <p className="text-muted">
             서비스는 운영상·기술상 필요에 따라 제공 기능의 전부 또는 일부를
@@ -94,7 +115,7 @@ export default function TermsOfServicePage() {
         </section>
 
         <section className="space-y-2 border-t border-line/70 pt-5">
-          <h2 className="text-base font-extrabold">제6조 (문의)</h2>
+          <h2 className="text-base font-extrabold">제7조 (문의)</h2>
           <p className="rounded-sm bg-surface-subtle px-4 py-2.5 text-xs font-semibold text-foreground">
             서비스 운영 문의: toran16784@gmail.com
           </p>

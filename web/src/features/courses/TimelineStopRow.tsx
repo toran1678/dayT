@@ -26,7 +26,7 @@ export function TimelineStopRow({
 }: TimelineStopRowProps) {
   return (
     <div className="flex gap-3.5 sm:gap-4">
-      <div className="flex w-7 shrink-0 flex-col items-center">
+      <div className="hidden w-7 shrink-0 flex-col items-center sm:flex">
         <button
           type="button"
           onClick={onSelect}

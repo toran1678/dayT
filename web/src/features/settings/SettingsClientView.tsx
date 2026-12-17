@@ -1690,6 +1690,19 @@ export function SettingsClientView() {
           )}
         </div>
       </div>
+
+      {/* Service Info & Legal Links (Primary access on mobile, also available here on desktop) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-4 text-xs text-muted">
+        <span>© 2026 DayT</span>
+        <div className="flex items-center gap-4">
+          <Link href="/terms" className="font-medium hover:text-foreground">
+            이용약관
+          </Link>
+          <Link href="/privacy" className="font-semibold hover:text-primary">
+            개인정보처리방침
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

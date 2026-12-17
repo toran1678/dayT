@@ -1,5 +1,7 @@
 package com.dayt.domain.diary.repository;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,5 +39,32 @@ public interface DiaryRepository extends JpaRepository<Diary, Long> {
 	List<Diary> findAllByCoupleIdAndVisibility(Long coupleId, DiaryVisibility visibility);
 
 	boolean existsByCoupleIdAndVisibilityAndCourseId(Long coupleId, DiaryVisibility visibility, Long courseId);
+
+	@Query("""
+			SELECT COUNT(d) FROM Diary d
+			WHERE d.coupleId = :coupleId
+			  AND d.visibility = com.dayt.domain.diary.entity.DiaryVisibility.SHARED
+			  AND (d.dateAt = :today OR (d.createdAt >= :startOfDay AND d.createdAt < :endOfDay))
+			""")
+	long countTodaySharedDiaries(
+			@Param("coupleId") Long coupleId,
+			@Param("today") LocalDate today,
+			@Param("startOfDay") Instant startOfDay,
+			@Param("endOfDay") Instant endOfDay
+	);
+
+	@Query("""
+			SELECT COUNT(DISTINCT d) FROM Diary d
+			JOIN d.images img
+			WHERE d.coupleId = :coupleId
+			  AND d.visibility = com.dayt.domain.diary.entity.DiaryVisibility.SHARED
+			  AND (d.dateAt = :today OR (d.createdAt >= :startOfDay AND d.createdAt < :endOfDay))
+			""")
+	long countTodaySharedDiariesWithPhotos(
+			@Param("coupleId") Long coupleId,
+			@Param("today") LocalDate today,
+			@Param("startOfDay") Instant startOfDay,
+			@Param("endOfDay") Instant endOfDay
+	);
 }
 

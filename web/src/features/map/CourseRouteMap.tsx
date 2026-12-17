@@ -2718,9 +2718,9 @@ export function CourseRouteMap({
     : heightClassName;
 
   return (
-    <div className="w-full max-w-full min-w-0 overflow-hidden rounded-md border border-line bg-surface shadow-[0_12px_36px_rgba(24,24,27,0.05)]">
+    <div className="w-full max-w-full min-w-0 overflow-hidden rounded-none border-y border-x-0 border-line bg-surface sm:rounded-md sm:border sm:shadow-[0_12px_36px_rgba(24,24,27,0.05)]">
       {/* 1. Map Header & Theme Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2.5 sm:px-5 sm:py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2 sm:px-5 sm:py-3">
         <div className="flex min-w-0 items-center gap-2">
           <span
             style={{ backgroundColor: activeTheme.routeStroke }}

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 interface AuthGateCardProps {
   icon: ReactNode;
+  iconWrapperClassName?: string;
   title: string;
   description: string;
   actions?: ReactNode;
@@ -16,6 +17,7 @@ interface AuthGateCardProps {
  */
 export function AuthGateCard({
   icon,
+  iconWrapperClassName = "h-12 w-12 rounded-sm bg-surface-subtle text-primary",
   title,
   description,
   actions,
@@ -29,7 +31,9 @@ export function AuthGateCard({
           : "border-line bg-surface shadow-xs"
       }`}
     >
-      <div className="mx-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-sm bg-surface-subtle text-primary">
+      <div
+        className={`mx-auto flex shrink-0 items-center justify-center ${iconWrapperClassName}`}
+      >
         {icon}
       </div>
       <h2 className="mt-4 text-base font-black text-foreground sm:text-lg">

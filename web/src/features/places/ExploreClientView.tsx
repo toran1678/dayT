@@ -12,6 +12,8 @@ import {
 import {
   ArrowRight,
   ChefHat,
+  ChevronDown,
+  ChevronUp,
   CloudRain,
   Coffee,
   Compass,
@@ -24,6 +26,7 @@ import {
   RotateCcw,
   Sandwich,
   Search,
+  SlidersHorizontal,
   Soup,
   Ticket,
   Trash2,
@@ -305,6 +308,7 @@ export function ExploreClientView() {
   const [mapPreviewMode, setMapPreviewMode] = useState<"places" | "draft">(
     "places",
   );
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
   // Multi-category selection state (empty array = all categories)
   const [selectedCategories, setSelectedCategories] = useState<
@@ -869,36 +873,47 @@ export function ExploreClientView() {
   }, [activeSpotlightPlace, mapStops]);
 
   return (
-    <div className="h-full space-y-5">
-      {/* Editorial Page Top Header */}
+    <div className="h-full space-y-3 sm:space-y-5">
+      {/* Editorial Page Top Header (Compact single row on mobile) */}
       <header>
-        <div className="flex items-center gap-2">
+        <div className="hidden items-center gap-2 sm:flex">
           <span className="h-0.5 w-5 bg-primary" />
           <p className="text-xs font-bold tracking-widest text-primary uppercase">
             ROUTE & SPOTS
           </p>
         </div>
-        <h1 className="mt-2 text-2xl font-black tracking-tight text-foreground sm:text-3xl">
-          데이트 탐색 & 코스 큐레이션
-        </h1>
-        <p className="mt-1 text-xs sm:text-sm font-medium text-muted">
+        <div className="flex items-baseline justify-between gap-2 sm:block">
+          <h1 className="text-lg font-black tracking-tight text-foreground sm:mt-2 sm:text-3xl">
+            <span className="sm:hidden">데이트 탐색</span>
+            <span className="hidden sm:inline">데이트 탐색 &amp; 코스 큐레이션</span>
+          </h1>
+          <div className="flex min-w-0 items-center gap-1.5 text-xs sm:hidden">
+            <span className="truncate font-bold text-foreground">
+              {activeRegionDisplay}
+            </span>
+            <span className="shrink-0 font-extrabold text-primary">
+              {displayedPlaces.length > 0 ? `${displayedPlaces.length}곳` : ""}
+            </span>
+          </div>
+        </div>
+        <p className="mt-1 hidden text-xs font-medium text-muted sm:block sm:text-sm">
           동네와 분위기, 예산에 맞춘 실시간 장소와 동선을 한눈에 완성하세요.
         </p>
       </header>
 
       {/* 2-Column Split View: Desktop Sticky Map Layout */}
-      <section className="grid gap-5 lg:grid-cols-12 items-start">
+      <section className="grid items-start gap-3.5 sm:gap-5 lg:grid-cols-12">
         {/* Left Side: Exploration Filter Panel (lg:col-span-5) */}
-        <div className="min-w-0 space-y-4 lg:col-span-5 pb-6">
-          {/* 1. Header & Unified Search / Category / Food / Budget Filter Card */}
-          <div className="rounded-md border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
-            <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-5 lg:pb-6">
+          {/* 1. Header & Unified Search / Category / Food / Budget Filter Card (Edge-to-edge on mobile, framed card on sm+) */}
+          <div className="space-y-2.5 sm:space-y-4 sm:rounded-md sm:border sm:border-line sm:bg-surface sm:p-5 sm:shadow-xs lg:p-6">
+            <div className="hidden items-start justify-between gap-3 sm:flex">
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-primary">
                   <Compass className="h-3 w-3" />
                   <span>지역 탐색</span>
                 </span>
-                <h2 className="mt-1 text-lg sm:text-xl font-black tracking-tight text-foreground truncate">
+                <h2 className="mt-1 truncate text-lg font-black tracking-tight text-foreground sm:text-xl">
                   {activeRegionDisplay}
                 </h2>
                 <p className="mt-0.5 text-xs font-bold text-primary">
@@ -913,7 +928,7 @@ export function ExploreClientView() {
                   <button
                     type="button"
                     onClick={handleSelectAllCategories}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted hover:bg-line/50 hover:text-foreground transition-colors mt-1"
+                    className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-sm bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-line/50 hover:text-foreground"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>필터 초기화</span>
@@ -924,7 +939,7 @@ export function ExploreClientView() {
             {/* Keyword Search Form with Empty Input Default and Subway Station Hints Dropdown */}
             <div ref={searchContainerRef} className="relative">
               <form onSubmit={(e) => void handleSearchSubmit(e)} className="relative">
-                <div className="flex items-center gap-2 rounded-sm border border-line bg-background px-3.5 py-2.5 shadow-2xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+                <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 shadow-2xs transition-all focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20 sm:rounded-sm sm:bg-background sm:px-3.5 sm:py-2.5">
                   <MapPin className="h-4 w-4 shrink-0 text-primary" />
                   <input
                     type="text"
@@ -982,8 +997,70 @@ export function ExploreClientView() {
               )}
             </div>
 
-            {/* Radius & Budget Sliders in Clean Divider Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {/* Mobile Quick Filter Row (Collapsed Radius/Budget by default so Map appears immediately on mobile) */}
+            <div className="flex items-center justify-between gap-2 sm:hidden">
+              <button
+                type="button"
+                aria-expanded={isMobileFilterOpen}
+                onClick={() => setIsMobileFilterOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                  isMobileFilterOpen
+                    ? "border-primary/40 bg-primary-soft text-primary"
+                    : "border-line bg-surface text-foreground"
+                }`}
+              >
+                <SlidersHorizontal className="h-3 w-3 text-primary" />
+                <span>
+                  {formatRadiusLabel(RADIUS_STEPS[sliderDraftRadiusIdx] ?? 2000)} ·{" "}
+                  {formatBudgetBadge(sliderValueToBudget(sliderDraftPrice), "예산 무관")}
+                </span>
+                {isMobileFilterOpen ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+              </button>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={indoorOnly}
+                  onClick={() => {
+                    setIsLoadingPlaces(true);
+                    setIndoorOnly((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-[11px] font-bold transition-all ${
+                    indoorOnly
+                      ? "border-primary/40 bg-primary-soft text-primary"
+                      : "border-line bg-surface text-muted"
+                  }`}
+                >
+                  <CloudRain
+                    className={`h-3 w-3 ${indoorOnly ? "text-primary" : "text-muted"}`}
+                  />
+                  <span>실내</span>
+                </button>
+                {(selectedCategories.length > 0 ||
+                  selectedFoodCategories.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={handleSelectAllCategories}
+                    aria-label="필터 초기화"
+                    className="inline-flex items-center justify-center rounded-sm border border-line bg-surface p-1.5 text-muted"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Radius & Budget Sliders (Collapsible on mobile, always visible on sm+) */}
+            <div
+              className={`${
+                isMobileFilterOpen ? "grid" : "hidden"
+              } grid-cols-1 gap-2.5 pt-0.5 sm:grid sm:grid-cols-2 sm:gap-3 sm:pt-1`}
+            >
               {/* Radius Slider */}
               <div className="rounded-sm bg-surface-subtle/75 p-3">
                 <div className="flex items-center justify-between text-xs">
@@ -1073,8 +1150,8 @@ export function ExploreClientView() {
             </div>
 
             {/* Category Multi-Selection & Differentiated Indoor Toggle Switch */}
-            <div className="border-t border-line/70 pt-3 space-y-3">
-              <div className="flex items-center justify-between text-[11px]">
+            <div className="space-y-2.5 sm:space-y-3 sm:border-t sm:border-line/70 sm:pt-3">
+              <div className="hidden items-center justify-between text-[11px] sm:flex">
                 <span className="font-bold text-muted">
                   카테고리 선택 (복수 선택 가능)
                 </span>
@@ -1110,8 +1187,8 @@ export function ExploreClientView() {
                 </button>
               </div>
 
-              {/* 5 Distinct Categories with 100% Fixed Border Geometry (No jumping/growing on click) */}
-              <div className="flex flex-wrap items-center gap-1.5">
+              {/* 5 Distinct Categories: single horizontal scrollable strip on mobile, wrapped grid on sm+ */}
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
                 {/* '전체' Button */}
                 <button
                   type="button"
@@ -1148,9 +1225,15 @@ export function ExploreClientView() {
                 })}
               </div>
 
-              {/* Sub-Filter: Food Categories */}
-              <div className="pt-2.5 border-t border-line/60 space-y-2">
-                <div className="flex items-center justify-between text-[11px]">
+              {/* Sub-Filter: Food Categories (Shown on sm+, or on mobile when Restaurant selected / filter drawer open) */}
+              <div
+                className={`${
+                  selectedCategories.includes("RESTAURANT") || isMobileFilterOpen
+                    ? "block"
+                    : "hidden"
+                } space-y-2 border-t border-line/60 pt-2 sm:block sm:pt-2.5`}
+              >
+                <div className="hidden items-center justify-between text-[11px] sm:flex">
                   <div className="flex items-center gap-1.5 font-bold text-muted">
                     <UtensilsCrossed className="h-3.5 w-3.5 text-rose-500" />
                     <span>음식 종류 선택 (중복 선택 가능)</span>
@@ -1161,8 +1244,8 @@ export function ExploreClientView() {
                   </span>
                 </div>
 
-                {/* Food Category Chips: crisp compact styling matching Category style */}
-                <div className="flex flex-wrap items-center gap-1.5">
+                {/* Food Category Chips: single scrollable row on mobile, wrapped on sm+ */}
+                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
                   <button
                     type="button"
                     onClick={() => setSelectedFoodCategories([])}
@@ -1217,8 +1300,12 @@ export function ExploreClientView() {
             </div>
           )}
 
-          {/* 2. Draft Course Cart Panel (Always visible in clean white card styling) */}
-          <div className="rounded-md border border-line bg-surface p-5 shadow-xs space-y-4">
+          {/* 2. Draft Course Cart Panel (Hidden when empty on mobile so Map appears first; compact bar when non-empty) */}
+          <div
+            className={`${
+              draftPlaces.length === 0 ? "hidden lg:block" : "block"
+            } space-y-3 rounded-md border border-line bg-surface p-3.5 shadow-xs sm:space-y-4 sm:p-5`}
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -1330,7 +1417,7 @@ export function ExploreClientView() {
         </div>
 
         {/* Right Side: Large Interactive Sticky Full-Height Route & Spot Map (lg:col-span-7) */}
-        <aside className="min-w-0 lg:col-span-7 lg:sticky lg:top-20">
+        <aside className="-mx-3 min-w-0 sm:mx-0 lg:sticky lg:top-20 lg:col-span-7">
           <CourseRouteMap
             stops={mapStops}
             connectRoute={isShowingDraftRoute || draftPlaces.length >= 2}
@@ -1353,7 +1440,7 @@ export function ExploreClientView() {
             onSearchInArea={handleSearchInMapArea}
             isSearchingArea={isLoadingPlaces}
             onVisibleFestivalsChange={handleVisibleFestivalsChange}
-            heightClassName="h-[420px] sm:h-[520px] lg:h-[600px] min-h-[380px] sm:min-h-[460px]"
+            heightClassName="h-[460px] sm:h-[520px] lg:h-[600px] min-h-[420px] sm:min-h-[460px]"
             headerTitle={
               isShowingDraftRoute
                 ? `내가 담은 코스 동선 (${draftPlaces.length}곳)`

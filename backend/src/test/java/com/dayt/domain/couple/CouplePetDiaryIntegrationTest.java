@@ -2,12 +2,15 @@ package com.dayt.domain.couple;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 import com.dayt.domain.couple.entity.Couple;
 import com.dayt.domain.couple.repository.CoupleRepository;
 import com.dayt.domain.couple.service.CoupleService;
 import com.dayt.domain.diary.repository.DiaryRepository;
+import com.dayt.domain.pet.cache.MeetProximityRedisStore;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +55,9 @@ class CouplePetDiaryIntegrationTest {
 
 	@Autowired
 	private DiaryRepository diaryRepository;
+
+	@Autowired
+	private MeetProximityRedisStore meetProximityRedisStore;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private MockMvc mockMvc;
@@ -124,7 +130,10 @@ class CouplePetDiaryIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.coupleId").value(coupleId));
 
-		// 4. 커플 펫 상태 조회 & 오늘의 만남 인증 (GET /api/v1/pets/me, POST /api/v1/pets/check-in)
+		// 4. 커플 펫 상태 조회 & 1분 근접 거리 인증 기반 오늘의 만남 인증 (GET /pets/me, POST /pets/meet-ping, POST /pets/check-in)
+		LocalDate todaySeoul = LocalDate.now(ZoneId.of("Asia/Seoul"));
+		meetProximityRedisStore.clearCoupleProximityData(coupleId, partnerA.userId(), partnerB.userId(), todaySeoul);
+
 		MvcResult petBeforeRes = mockMvc.perform(get("/api/v1/pets/me")
 						.header("Authorization", "Bearer " + partnerAToken))
 				.andExpect(status().isOk())
@@ -135,18 +144,62 @@ class CouplePetDiaryIntegrationTest {
 				petBeforeRes.getResponse().getContentAsString(StandardCharsets.UTF_8)
 		).get("exp").asInt();
 
+		// 1분 근접 인증 없이 check-in 시도 시 400 차단 검증
+		mockMvc.perform(post("/api/v1/pets/check-in")
+						.header("Authorization", "Bearer " + partnerAToken))
+				.andExpect(status().isBadRequest());
+
+		// 300m 초과 거리(서울역 vs 강남역)에서는 withinRange=false 및 인증 미달
+		mockMvc.perform(post("/api/v1/pets/meet-ping")
+						.header("Authorization", "Bearer " + partnerAToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"latitude\": 37.5547, \"longitude\": 126.9707}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.callerPingActive").value(true));
+
+		mockMvc.perform(post("/api/v1/pets/meet-ping")
+						.header("Authorization", "Bearer " + partnerBToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"latitude\": 37.4979, \"longitude\": 127.0276}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.withinRange").value(false))
+				.andExpect(jsonPath("$.isProximityVerified").value(false));
+
+		// 300m 이내에서 두 사람 모두 핑 -> 즉시 withinRange=true & isProximityVerified=true -> 만남 인증 성공(+20 XP)
+		mockMvc.perform(post("/api/v1/pets/meet-ping")
+						.header("Authorization", "Bearer " + partnerAToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"latitude\": 37.5445, \"longitude\": 127.0560}"))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(post("/api/v1/pets/meet-ping")
+						.header("Authorization", "Bearer " + partnerBToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"latitude\": 37.5447, \"longitude\": 127.0562}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.withinRange").value(true))
+				.andExpect(jsonPath("$.isProximityVerified").value(true));
+
+		MvcResult petAfterPingRes = mockMvc.perform(get("/api/v1/pets/me")
+						.header("Authorization", "Bearer " + partnerAToken))
+				.andExpect(status().isOk())
+				.andReturn();
+		int expAfterPing = objectMapper.readTree(
+				petAfterPingRes.getResponse().getContentAsString(StandardCharsets.UTF_8)
+		).get("exp").asInt();
+
 		mockMvc.perform(post("/api/v1/pets/check-in")
 						.header("Authorization", "Bearer " + partnerAToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalMeetDays").value(1))
-				.andExpect(jsonPath("$.exp").value(expBeforeCheckIn + 20));
+				.andExpect(jsonPath("$.exp").value(expAfterPing + 20));
 
 		// 같은 날 파트너 B가 중복 만남 인증 시 409 CONFLICT 검증
 		mockMvc.perform(post("/api/v1/pets/check-in")
 						.header("Authorization", "Bearer " + partnerBToken))
 				.andExpect(status().isConflict());
 
-		// 5. 오늘의 성장 미션 조회 및 완료 시 경험치 적립 검증
+		// 5. 오늘의 성장 미션 조회: 조건 충족된 미션은 자동 완료 및 경험치 적립, 미충족 미션은 400 차단
 		MvcResult missionsRes = mockMvc.perform(get("/api/v1/missions/today")
 						.header("Authorization", "Bearer " + partnerBToken))
 				.andExpect(status().isOk())
@@ -156,10 +209,27 @@ class CouplePetDiaryIntegrationTest {
 		JsonNode missionsJson = objectMapper.readTree(
 				missionsRes.getResponse().getContentAsString(StandardCharsets.UTF_8)
 		);
-		long firstMissionLogId = missionsJson.get(0).get("missionLogId").asLong();
-		int missionRewardExp = missionsJson.get(0).get("rewardExp").asInt();
+		Long autoCompletedMissionId = null;
+		int autoCompletedRewardExp = 0;
+		Long uneligibleMissionId = null;
+		for (JsonNode m : missionsJson) {
+			if (m.get("isCompleted").asBoolean() && autoCompletedMissionId == null) {
+				autoCompletedMissionId = m.get("missionLogId").asLong();
+				autoCompletedRewardExp = m.get("rewardExp").asInt();
+			} else if (!m.get("isEligible").asBoolean() && uneligibleMissionId == null) {
+				uneligibleMissionId = m.get("missionLogId").asLong();
+			}
+		}
+		assertThat(autoCompletedMissionId).isNotNull();
+		assertThat(uneligibleMissionId).isNotNull();
 
-		mockMvc.perform(post("/api/v1/missions/{missionLogId}/complete", firstMissionLogId)
+		// 미충족 미션 클릭 시 400 차단 검증
+		mockMvc.perform(post("/api/v1/missions/{missionLogId}/complete", uneligibleMissionId)
+						.header("Authorization", "Bearer " + partnerBToken))
+				.andExpect(status().isBadRequest());
+
+		// 이미 자동 완료된 미션 재호출 시 멱등(200) 및 중복 경험치 미적립 검증
+		mockMvc.perform(post("/api/v1/missions/{missionLogId}/complete", autoCompletedMissionId)
 						.header("Authorization", "Bearer " + partnerBToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.isCompleted").value(true))
@@ -168,7 +238,9 @@ class CouplePetDiaryIntegrationTest {
 		mockMvc.perform(get("/api/v1/pets/me")
 						.header("Authorization", "Bearer " + partnerAToken))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.exp").value(expBeforeCheckIn + 20 + missionRewardExp));
+				.andExpect(jsonPath("$.exp").value(expBeforeCheckIn + 20 + autoCompletedRewardExp));
+
+		meetProximityRedisStore.clearCoupleProximityData(coupleId, partnerA.userId(), partnerB.userId(), todaySeoul);
 
 		// 6. 데이트 일기 작성(파트너 A) → 파트너 B 공유 조회·수정 → 외부인 차단(403) → 삭제(204)
 		String createDiaryBody = """
@@ -526,11 +598,12 @@ class CouplePetDiaryIntegrationTest {
 
 		JsonNode json = objectMapper.readTree(res.getResponse().getContentAsString(StandardCharsets.UTF_8));
 		return new AuthSession(
+				json.get("user").get("id").asLong(),
 				json.get("accessToken").asText(),
 				json.get("user").get("nickname").asText()
 		);
 	}
 
-	private record AuthSession(String accessToken, String nickname) {
+	private record AuthSession(long userId, String accessToken, String nickname) {
 	}
 }

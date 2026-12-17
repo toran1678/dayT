@@ -5,6 +5,8 @@ import type {
   CouplePetResponse,
   CoupleSummary,
   DailyMissionItem,
+  MeetPingRequest,
+  MeetProximityStatus,
 } from "@/shared/api/types";
 
 export type AuthenticatedFetchFn = <TResponse>(
@@ -58,6 +60,24 @@ export function fetchMyPetApi(
 ): Promise<CouplePetResponse> {
   return authenticatedFetch<CouplePetResponse>("/api/v1/pets/me", {
     method: "GET",
+  });
+}
+
+export function fetchMeetStatusApi(
+  authenticatedFetch: AuthenticatedFetchFn,
+): Promise<MeetProximityStatus> {
+  return authenticatedFetch<MeetProximityStatus>("/api/v1/pets/meet-status", {
+    method: "GET",
+  });
+}
+
+export function sendMeetPingApi(
+  authenticatedFetch: AuthenticatedFetchFn,
+  payload: MeetPingRequest,
+): Promise<MeetProximityStatus> {
+  return authenticatedFetch<MeetProximityStatus>("/api/v1/pets/meet-ping", {
+    method: "POST",
+    body: payload,
   });
 }
 

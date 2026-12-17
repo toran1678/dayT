@@ -18,7 +18,7 @@ export default function PrivacyPolicyPage() {
           DayT 개인정보처리방침
         </h1>
         <p className="mt-2 text-xs text-muted">
-          시행일: 2026년 11월 29일 · 최종 수정: 2026년 11월 29일
+          시행일: 2026년 11월 29일 · 최종 수정: 2026년 12월 17일
         </p>
       </div>
 
@@ -48,9 +48,9 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong className="text-foreground">서비스 이용 과정 생성 데이터</strong>:
-              작성·저장한 데이트 코스, 커플 초대 코드 및 연결 정보, 데이트 일기 및
-              첨부 이미지 URL, 로그인 세션 유지를 위한 Refresh Token(Redis 임시
-              보관)
+              작성·저장한 데이트 코스, 커플 초대 코드 및 연결·해제 상태 정보,
+              데이트 일기, 프로필 및 일기에 첨부된 리사이징 이미지 데이터(Data URL),
+              로그인 세션 유지를 위한 Refresh Token(Redis 임시 보관)
             </li>
           </ul>
         </section>
@@ -60,20 +60,23 @@ export default function PrivacyPolicyPage() {
             2. 위치 정보의 처리 및 비저장 원칙
           </h2>
           <p className="text-muted">
-            사용자가 지도 내 현재 위치 탐색 또는 핀 위치 설정을 위해 브라우저의
-            위치 권한(<code className="text-xs">Geolocation</code>)에 동의한 경우,
+            사용자가 지도 내 현재 위치 탐색, 핀 위치 설정 또는 커플 스페이스
+            (&quot;우리 둘&quot;) 만남·근접 거리 인증을 위해 브라우저의 위치
+            권한(<code className="text-xs">Geolocation</code>)에 동의한 경우,
             단말기가 전달하는 현재 좌표(위도·경도)는{" "}
             <strong className="text-foreground">
-              지도 초기 중심 표시 및 주변 장소 반경 검색 요청에만 일시적으로
-              사용
+              지도 초기 중심 표시, 주변 장소 반경 검색 요청 및 커플 간 근접
+              거리(300m 이내·1분 단위 동행) 확인 목적에만 일시적으로 사용
             </strong>
             됩니다.
           </p>
           <p className="text-muted">
-            DayT는 회원의 실시간 위치 이동 경로 또는 개인위치정보 이력을 서버
-            데이터베이스에 별도로 저장·보관하지 않으며, 브라우저 위치 권한을
-            거부하더라도 직접 지역 검색 또는 지도 핀 선택을 통해 모든 기능을 정상
-            이용할 수 있습니다.
+            만남 인증용 좌표는 서버 캐시(Redis)에{" "}
+            <strong className="text-foreground">최대 90초간만 임시 보관된 뒤 자동 삭제</strong>
+            되며, DayT는 회원의 실시간 위치 이동 경로 또는 개인위치정보 이력을
+            영구 데이터베이스(PostgreSQL)에 별도로 저장·보관하지 않습니다.
+            브라우저 위치 권한을 거부하더라도 직접 지역 검색, 지도 핀 선택,
+            코스 제작 및 일기장 기능은 정상 이용할 수 있습니다.
           </p>
         </section>
 
@@ -94,9 +97,15 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p className="text-muted">
             회원의 개인정보는 서비스 이용 기간 동안 보유하며, 회원 탈퇴 또는
-            삭제 요청 시 지체 없이 파기합니다. 로그아웃 시 서버(Redis)에 보관된
-            Refresh Token은 즉시 삭제되며, 관계 법령에 따라 보존이 필요한 경우
-            해당 기간 동안만 보관 후 파기합니다.
+            삭제 요청 시 지체 없이 파기합니다. 커플 연결 해제 시 혼자 작성한 개인
+            일기·개인 코스는 그대로 유지되며, 함께 작성한{" "}
+            <strong className="text-foreground">
+              공유 일기는 해제 시점으로부터 30일간 보관된 후 자동 영구 파기
+            </strong>
+            됩니다(30일 이내 동일 두 계정이 다시 연결하면 기존 공유 일기와 커플
+            펫이 복구됩니다). 로그아웃 시 서버(Redis)에 보관된 Refresh Token은
+            즉시 삭제되며, 만남 인증용 임시 위치 좌표는 90초 만료 후 자동
+            소멸합니다.
           </p>
         </section>
 

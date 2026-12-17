@@ -26,6 +26,7 @@ import {
   getThisWeekendSaturdayIso,
   getTodaySeoulIso,
 } from "@/components/ui/DatePickerField";
+import { TimePickerField } from "@/components/ui/TimePickerField";
 import { useAuth } from "@/features/auth/AuthContext";
 import { fetchMyCoupleSummaryApi } from "@/features/together/together-api";
 import {
@@ -85,17 +86,6 @@ interface CourseBuilderClientViewProps {
   onSaved?: (saved: CourseDetail) => void;
   onCancelEdit?: () => void;
 }
-
-const STAY_PRESETS: { minutes: number; label: string }[] = [
-  { minutes: 30, label: "30분" },
-  { minutes: 45, label: "45분" },
-  { minutes: 60, label: "1시간" },
-  { minutes: 75, label: "1시간 15분" },
-  { minutes: 90, label: "1시간 30분" },
-  { minutes: 120, label: "2시간" },
-  { minutes: 150, label: "2시간 30분" },
-  { minutes: 180, label: "3시간" },
-];
 
 const COURSE_TITLE_MAX_LENGTH = 65;
 const COURSE_DESCRIPTION_MAX_LENGTH = 80;
@@ -817,12 +807,12 @@ export function CourseBuilderClientView({
   );
 
   return (
-    <div className="space-y-6">
-      {/* Studio Header */}
-      <header className="rounded-md border border-line bg-surface p-5 shadow-[0_8px_30px_rgba(24,24,27,0.03)] sm:p-7">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Studio Header (Clean white surface card with comfortable breathing room on mobile) */}
+      <header className="rounded-md border border-line bg-surface p-4 pt-5 shadow-[0_8px_30px_rgba(24,24,27,0.03)] sm:p-6 lg:p-7">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-          <div className="w-full min-w-0 flex-1 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full min-w-0 flex-1 space-y-3.5">
+            <div className="hidden flex-wrap items-center gap-2 sm:flex">
               <span className="rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
                 {isEditMode ? "EDIT ITINERARY" : "ITINERARY STUDIO"}
               </span>
@@ -1072,31 +1062,27 @@ export function CourseBuilderClientView({
                 type="button"
                 disabled={!canSwitchToPersonal}
                 onClick={() => setShareWithCouple(false)}
-                className={`inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`inline-flex items-center gap-1.5 rounded-sm px-3.5 py-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                   !shareWithCouple
                     ? "bg-primary text-white shadow-2xs"
                     : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                 }`}
               >
                 <Lock className="h-3 w-3" />
-                <span>개인 코스 (혼자 보기)</span>
+                <span>개인 코스</span>
               </button>
               <button
                 type="button"
                 disabled={!isCoupleConnected && !shareWithCouple}
                 onClick={() => setShareWithCouple(true)}
-                className={`inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`inline-flex items-center gap-1.5 rounded-sm px-3.5 py-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                   shareWithCouple
                     ? "bg-primary text-white shadow-2xs"
                     : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
                 }`}
               >
                 <HeartHandshake className="h-3 w-3" />
-                <span>
-                  {coupleSummary?.partnerNickname
-                    ? `공유 코스 (${coupleSummary.partnerNickname}님과 함께)`
-                    : "공유 코스 (커플 함께 보기)"}
-                </span>
+                <span>공유 코스</span>
               </button>
               {!canSwitchToPersonal ? (
                 <span className="text-[11px] font-medium text-muted">
@@ -1153,7 +1139,7 @@ export function CourseBuilderClientView({
             mobileTab === "map" ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="rounded-md border border-line bg-surface p-5 sm:p-7">
+          <div className="rounded-md border border-line bg-surface p-4 sm:p-7">
             {timelineWithClocks.length === 0 ? (
               <div className="py-12 text-center">
                 <Compass className="mx-auto h-8 w-8 text-primary" />
@@ -1248,13 +1234,13 @@ export function CourseBuilderClientView({
                     >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex h-5 items-center justify-center rounded-full bg-primary px-2 text-[10px] font-black text-white sm:hidden">
+                                {step.order}번째
+                              </span>
                               <span className="inline-flex items-center gap-1 rounded-xs bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
                                 <Clock className="h-3 w-3" />
                                 <span>
                                   {step.arrivalClock} ~ {step.departureClock}
-                                </span>
-                                <span className="font-normal opacity-85">
-                                  ({formatDurationKo(step.stayMinutes)})
                                 </span>
                               </span>
                               <span className="rounded-xs bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
@@ -1328,18 +1314,15 @@ export function CourseBuilderClientView({
                                     : "도착 예정 시각"}
                                 </span>
                               </label>
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="time"
+                              <div className="flex items-center gap-2">
+                                <TimePickerField
                                   value={step.arrivalClock}
-                                  onClick={(e) => e.stopPropagation()}
-                                  onChange={(e) =>
+                                  onChange={(nextClock) =>
                                     handleUpdateStopArrivalClock(
                                       idx,
-                                      e.target.value,
+                                      nextClock,
                                     )
                                   }
-                                  className="rounded-xs border border-line bg-background px-2.5 py-1 font-mono text-xs font-extrabold text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                                 />
                                 <span className="text-[11px] text-muted">
                                   출발:{" "}
@@ -1364,33 +1347,35 @@ export function CourseBuilderClientView({
                                 </span>
                               </div>
 
-                              {/* Preset Chips */}
+                              {/* Stay Duration Slider */}
                               <div
-                                className="flex flex-wrap gap-1.5"
+                                className="rounded-sm bg-surface-subtle/75 px-3 py-2.5"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                {STAY_PRESETS.map((preset) => {
-                                  const isSelected =
-                                    step.stayMinutes === preset.minutes;
-                                  return (
-                                    <button
-                                      key={preset.minutes}
-                                      type="button"
-                                      onClick={() =>
-                                        handleUpdateStopField(step.uid, {
-                                          stayMinutes: preset.minutes,
-                                        })
-                                      }
-                                      className={`rounded-xs px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                                        isSelected
-                                          ? "bg-primary text-white shadow-xs"
-                                          : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
-                                      }`}
-                                    >
-                                      {preset.label}
-                                    </button>
-                                  );
-                                })}
+                                <input
+                                  type="range"
+                                  min={15}
+                                  max={240}
+                                  step={15}
+                                  value={Math.min(
+                                    240,
+                                    Math.max(15, step.stayMinutes)
+                                  )}
+                                  onChange={(e) =>
+                                    handleUpdateStopField(step.uid, {
+                                      stayMinutes: Number(e.target.value),
+                                    })
+                                  }
+                                  aria-label="체류 시간 조절"
+                                  className="h-1.5 w-full cursor-pointer accent-primary"
+                                />
+                                <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold text-muted">
+                                  <span>15분</span>
+                                  <span>1시간</span>
+                                  <span>2시간</span>
+                                  <span>3시간</span>
+                                  <span>4시간</span>
+                                </div>
                               </div>
 
                               {/* Direct Custom Minute Input */}
@@ -1497,26 +1482,28 @@ export function CourseBuilderClientView({
           }`}
         >
           <div className="space-y-4 lg:sticky lg:top-24">
-            <CourseRouteMap
-              stops={mapStops}
-              connectRoute={true}
-              activeOrder={focusedOrder}
-              onSelectStop={(stop) => setFocusedOrder(stop.order)}
-              onOpenStopDetail={(stop) => {
-                const matched = stops.find((s) => s.place.id === stop.id);
-                setSpotlightPlace(
-                  matched ? matched.place : buildPlaceDetailFromMapStop(stop),
-                );
-              }}
-              onAddPlaceToCourse={(stop) => {
-                handleAddPlace(buildPlaceDetailFromMapStop(stop));
-              }}
-              headerTitle={`코스 동선 프리뷰 (${stops.length}곳)`}
-              heightClassName="h-72 lg:h-80"
-            />
+            <div className="-mx-3 sm:mx-0">
+              <CourseRouteMap
+                stops={mapStops}
+                connectRoute={true}
+                activeOrder={focusedOrder}
+                onSelectStop={(stop) => setFocusedOrder(stop.order)}
+                onOpenStopDetail={(stop) => {
+                  const matched = stops.find((s) => s.place.id === stop.id);
+                  setSpotlightPlace(
+                    matched ? matched.place : buildPlaceDetailFromMapStop(stop),
+                  );
+                }}
+                onAddPlaceToCourse={(stop) => {
+                  handleAddPlace(buildPlaceDetailFromMapStop(stop));
+                }}
+                headerTitle={`코스 동선 프리뷰 (${stops.length}곳)`}
+                heightClassName="h-80 lg:h-80"
+              />
+            </div>
 
             {/* Receipt-Style Budget & Time Summary Card */}
-            <div className="rounded-md bg-surface-dark p-6 text-white shadow-md">
+            <div className="rounded-md bg-surface-dark p-4 text-white shadow-md sm:p-6">
               <p className="text-[11px] font-bold tracking-widest text-amber-300">
                 ESTIMATED SUMMARY
               </p>

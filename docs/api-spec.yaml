@@ -649,10 +649,40 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/pets/meet-status:
+    get:
+      tags: [Pets & Missions]
+      summary: 현재 커플 만남 근접 거리·1분 인증 진행 상태 조회
+      responses:
+        '200':
+          description: 근접 거리 및 1분 인증 진행 상태 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetProximityStatus'
+
+  /api/v1/pets/meet-ping:
+    post:
+      tags: [Pets & Missions]
+      summary: 1분 단위 위치 핑 전송 및 커플 근접 거리(300m 이내)·지속 시간(60초) 확인
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetPingRequest'
+      responses:
+        '200':
+          description: 갱신된 커플 근접 거리·인증 상태 반환 (좌표는 Redis에 90초간만 임시 보관)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetProximityStatus'
+
   /api/v1/pets/check-in:
     post:
       tags: [Pets & Missions]
-      summary: 오늘의 만남 인증 (하루 1회 경험치 성장 반영)
+      summary: 오늘의 만남 인증 (300m 이내 1분 이상 근접 확인 완료 시 하루 1회 경험치 반영)
       responses:
         '200':
           description: 만남 인증 처리 및 갱신된 펫 상태 반환
@@ -660,6 +690,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CouplePetResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '409':
           description: 오늘 이미 만남 인증을 완료한 경우
           content:
@@ -1601,11 +1633,25 @@ components:
 
     DailyMissionItem:
       type: object
-      required: [missionLogId, title, description, rewardExp, assignedDate, isCompleted, completedAt]
+      required:
+        - missionLogId
+        - missionCode
+        - title
+        - description
+        - rewardExp
+        - assignedDate
+        - isEligible
+        - progressText
+        - actionHint
+        - isCompleted
+        - completedAt
       properties:
         missionLogId:
           type: integer
           format: int64
+        missionCode:
+          type: string
+          nullable: true
         title:
           type: string
         description:
@@ -1615,12 +1661,79 @@ components:
         assignedDate:
           type: string
           format: date
+        isEligible:
+          type: boolean
+        progressText:
+          type: string
+        actionHint:
+          type: string
+          nullable: true
         isCompleted:
           type: boolean
         completedAt:
           type: string
           format: date-time
           nullable: true
+
+    MeetPingRequest:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+
+    MeetProximityStatus:
+      type: object
+      required:
+        - coupleConnected
+        - callerPingActive
+        - partnerPingActive
+        - partnerNickname
+        - distanceMeters
+        - withinRange
+        - maxAllowedMeters
+        - elapsedSeconds
+        - requiredSeconds
+        - isProximityVerified
+        - alreadyCheckedInToday
+        - lastPingAt
+        - statusMessage
+      properties:
+        coupleConnected:
+          type: boolean
+        callerPingActive:
+          type: boolean
+        partnerPingActive:
+          type: boolean
+        partnerNickname:
+          type: string
+          nullable: true
+        distanceMeters:
+          type: number
+          format: double
+          nullable: true
+        withinRange:
+          type: boolean
+        maxAllowedMeters:
+          type: integer
+        elapsedSeconds:
+          type: integer
+        requiredSeconds:
+          type: integer
+        isProximityVerified:
+          type: boolean
+        alreadyCheckedInToday:
+          type: boolean
+        lastPingAt:
+          type: string
+          format: date-time
+          nullable: true
+        statusMessage:
+          type: string
 
     # --- Diaries ---
     DiaryVisibility:

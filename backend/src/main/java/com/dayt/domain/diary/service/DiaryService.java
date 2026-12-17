@@ -14,6 +14,7 @@ import com.dayt.domain.diary.dto.DiaryUpsertRequest;
 import com.dayt.domain.diary.entity.Diary;
 import com.dayt.domain.diary.entity.DiaryVisibility;
 import com.dayt.domain.diary.repository.DiaryRepository;
+import com.dayt.domain.pet.service.PetMissionService;
 import com.dayt.domain.user.entity.User;
 import com.dayt.domain.user.repository.UserRepository;
 import com.dayt.global.error.BusinessException;
@@ -31,6 +32,7 @@ public class DiaryService {
 	private final CourseRepository courseRepository;
 	private final UserRepository userRepository;
 	private final CoupleRepository coupleRepository;
+	private final PetMissionService petMissionService;
 
 	@Transactional(readOnly = true)
 	public List<DiaryDetailResponse> getDiaries(Long userId, String rawScope, int page, int size) {
@@ -72,6 +74,9 @@ public class DiaryService {
 
 		diary.replaceImages(request.imageUrls());
 		Diary saved = diaryRepository.saveAndFlush(diary);
+		if (targetVisibility == DiaryVisibility.SHARED && activeCoupleId != null) {
+			petMissionService.syncTodayMissionsForCouple(activeCoupleId);
+		}
 		return DiaryDetailResponse.from(saved);
 	}
 
@@ -130,6 +135,9 @@ public class DiaryService {
 		diary.replaceImages(request.imageUrls());
 
 		Diary saved = diaryRepository.saveAndFlush(diary);
+		if (targetVisibility == DiaryVisibility.SHARED && activeCoupleId != null) {
+			petMissionService.syncTodayMissionsForCouple(activeCoupleId);
+		}
 		return DiaryDetailResponse.from(saved);
 	}
 

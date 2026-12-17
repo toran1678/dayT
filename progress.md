@@ -6,14 +6,17 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **코스 보관함 개인/공유 영역 분리, 코스 공개 범위 선택, 공유 일기-코스 자동 공유 연동 및 일기장·커플 UX 개편 완료**
+- **현재 단계**: **PC 헤더 중앙 고정·우리 둘 1분 근접 거리 만남 인증·서버 검증 미션·마스코트 아트 교체 및 약관·개인정보처리방침 현행화 완료**
 - **현재 상태**: 
-  - **코스 보관함 개인/공유 분리 & 공유 일기-코스 자동 공유 (`docs/api-spec.yaml`, `CourseListItem`, `CourseService`, `DiaryService`, `DiaryRepository`, `MyCoursesClientView`, `CourseBuilderClientView`, `CourseDetailClientView`)**:
-    - `CourseListItem` 스키마·DTO에 `creatorId`, `coupleId`, `isCollabOpen`을 추가하고 `api.d.ts`를 재생성.
-    - `SHARED` 일기에 코스를 연결(`createDiary`/`updateDiary`)하면 활성 커플의 공유 코스로 자동 전환(`linkCoupleIfAbsent`)하고, 기존 `SHARED` 일기 연결 코스도 `CourseService.canViewCourse`에서 파트너 조회를 허용해 403 권한 오류를 해소.
-    - `CourseService.updateCollaboration(false)`가 `coupleId`를 해제하지 않고 실시간 공동 편집 상태만 종료하도록 분리했으며, `applyCourseUpdate`에서 `shareWithCouple` 전환(공유 → 개인 전환은 원작성자만 허용)을 처리.
-    - `MyCoursesClientView`를 `혼자 쓰는 개인 코스` / `함께 쓰는 공유 코스` 영역으로 분리하고, `CourseBuilderClientView`에 `개인 코스` / `공유 코스` 선택 컨트롤을 추가.
-    - 네비게이션바 일기장 클릭 시 `dayt:diaries-reset` 이벤트를 발행해 수정 중 화면에서도 일기장 메인(`추억 아카이브`)으로 이동하도록 보완.
+  - **PC 헤더 중앙 고정 & 코스/일기 UI 정리 (`AppShell.tsx`, `MyCoursesClientView.tsx`, `CourseDetailClientView.tsx`, `CourseBuilderClientView.tsx`, `DiariesClientView.tsx`)**:
+    - `AppShell.tsx` 데스크톱 헤더를 3단 그리드(`grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`)로 고정해 로그인/비로그인 전환 시 중앙 네비게이션 바가 좌우로 밀리지 않도록 수정.
+    - `TogetherClientView.tsx` `useEffect`의 `refreshProfile()` 무한 루프 및 `AuthContext.tsx` 동일 프로필 참조 유지 수정.
+    - 코스 보관함 헤더 구분선·별도 `함께 편집` 토글/배지 제거, 공유 코스 전환 시 자동 공동 편집 활성화(`CourseService`, `DiaryService`), 일기장 카드 `읽기` 문구 통일.
+  - **우리 둘 스페이스 1분 근접 거리 인증·검증 미션·마스코트 이미지 & 약관 현행화 (`V12`, `MeetProximityRedisStore`, `PetMissionService`, `PetMissionController`, `PetStageIcon`, `TogetherClientView`, `/privacy`, `/terms`)**:
+    - `daily_missions.mission_code` 추가 및 5종의 서버 검증형 미션(`PROXIMITY_MEET_1MIN`, `PROXIMITY_WALK_3MIN`, `SHARED_COURSE_TODAY`, `SHARED_DIARY_TODAY`, `SHARED_DIARY_PHOTO_TODAY`) 전환.
+    - `GET /api/v1/pets/meet-status`, `POST /api/v1/pets/meet-ping` 구현: 브라우저 좌표를 DB에 저장하지 않고 Redis에 최대 90초 TTL로 임시 보관해 두 사람 간 300m 이내·1분(`60초`) 이상 근접 여부를 검증한 뒤에만 만남 인증(`check-in`) 및 근접 미션 완료 허용.
+    - 4단계 진화 커플 펫(`chick.jpg`, `lovebird.jpg`, `swan.jpg`, `phoenix.jpg`) 3D 클레이 마스코트 아트로 교체하고 `TogetherClientView`에 1분 단위 위치 핑·카운트다운·미션 달성 UI 반영.
+    - `/privacy`·`/terms`에 1분 근접 위치 임시 처리(Redis 90초·DB 비저장), 커플 해제 시 공유 일기 30일 보관 후 영구 파기, 코스 공유·원작성자 전환 권한 현행화.
   - **커플 연결·해제·30일 유예 & 일기장 개인/공유 분리 (`V11`, `CoupleService`, `CouplePurgeScheduler`, `DiaryService`, `TogetherClientView`, `SettingsClientView`, `DiariesClientView`)**:
     - `couples`에 `member_a_id`, `member_b_id`, `disconnected_at`, `purge_scheduled_at`을 추가하고 `GET /api/v1/couples/me`, `POST /api/v1/couples/disconnect` 및 매일 `00:15 KST` 만료 공유 일기 자동 삭제 스케줄러(`CouplePurgeScheduler`) 구현.
     - 연결 해제 후 30일 이내 같은 두 계정이 다시 연결하면 기존 `Couple`·`CouplePet`·`SHARED` 일기를 그대로 복구.
@@ -580,3 +583,9 @@
 - **커플 UI·연결 해제 30일 유예·일기장 개인/공유 분리 및 코스 보관함 개인/공유 개편**:
   - `V11`·`CoupleService`·`CouplePurgeScheduler`·`DiaryService`를 확장해 커플 연결 해제 시 30일 유예 후 만료 `SHARED` 일기만 영구 삭제(유예 내 재연결 시 복구)하고, 일기장을 `PERSONAL`/`SHARED`로 엄격 분리하며 `TogetherClientView`·`SettingsClientView`·`DiariesClientView`·`DiaryDetailClientView` UI 및 일기장 네비게이션 초기화(`dayt:diaries-reset`), 코스 제목/설명 상한(`65`/`80`)을 반영함.
   - `docs/api-spec.yaml`의 `CourseListItem`(`creatorId`, `coupleId`, `isCollabOpen`)을 확장하고 `CourseService`·`DiaryService`·`MyCoursesClientView`·`CourseBuilderClientView`·`CourseDetailClientView`를 개편해 코스 보관함 개인/공유 영역 분리, 생성·수정 시 공유 범위 선택, `SHARED` 일기-코스 연결 시 자동 커플 공유 및 `함께 편집` 종료 시 공유 유지까지 반영함(`CouplePetDiaryIntegrationTest`·`CourseIntegrationTest`·`CourseCollabWebSocketTest` 8건 및 프런트 `tsc`/`eslint` 통과).
+- **PC 헤더 고정, 공유 코스 자동 협업 통합 및 우리 둘 1분 근접 거리 인증·마스코트·약관 현행화**:
+  - `AppShell.tsx` 3단 그리드(`lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`)로 로그인 여부에 따른 네비게이션 바 위치 이동을 해결하고 `TogetherClientView` `refreshProfile()` 무한 루프 수정, 코스 보관함 헤더 구분선·별도 `함께 편집` UI 제거(공유 시 자동 공동 편집), 일기장 `읽기` 문구 통일 적용.
+  - `V12`·`MeetProximityRedisStore`·`PetMissionService`·`PetMissionController`를 구현해 브라우저 GPS 좌표를 DB에 저장하지 않고 Redis에 최대 90초 TTL로 임시 보관해 300m 이내 1분(`60초`) 이상 근접 확인 시에만 `check-in`과 근접 미션 완료를 허용하고, 공유 코스/일기/사진 실제 기록 기반 검증 미션 5종과 3D 클레이 마스코트 4종(`web/public/pets/*.jpg`), `/privacy`·`/terms` 약관 개편을 반영함.
+- **즉시 근접 인증·미션 자동 달성·플로팅 토스트 및 모바일 에지-투-에지 UX 전면 개편**:
+  - `MeetProximityRedisStore`·`PetMissionService`·`DiaryService`·`CourseService`·`V13`을 보완해 두 사람 근접(300m 이내) 확인 즉시 인증·미션이 달성되고, 공유 일기/코스 저장 시 미션이 자동 완료·경험치 즉시 적립되도록 개편했으며, `TogetherClientView`의 비로그인 병아리 카드 확대·`LEVEL` 좌측 아이콘 제거·하단 플로팅 토스트 알림·사용자 친화 문구를 적용함.
+  - `AppShell`·`ExploreClientView`·`CourseRouteMap`·`MyCoursesClientView`·`CourseBuilderClientView`·`CourseDetailClientView`·`DiariesClientView`·`TogetherClientView`에서 모바일 중첩 테두리·과도한 여백을 제거하고, 탐색 화면에 접이식 상세 필터(`반경·예산`)·가로 스크롤 카테고리·풀폭 지도(`-mx-3 sm:mx-0`)를 적용해 모바일 첫 화면에 바로 지도가 노출되도록 개선함.

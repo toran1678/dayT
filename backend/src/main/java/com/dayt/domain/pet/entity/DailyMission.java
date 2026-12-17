@@ -21,6 +21,9 @@ public class DailyMission {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	@Column(name = "mission_code", length = 50)
+	private String missionCode;
+
 	@Column(name = "title", length = 100, nullable = false)
 	private String title;
 
@@ -34,7 +37,8 @@ public class DailyMission {
 	private Boolean isActive;
 
 	@Builder
-	private DailyMission(String title, String description, Integer rewardExp, Boolean isActive) {
+	private DailyMission(String missionCode, String title, String description, Integer rewardExp, Boolean isActive) {
+		this.missionCode = missionCode;
 		this.title = title;
 		this.description = description;
 		this.rewardExp = rewardExp != null ? rewardExp : 15;

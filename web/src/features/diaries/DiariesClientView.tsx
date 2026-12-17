@@ -328,20 +328,20 @@ export function DiariesClientView() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Editorial Header + Dedicated Mode Tabs */}
-      <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      <header className="flex flex-col justify-between gap-3 lg:flex-row lg:items-end lg:gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-2 sm:flex">
             <span className="h-0.5 w-5 bg-primary" />
             <p className="text-xs font-bold tracking-widest text-primary uppercase">
               JOURNAL & MOMENTS
             </p>
           </div>
-          <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
+          <h1 className="text-xl font-black tracking-tight sm:mt-2 sm:text-3xl">
             데이트 일기장
           </h1>
-          <p className="mt-1 text-xs font-medium text-muted sm:text-sm">
+          <p className="mt-1 hidden text-xs font-medium text-muted sm:block sm:text-sm">
             혼자 간직하는 개인 기록과 연인과 함께 쓰는 공유 데이트 일기를 영역별로 나누어 기록합니다.
           </p>
         </div>
@@ -411,7 +411,7 @@ export function DiariesClientView() {
 
       {/* TAB 2: Dedicated Write Studio View */}
       {activeTab === "write" ? (
-        <section className="rounded-md border border-line bg-surface p-5 shadow-xs sm:p-7">
+        <section className="rounded-md border border-line bg-surface p-4 shadow-xs sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 pb-4">
             <div className="flex items-center gap-2.5">
               <button
@@ -640,9 +640,45 @@ export function DiariesClientView() {
         </section>
       ) : (
         /* TAB 1: Editorial Archive Grid Feed (Split into Personal vs Shared Areas) */
-        <div className="space-y-5">
-          {/* Personal vs Shared Area Selector */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-4 sm:space-y-5">
+          {/* Mobile Compact 2-Column Segmented Switcher */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-md bg-surface-subtle p-1 sm:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setAreaTab("PERSONAL");
+                setFilterMode("ALL");
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs font-extrabold transition-colors ${
+                areaTab === "PERSONAL"
+                  ? "bg-surface text-foreground shadow-2xs"
+                  : "text-muted"
+              }`}
+            >
+              <Lock className={`h-3.5 w-3.5 ${areaTab === "PERSONAL" ? "text-primary" : "text-muted"}`} />
+              <span>개인 일기</span>
+              <span className="text-[11px] font-black text-primary">{areaCounts.personal}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAreaTab("SHARED");
+                setFilterMode("ALL");
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-sm px-3 py-2 text-xs font-extrabold transition-colors ${
+                areaTab === "SHARED"
+                  ? "bg-surface text-foreground shadow-2xs"
+                  : "text-muted"
+              }`}
+            >
+              <HeartHandshake className={`h-3.5 w-3.5 ${areaTab === "SHARED" ? "text-primary" : "text-muted"}`} />
+              <span>공유 일기</span>
+              <span className="text-[11px] font-black text-primary">{areaCounts.shared}</span>
+            </button>
+          </div>
+
+          {/* Desktop/Tablet Personal vs Shared Area Cards */}
+          <div className="hidden grid-cols-2 gap-3 sm:grid">
             <button
               type="button"
               onClick={() => {

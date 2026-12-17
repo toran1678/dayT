@@ -37,6 +37,7 @@ import com.dayt.domain.course.entity.DateTimeSlot;
 import com.dayt.domain.course.repository.CourseRepository;
 import com.dayt.domain.diary.entity.DiaryVisibility;
 import com.dayt.domain.diary.repository.DiaryRepository;
+import com.dayt.domain.pet.service.PetMissionService;
 import com.dayt.domain.place.client.KakaoLocalClient;
 import com.dayt.domain.place.dto.PlaceDetailResponse;
 import com.dayt.domain.place.entity.FoodCategory;
@@ -65,6 +66,7 @@ public class CourseService {
 
 	private final CourseRepository courseRepository;
 	private final DiaryRepository diaryRepository;
+	private final PetMissionService petMissionService;
 	private final PlaceRepository placeRepository;
 	private final PlaceQueryRepository placeQueryRepository;
 	private final PlaceService placeService;
@@ -111,6 +113,9 @@ public class CourseService {
 				prepared.totalDurationMinutes());
 
 		Course saved = courseRepository.saveAndFlush(course);
+		if (saved.getCoupleId() != null) {
+			petMissionService.syncTodayMissionsForCouple(saved.getCoupleId());
+		}
 		return CourseDetailResponse.from(saved);
 	}
 
@@ -570,6 +575,9 @@ public class CourseService {
 				prepared.totalDurationMinutes());
 
 		Course saved = courseRepository.saveAndFlush(course);
+		if (saved.getCoupleId() != null) {
+			petMissionService.syncTodayMissionsForCouple(saved.getCoupleId());
+		}
 		return CourseDetailResponse.from(saved);
 	}
 

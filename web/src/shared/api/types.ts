@@ -44,6 +44,8 @@ export type LatLngPoint = Schemas["LatLngPoint"];
 
 export type CouplePetResponse = Schemas["CouplePetResponse"];
 export type DailyMissionItem = Schemas["DailyMissionItem"];
+export type MeetPingRequest = Schemas["MeetPingRequest"];
+export type MeetProximityStatus = Schemas["MeetProximityStatus"];
 export type DiaryVisibility = Schemas["DiaryVisibility"];
 export type DiaryUpsertRequest = Schemas["DiaryUpsertRequest"];
 export type DiaryDetail = Schemas["DiaryDetail"];
