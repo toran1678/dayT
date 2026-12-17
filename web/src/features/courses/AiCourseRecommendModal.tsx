@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Calendar,
@@ -117,6 +117,25 @@ export function AiCourseRecommendModal({
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSavingDirect, setIsSavingDirect] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const previewCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!preview) return;
+    const rafId = window.requestAnimationFrame(() => {
+      const container = scrollBodyRef.current;
+      const target = previewCardRef.current;
+      if (!container || !target) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const nextTop = Math.max(
+        0,
+        targetRect.top - containerRect.top + container.scrollTop - 16,
+      );
+      container.scrollTo({ top: nextTop, behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [preview]);
 
   const hasFoodTheme =
     selectedThemes.includes("맛집 투어") || selectedThemes.includes("어디든");
@@ -231,27 +250,44 @@ export function AiCourseRecommendModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ai-course-recommend-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-2.5 backdrop-blur-xs sm:p-4"
       {...backdropClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl sm:max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="border-b border-line px-6 py-4">
-          <div>
-            <h2 className="text-base font-black text-foreground">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2
+              id="ai-course-recommend-title"
+              className="text-base font-black text-foreground"
+            >
               맞춤 데이트 코스 설계
             </h2>
             <p className="mt-0.5 text-xs text-muted">
               지역, 예산, 테마에 맞춰 최적의 동선을 구성합니다.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="맞춤 데이트 코스 설계 닫기"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+          >
+            <X className="h-4.5 w-4.5" />
+          </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-6">
+        <div
+          ref={scrollBodyRef}
+          className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6"
+        >
           {/* 1. Region & Map Pin */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
@@ -531,7 +567,10 @@ export function AiCourseRecommendModal({
 
           {/* AI Preview Result Card */}
           {preview && (
-            <div className="space-y-4 rounded-md border border-line bg-surface-subtle/50 p-5">
+            <div
+              ref={previewCardRef}
+              className="space-y-4 rounded-md border border-line bg-surface-subtle/50 p-4 sm:p-5"
+            >
               <div>
                 <p className="text-[11px] font-bold text-muted">
                   추천 코스 결과

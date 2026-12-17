@@ -134,3 +134,12 @@ body {
   font-family: var(--font-sans);
   word-break: keep-all;
 }
+
+/* Prevent mobile browsers (notably iOS Safari) from auto-zooming on <16px input focus */
+@media (max-width: 1023px) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

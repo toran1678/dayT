@@ -887,7 +887,17 @@ export function CourseRouteMap({
       .slice(0, 2);
   }, [surrounding.stations, settledCenter.lat, settledCenter.lng]);
 
-  // Mouse wheel zoom inside tile canvas without scrolling page
+  const pinchStateRef = useRef<{
+    startDist: number;
+    scale: number;
+    lastMidX: number;
+    lastMidY: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const lastPinchEndAtRef = useRef<number>(0);
+
+  // Mouse wheel zoom & two-finger pinch zoom inside tile canvas without scrolling/zooming page
   const viewportRef = useRef(viewport);
   useEffect(() => {
     viewportRef.current = viewport;
@@ -908,9 +918,144 @@ export function CourseRouteMap({
       handleZoomDelta(delta);
     }
 
+    function applyPinchTransform(panX: number, panY: number, scale: number) {
+      if (panRafRef.current !== null) return;
+      panRafRef.current = window.requestAnimationFrame(() => {
+        panRafRef.current = null;
+        if (panLayerRef.current) {
+          panLayerRef.current.style.transformOrigin = "center center";
+          panLayerRef.current.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+        }
+      });
+    }
+
+    function onTouchStart(e: TouchEvent) {
+      if (e.touches.length < 2) return;
+      e.preventDefault();
+      hasUserInteractedMapRef.current = true;
+
+      // Cancel any ongoing single-finger drag cleanly and commit accumulated pan
+      if (dragStateRef.current) {
+        dragStateRef.current = null;
+        const { x: prevDx, y: prevDy } = dragTotalOffsetRef.current;
+        dragTotalOffsetRef.current = { x: 0, y: 0 };
+        if (prevDx !== 0 || prevDy !== 0) {
+          const settledVp = panViewportByPixels(viewportRef.current, prevDx, prevDy);
+          viewportRef.current = settledVp;
+          commitViewport(settledVp, false);
+        }
+      }
+      if (panRafRef.current !== null) {
+        window.cancelAnimationFrame(panRafRef.current);
+        panRafRef.current = null;
+      }
+      if (panLayerRef.current) {
+        panLayerRef.current.style.transform = "translate3d(0px, 0px, 0)";
+      }
+
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const dist = Math.max(
+        10,
+        Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+      );
+      const midX = (t0.clientX + t1.clientX) / 2;
+      const midY = (t0.clientY + t1.clientY) / 2;
+      pinchStateRef.current = {
+        startDist: dist,
+        scale: 1,
+        lastMidX: midX,
+        lastMidY: midY,
+        panX: 0,
+        panY: 0,
+      };
+      setIsDragging(true);
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      const st = pinchStateRef.current;
+      if (!st || e.touches.length < 2) return;
+      e.preventDefault();
+
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const dist = Math.max(
+        10,
+        Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+      );
+      const midX = (t0.clientX + t1.clientX) / 2;
+      const midY = (t0.clientY + t1.clientY) / 2;
+
+      st.scale = Math.min(2.4, Math.max(0.45, dist / st.startDist));
+      st.panX += midX - st.lastMidX;
+      st.panY += midY - st.lastMidY;
+      st.lastMidX = midX;
+      st.lastMidY = midY;
+
+      applyPinchTransform(st.panX, st.panY, st.scale);
+    }
+
+    function onTouchEnd(e: TouchEvent) {
+      const st = pinchStateRef.current;
+      if (!st || e.touches.length >= 2) return;
+
+      e.preventDefault();
+      pinchStateRef.current = null;
+      lastPinchEndAtRef.current = Date.now();
+      if (panRafRef.current !== null) {
+        window.cancelAnimationFrame(panRafRef.current);
+        panRafRef.current = null;
+      }
+      if (panLayerRef.current) {
+        panLayerRef.current.style.transform = "translate3d(0px, 0px, 0)";
+      }
+
+      const rawZoomDelta =
+        st.scale >= 1.24
+          ? Math.max(1, Math.round(Math.log2(st.scale)))
+          : st.scale <= 0.8
+            ? Math.min(-1, Math.round(Math.log2(st.scale)))
+            : 0;
+
+      const pannedVp =
+        st.panX !== 0 || st.panY !== 0
+          ? panViewportByPixels(viewportRef.current, st.panX, st.panY)
+          : viewportRef.current;
+
+      setIsDragging(false);
+      commitViewport(
+        {
+          centerLat: pannedVp.centerLat,
+          centerLng: pannedVp.centerLng,
+          zoom: clampZoom(pannedVp.zoom + rawZoomDelta),
+        },
+        true,
+      );
+    }
+
+    function preventSafariGesture(e: Event) {
+      e.preventDefault();
+    }
+
     node.addEventListener("wheel", onWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onWheel);
-  }, [mapMode, commitViewport]);
+    node.addEventListener("touchstart", onTouchStart, { passive: false });
+    node.addEventListener("touchmove", onTouchMove, { passive: false });
+    node.addEventListener("touchend", onTouchEnd, { passive: false });
+    node.addEventListener("touchcancel", onTouchEnd, { passive: false });
+    node.addEventListener("gesturestart", preventSafariGesture, { passive: false });
+    node.addEventListener("gesturechange", preventSafariGesture, { passive: false });
+    node.addEventListener("gestureend", preventSafariGesture, { passive: false });
+    return () => {
+      node.removeEventListener("wheel", onWheel);
+      node.removeEventListener("touchstart", onTouchStart);
+      node.removeEventListener("touchmove", onTouchMove);
+      node.removeEventListener("touchend", onTouchEnd);
+      node.removeEventListener("touchcancel", onTouchEnd);
+      node.removeEventListener("gesturestart", preventSafariGesture);
+      node.removeEventListener("gesturechange", preventSafariGesture);
+      node.removeEventListener("gestureend", preventSafariGesture);
+    };
+  }, [mapMode, commitViewport, handleZoomDelta]);
 
   // Pointer drag panning for tile mode
   const dragStateRef = useRef<{
@@ -924,6 +1069,8 @@ export function CourseRouteMap({
 
   function handlePointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (mapMode !== "tile") return;
+    if (!e.isPrimary || pinchStateRef.current) return;
+    if (Date.now() - lastPinchEndAtRef.current < 150) return;
     const targetEl = e.target as HTMLElement;
     if (targetEl.closest("button, a")) {
       return;
@@ -946,6 +1093,7 @@ export function CourseRouteMap({
   }
 
   function handlePointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    if (pinchStateRef.current) return;
     const st = dragStateRef.current;
     if (!st || st.pointerId !== e.pointerId) return;
 
@@ -2566,7 +2714,7 @@ export function CourseRouteMap({
   ]);
 
   const effectiveHeightClass = isExpanded
-    ? "h-[520px] lg:h-[620px]"
+    ? "h-[72dvh] min-h-[480px] lg:h-[620px]"
     : heightClassName;
 
   return (
@@ -2706,7 +2854,7 @@ export function CourseRouteMap({
       {/* 3. Interactive Map Canvas */}
       <div
         style={{ backgroundColor: activeTheme.canvasBg }}
-        className={`relative select-none overflow-hidden transition-[height,background-color] duration-200 min-h-[460px] ${effectiveHeightClass}`}
+        className={`relative select-none touch-none overflow-hidden transition-[height,background-color] duration-200 min-h-[380px] sm:min-h-[460px] ${effectiveHeightClass}`}
       >
         {mapMode === "google" ? (
           <div ref={mapContainerRef} className="h-full w-full" />
@@ -3091,9 +3239,9 @@ export function CourseRouteMap({
 
             {/* Empty State Banner */}
             {stops.length === 0 && !onSearchInArea && (
-              <div className="pointer-events-none absolute inset-x-6 top-12 z-20 flex items-center justify-center">
-                <div className="inline-flex items-center gap-2 rounded-sm border border-line bg-surface/95 px-4 py-2 text-xs font-extrabold text-foreground shadow-sm backdrop-blur-xs">
-                  <MapPin className="h-4 w-4 text-primary" />
+              <div className="pointer-events-none absolute left-3 right-12 top-11 z-20 flex items-center justify-center sm:inset-x-16 sm:top-12">
+                <div className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface/95 px-3 py-1.5 text-[11px] font-extrabold text-foreground shadow-sm backdrop-blur-xs sm:gap-2 sm:px-4 sm:py-2 sm:text-xs">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
                   <span>경유지를 추가하면 번호 마커와 도보 동선이 연결됩니다</span>
                 </div>
               </div>
@@ -3108,7 +3256,7 @@ export function CourseRouteMap({
 
         {/* 3.5 Re-Search Date Spots in Moved Map Area Button (Top-Center) */}
         {onSearchInArea && (hasMovedFromSearchOrigin || isSearchingArea) && (
-          <div className="pointer-events-none absolute inset-x-12 top-3 z-30 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-12 top-11 z-30 flex justify-center sm:inset-x-24 sm:top-3">
             <button
               type="button"
               disabled={isSearchingArea}
@@ -3138,7 +3286,7 @@ export function CourseRouteMap({
         )}
 
         {/* 4. Floating Zoom / Fit / Expand Controls (Top-Right) */}
-        <div className="absolute top-3 right-3 z-30 flex flex-col gap-2">
+        <div className="absolute top-2.5 right-2.5 z-30 flex flex-col gap-1.5 sm:top-3 sm:right-3 sm:gap-2">
           <div className="flex flex-col overflow-hidden rounded-sm border border-line bg-surface/95 shadow-md backdrop-blur-md">
             <button
               type="button"
@@ -3146,11 +3294,11 @@ export function CourseRouteMap({
               disabled={currentZoom >= MAX_MAP_ZOOM}
               title="지도 확대 (+)"
               aria-label="지도 확대"
-              className="flex h-9 w-9 items-center justify-center text-foreground transition-colors hover:bg-primary-soft hover:text-primary disabled:opacity-35"
+              className="flex h-8 w-8 items-center justify-center text-foreground transition-colors hover:bg-primary-soft hover:text-primary disabled:opacity-35 sm:h-9 sm:w-9"
             >
-              <Plus className="h-4.5 w-4.5" />
+              <Plus className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </button>
-            <div className="border-y border-line py-1 text-center font-mono text-[10px] font-extrabold text-muted">
+            <div className="border-y border-line py-0.5 text-center font-mono text-[10px] font-extrabold text-muted sm:py-1">
               Z{currentZoom}
             </div>
             <button
@@ -3159,9 +3307,9 @@ export function CourseRouteMap({
               disabled={currentZoom <= MIN_MAP_ZOOM}
               title="지도 축소 (-)"
               aria-label="지도 축소"
-              className="flex h-9 w-9 items-center justify-center text-foreground transition-colors hover:bg-primary-soft hover:text-primary disabled:opacity-35"
+              className="flex h-8 w-8 items-center justify-center text-foreground transition-colors hover:bg-primary-soft hover:text-primary disabled:opacity-35 sm:h-9 sm:w-9"
             >
-              <Minus className="h-4.5 w-4.5" />
+              <Minus className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </button>
           </div>
 
@@ -3170,12 +3318,12 @@ export function CourseRouteMap({
             onClick={() => void handleMoveToCurrentLocation()}
             title="내 현재 위치로 이동"
             aria-label="내 현재 위치로 이동"
-            className="flex h-9 w-9 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
+            className="flex h-8 w-8 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary sm:h-9 sm:w-9"
           >
             {isLocatingUser ? (
-              <Loader2 className="h-4.5 w-4.5 animate-spin text-primary" />
+              <Loader2 className="h-4 w-4 animate-spin text-primary sm:h-4.5 sm:w-4.5" />
             ) : (
-              <Crosshair className="h-4.5 w-4.5" />
+              <Crosshair className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             )}
           </button>
 
@@ -3184,9 +3332,9 @@ export function CourseRouteMap({
             onClick={handleResetFit}
             title="전체 스팟 한눈에 맞추기"
             aria-label="전체 스팟 한눈에 맞추기"
-            className="flex h-9 w-9 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
+            className="flex h-8 w-8 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary sm:h-9 sm:w-9"
           >
-            <LocateFixed className="h-4.5 w-4.5" />
+            <LocateFixed className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
           </button>
 
           <button
@@ -3194,18 +3342,18 @@ export function CourseRouteMap({
             onClick={() => setIsExpanded((v) => !v)}
             title={isExpanded ? "기본 크기로 줄이기" : "지도 크게 보기"}
             aria-label={isExpanded ? "기본 크기로 줄이기" : "지도 크게 보기"}
-            className="flex h-9 w-9 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary"
+            className="flex h-8 w-8 items-center justify-center rounded-sm border border-line bg-surface/95 text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-primary-soft hover:text-primary sm:h-9 sm:w-9"
           >
             {isExpanded ? (
-              <Minimize2 className="h-4.5 w-4.5" />
+              <Minimize2 className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             ) : (
-              <Maximize2 className="h-4.5 w-4.5" />
+              <Maximize2 className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             )}
           </button>
         </div>
 
         {/* 5. Real Metric Scale Bar (Top-Left) */}
-        <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2 rounded-sm border border-line/80 bg-surface/90 px-3 py-1 text-xs font-extrabold text-foreground shadow-xs backdrop-blur-xs">
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 rounded-sm border border-line/80 bg-surface/90 px-2 py-0.5 text-[10px] font-extrabold text-foreground shadow-xs backdrop-blur-xs sm:top-3 sm:left-3 sm:gap-2 sm:px-3 sm:py-1 sm:text-xs">
           <span>{scaleBar.label}</span>
           <span
             style={{ width: `${scaleBar.widthPx}px` }}
@@ -3216,7 +3364,7 @@ export function CourseRouteMap({
         {/* 6. Selected Subway Station / Landmark / Parking / Festival Context Info Card */}
         {selectedContext && (
           <div
-            className={`absolute inset-x-3 sm:inset-x-4 z-30 flex items-center justify-between gap-3 rounded-sm border border-line bg-surface/95 px-3.5 py-2.5 text-foreground shadow-lg backdrop-blur-md ${footerNode ? "bottom-18" : "bottom-3 sm:bottom-4"
+            className={`absolute inset-x-2.5 sm:inset-x-4 z-30 flex items-center justify-between gap-2.5 rounded-sm border border-line bg-surface/95 px-3 py-2 text-foreground shadow-lg backdrop-blur-md sm:gap-3 sm:px-3.5 sm:py-2.5 ${footerNode ? "bottom-24 sm:bottom-18" : "bottom-2.5 sm:bottom-4"
               }`}
           >
             {selectedContext.type === "STATION" ? (
@@ -3405,7 +3553,7 @@ export function CourseRouteMap({
 
         {/* 7. Selected Spot Floating Info Card */}
         {activeStop && !footerNode && !selectedContext && (
-          <div className="absolute inset-x-4 bottom-4 z-30 flex items-center justify-between gap-3 rounded-sm border border-white/70 bg-surface/95 px-4 py-3 shadow-sm backdrop-blur-md">
+          <div className="absolute inset-x-2.5 bottom-2.5 z-30 flex items-center justify-between gap-2.5 rounded-sm border border-white/70 bg-surface/95 px-3 py-2.5 shadow-sm backdrop-blur-md sm:inset-x-4 sm:bottom-4 sm:gap-3 sm:px-4 sm:py-3">
             <div className="min-w-0">
               <p className="text-[11px] font-extrabold text-primary">
                 #{activeStop.order} {activeStop.categoryLabel}
@@ -3447,7 +3595,7 @@ export function CourseRouteMap({
 
         {/* 8. Custom Footer Overlay */}
         {footerNode && (
-          <div className="absolute inset-x-4 bottom-3 z-30 rounded-sm border border-white/60 bg-surface/94 p-3 shadow-sm backdrop-blur-md">
+          <div className="absolute inset-x-2.5 bottom-2.5 z-30 rounded-sm border border-white/60 bg-surface/94 p-2.5 shadow-sm backdrop-blur-md sm:inset-x-4 sm:bottom-3 sm:p-3">
             {footerNode}
           </div>
         )}

@@ -528,11 +528,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main Content Container (Full 7xl Width for Rich Split Map Views) */}
-      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-8 lg:py-8">
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pt-5 pb-6 sm:px-6 lg:px-8 lg:py-8">
         {children}
       </main>
 
-      <footer className="border-t border-line/60 bg-background/80 px-4 pt-4 pb-24 text-[11px] text-muted sm:px-6 lg:px-8 lg:py-4">
+      <footer className="border-t border-line/60 bg-background/80 px-4 pt-4 pb-[calc(6.75rem+env(safe-area-inset-bottom))] text-[11px] text-muted sm:px-6 lg:px-8 lg:py-4">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <span>© 2026 DayT</span>
           <div className="flex items-center gap-4">

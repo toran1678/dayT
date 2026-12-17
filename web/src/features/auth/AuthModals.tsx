@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { Check, Loader2, LogOut } from "lucide-react";
+import { Check, Loader2, LogOut, X } from "lucide-react";
 import { ApiError } from "@/shared/api/client";
 import type { OAuthProvider } from "@/shared/api/types";
 import { useBackdropClose } from "@/shared/ui/useBackdropClose";
@@ -188,18 +188,28 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="dayt-login-title"
       {...backdropClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto modal-scroll-hidden rounded-lg border border-line bg-surface p-6 shadow-2xl sm:p-7"
+        className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto modal-scroll-hidden rounded-lg border border-line bg-surface p-5 shadow-2xl sm:p-7"
       >
-        <h2
-          id="dayt-login-title"
-          className="text-2xl font-black tracking-tight text-foreground"
-        >
-          Day<span className="text-primary">T</span> 시작하기
-        </h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2
+            id="dayt-login-title"
+            className="text-2xl font-black tracking-tight text-foreground"
+          >
+            Day<span className="text-primary">T</span> 시작하기
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="로그인 창 닫기"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+          >
+            <X className="h-4.5 w-4.5" />
+          </button>
+        </div>
         <p className="mt-1.5 text-xs leading-relaxed text-muted">
           로그인하면 나만의 데이트 코스를 보관하고 연인과 커플 스페이스·일기장을 함께 사용할 수 있습니다.
         </p>
@@ -214,7 +224,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
             [
               { id: "login", label: "간편 로그인" },
               { id: "signup", label: "회원가입" },
-              { id: "guest", label: "닉네임 시작" },
+              { id: "guest", label: "게스트" },
             ] as const
           ).map((tab) => {
             const active = authMode === tab.id;
@@ -321,7 +331,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
 
           {authMode === "guest" && (
             <p className="rounded-sm bg-surface-subtle px-3 py-2 text-[11px] leading-relaxed text-muted">
-              닉네임만 입력하면 가입 없이 바로 이용합니다. 현재 브라우저 세션에 저장되며, 다른 기기에서 계정을 이어서 쓰려면{" "}
+              닉네임만 입력하면 가입 없이 게스트로 바로 이용합니다. 현재 브라우저 세션에 저장되며, 다른 기기에서 계정을 이어서 쓰려면{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -349,7 +359,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
                 ? "로그인"
                 : authMode === "signup"
                   ? "가입하고 바로 시작"
-                  : "닉네임으로 바로 시작"}
+                  : "게스트로 바로 시작"}
             </span>
           </button>
         </form>
@@ -507,28 +517,38 @@ function ProfileDialog({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="dayt-profile-title"
       {...backdropClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md rounded-lg border border-line bg-surface p-6 shadow-2xl sm:p-7"
+        className="relative w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-2xl sm:p-7"
       >
-        <div>
-          <div className="flex items-center gap-2">
-            <h2
-              id="dayt-profile-title"
-              className="text-lg font-black text-foreground"
-            >
-              내 프로필 설정
-            </h2>
-            <span className="rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[10px] font-extrabold text-muted">
-              {PROVIDER_LABELS[user.oauthProvider] ?? user.oauthProvider}
-            </span>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2
+                id="dayt-profile-title"
+                className="text-lg font-black text-foreground"
+              >
+                내 프로필 설정
+              </h2>
+              <span className="rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[10px] font-extrabold text-muted">
+                {PROVIDER_LABELS[user.oauthProvider] ?? user.oauthProvider}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {user.email ?? "이메일 미등록"} ·{" "}
+              {user.coupleId ? `커플 #${user.coupleId} 연결됨` : "솔로 모드"}
+            </p>
           </div>
-          <p className="mt-1 text-xs text-muted">
-            {user.email ?? "이메일 미등록"} ·{" "}
-            {user.coupleId ? `커플 #${user.coupleId} 연결됨` : "솔로 모드"}
-          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="프로필 설정 닫기"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+          >
+            <X className="h-4.5 w-4.5" />
+          </button>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">

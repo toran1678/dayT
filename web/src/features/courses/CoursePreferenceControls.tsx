@@ -90,7 +90,7 @@ export function RegionAutocompleteInput({
             }
           }}
           placeholder={placeholder}
-          className="w-full bg-transparent text-xs font-extrabold text-foreground outline-none placeholder:font-medium placeholder:text-muted/60 sm:text-sm"
+          className="min-w-0 w-full bg-transparent text-base font-extrabold text-foreground outline-none placeholder:text-xs placeholder:font-medium placeholder:text-muted/60 lg:text-sm"
         />
         {value && (
           <button
@@ -266,7 +266,7 @@ export function BudgetDirectInput({
             placeholder={
               isUnlimited ? "예산 무관 선택됨 (금액 입력 시 자동 해제)" : "1인 하루 예상 금액 입력"
             }
-            className="w-full bg-transparent text-sm font-extrabold text-foreground outline-none placeholder:text-xs placeholder:font-medium placeholder:text-muted/70"
+            className="min-w-0 w-full bg-transparent text-base font-extrabold text-foreground outline-none placeholder:text-xs placeholder:font-medium placeholder:text-muted/70 lg:text-sm"
           />
           <span className="shrink-0 text-xs font-bold text-muted">원</span>
           {!isUnlimited && (

@@ -6,8 +6,17 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **코스 제목/설명 한 줄 제한·`커플 공유` 버튼 제거 및 `함께 편집` 기반 연인 코스 보관함 연동 구현 완료**
+- **현재 단계**: **모바일 지도 핀치 줌·UI 최적화, 푸터 가시성, 입력창 자동 확대 방지 및 모달 UX 개선 완료**
 - **현재 상태**: 
+  - **모바일 지도 핀치 줌 & 레이아웃 정돈 (`CourseRouteMap.tsx`, `LocationPinPickerModal.tsx`, `ExploreClientView.tsx`)**:
+    - 타일 지도 및 위치 핀 선택 모달에 `touch-none` + 비수동 `touchstart`/`touchmove`/`touchend` 및 Safari `gesture*` 차단을 적용해 두 손가락 확대·축소 시 페이지 전체가 확대되지 않고 지도만 부드럽게 줌되도록 구현.
+    - 모바일 폭(`360~412px`)에서 스케일 바·`이 지역에서 다시 탐색` 버튼·우측 줌 컨트롤·하단 플로팅 카드 간 겹침을 해소하고 지도 기본/확장 높이를 반응형(`h-[420px] sm:h-[520px]`, 확장 `h-[72dvh]`)으로 조정.
+  - **모바일 푸터 가시성 & 입력창 자동 확대 방지 (`AppShell.tsx`, `globals.css`, `CoursePreferenceControls.tsx`, `CourseBuilderClientView.tsx`)**:
+    - 고정 하단 독(`76px + env(safe-area-inset-bottom)`) 위로 푸터가 가려지지 않도록 `footer` 하단 여백을 `pb-[calc(6.75rem+env(safe-area-inset-bottom))]`로 보강.
+    - `globals.css`에 `@media (max-width: 1023px)` 입력 요소(`input`/`textarea`/`select`) `font-size: 16px !important` 규칙을 추가해 모바일 포커스 자동 확대·미복원 현상 방지.
+  - **모달 UX 및 게스트 로그인 문구 정리 (`AiCourseRecommendModal.tsx`, `AuthModals.tsx`)**:
+    - `AiCourseRecommendModal` 추천 결과 생성/재추천 완료 시 모달 내부 스크롤이 추천 결과 카드로 자동 이동하도록 개선하고, AI 추천·핀 선택·로그인/프로필 모달 헤더에 우측 닫기(`X`) 버튼 추가.
+    - 로그인 모달 게스트 탭 및 CTA 문구를 `닉네임 시작` / `닉네임으로 바로 시작`에서 `게스트` / `게스트로 바로 시작`으로 변경.
   - **외부 접속 성능 최적화 (`slippy-tile-math.ts`, `api/map/tiles/[z]/[x]/[y]/route.ts`, `ExploreClientView.tsx`, `SecurityConfig.java`, `application.yml`)**:
     - 지도 타일 오프스크린 버퍼를 상하좌우 `±2`타일에서 `±1`타일(256px)로 축소해 초기·패닝 타일 프록시 요청 수를 약 절반(~56건→~30건)으로 절감하고, `/api/map/tiles` Route Handler에 `globalThis` 기반 LRU 메모리 캐시(최대 600타일, TTL 1시간), 동시 요청 중복 제거(in-flight dedup), `4.5s` 타임아웃, `s-maxage=604800` CDN 캐시 헤더를 적용.
     - `ExploreClientView.tsx`의 `fetchPagedPlaces` 다중 페이지(2~3페이지) 조회를 순차 `for` 루프에서 `Promise.all` 병렬 요청으로 전환해 페이지당 추가 왕복 지연 제거.
@@ -88,6 +97,17 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-12-17 (모바일 지도 핀치 줌·레이아웃, 푸터 여백, 입력창 확대 방지 및 모달 UX 개선)
+- **모바일 지도 인터랙션 및 UI (`CourseRouteMap.tsx`, `LocationPinPickerModal.tsx`, `ExploreClientView.tsx`)**:
+  - 타일 지도·핀 선택 모달에 비수동 멀티터치 핀치 줌(`requestAnimationFrame` 실시간 스케일 변환 + `touchend` 정수 줌 정착) 및 Safari `gesture*` 차단 적용으로 사이트 전체 확대·축소 방지.
+  - 모바일 뷰포트에서 스케일 바, `이 지역에서 다시 탐색`, 우측 줌 버튼, 하단 카드 겹침 해소 및 지도 높이 반응형 조정.
+- **푸터 가시성 & 입력창 확대 방지 (`AppShell.tsx`, `globals.css`, `CoursePreferenceControls.tsx`, `CourseBuilderClientView.tsx`)**:
+  - `AppShell` `footer` 하단 여백에 `env(safe-area-inset-bottom)` 기반 `pb-[calc(6.75rem+env(safe-area-inset-bottom))]` 적용으로 스크롤 정지 시 하단 고정 독 위로 푸터가 온전히 노출되도록 개선.
+  - `@media (max-width: 1023px)` 구간 입력 컨트롤 `font-size: 16px` 보장으로 모바일 입력 시 자동 확대 방지.
+- **모달 닫기·스크롤·게스트 문구 (`AiCourseRecommendModal.tsx`, `AuthModals.tsx`)**:
+  - AI 맞춤 코스 추천 완료 시 추천 결과 카드로 부드럽게 자동 스크롤되도록 처리하고, 맞춤 코스 설계·핀 선택·로그인/프로필 모달 헤더에 `X` 닫기 버튼 추가.
+  - 로그인 모달의 `닉네임 시작` / `닉네임으로 바로 시작` 문구를 `게스트` / `게스트로 바로 시작`으로 변경 (`tsc --noEmit` 및 수정 파일 ESLint 0 errors).
 
 ### 2026-11-29 (간편 회원가입·로그인(Plan A) · 닉네임 게스트(Plan B) · 개인정보처리방침·이용약관 구현)
 - **명세·DB·백엔드 인증 확장 (`docs/api-spec.yaml`, `docs/erd.md`, `V10__add_local_and_guest_auth_support.sql`, `AuthService`, `AuthController`, `SecurityConfig`)**:

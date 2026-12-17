@@ -958,7 +958,7 @@ export function ExploreClientView() {
                       }
                     }}
                     placeholder="지역 또는 지하철역 검색"
-                    className="w-full bg-transparent text-xs font-extrabold text-foreground outline-none placeholder:font-medium placeholder:text-muted/60"
+                    className="min-w-0 w-full bg-transparent text-base font-extrabold text-foreground outline-none placeholder:text-xs placeholder:font-medium placeholder:text-muted/60 lg:text-xs"
                   />
                   <button
                     type="submit"
@@ -1353,7 +1353,7 @@ export function ExploreClientView() {
             onSearchInArea={handleSearchInMapArea}
             isSearchingArea={isLoadingPlaces}
             onVisibleFestivalsChange={handleVisibleFestivalsChange}
-            heightClassName="h-[520px] lg:h-[600px] min-h-[460px]"
+            heightClassName="h-[420px] sm:h-[520px] lg:h-[600px] min-h-[380px] sm:min-h-[460px]"
             headerTitle={
               isShowingDraftRoute
                 ? `내가 담은 코스 동선 (${draftPlaces.length}곳)`

@@ -1353,7 +1353,7 @@ export function CourseBuilderClientView({
                                       ),
                                     })
                                   }
-                                  className="w-20 bg-transparent text-right text-xs font-extrabold text-foreground outline-none"
+                                  className="w-24 bg-transparent text-right text-xs font-extrabold text-foreground outline-none sm:w-20"
                                 />
                                 <span className="text-xs font-bold text-muted">
                                   원

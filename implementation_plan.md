@@ -31,16 +31,16 @@
 
 > _새로운 기능이나 단계(Phase) 구현에 착수할 때 에이전트가 아래 섹션을 현재 작업의 세부 설계(대상 파일, 구현 순서, 검증 방법)로 갱신합니다._
 
-- **현재 목표**: **개인 설정 '데이트 기본 취향' 실제 저장·연동 및 AI 맞춤 코스 설계 UI·예산 직접 입력 개선**
+- **현재 목표**: **모바일 지도 핀치 줌·레이아웃, 푸터 가시성, 입력창 자동 확대 방지 및 모달 UX 일괄 개선**
 - **세부 구현 내역**:
-  1. **공통 취향 저장소 및 옵션 상수 분리 (`web/src/features/courses/date-preferences.ts`)**:
-     - `UserDatePreferences` 스키마(`regionKeyword`, `regionCoords`, `radiusKm`, `themes`, `foodCategories`, `budgetPerPerson`, `timeSlot`) 정의 및 `localStorage`(`dayt_date_preferences_v1`) 기반 `loadDatePreferences` / `saveDatePreferences` / `useSyncExternalStore` 구독 구현
-     - `THEMES`, `THEME_ICONS`, `FOODS`, `TIME_SLOTS` 상수를 단일 소스화하고 기본 식사 메뉴를 `[]`(미선택)로 변경
-  2. **공통 입력 컨트롤 추출 (`web/src/features/courses/CoursePreferenceControls.tsx`)**:
-     - `RegionAutocompleteInput`(전국 지역·지하철역 자동완성), `RadiusRangeControl`(탐색 반경 슬라이더·프리셋), `BudgetDirectInput`(1인 하루 예산 직접 입력 + `예산 무관` 토글) 구현
-  3. **개인 설정 '데이트 기본 취향' 구현 (`web/src/features/settings/SettingsClientView.tsx`)**:
-     - 기존 미리보기 배지/더미 상태/비 오는 날 토글/한정 상권 버튼을 제거하고, 지역·역명 자동완성, 반경, 데이트 테마, 선호 식사 메뉴, 예산 직접 입력, 코스 시간대 저장 기능 연동
-  4. **AI 맞춤 코스 모달 연동 및 버그 수정 (`web/src/features/courses/AiCourseRecommendModal.tsx`)**:
-     - 모달 마운트 시 저장된 기본 취향 자동 로드 (`음식점`/`어디든` 테마 강제 활성화 없이 선호 식사 메뉴만 보관 후 테마 선택 시 반영)
-     - 기본 식사 메뉴 `일식` 자동 선택 버그 제거 및 예산 슬라이더를 직접 입력(`BudgetDirectInput`)으로 교체
-  5. **검증**: `web` `npx tsc --noEmit` 및 수정 파일 ESLint 통과, `progress.md` 갱신
+  1. **모바일 지도 핀치 줌 & UI 정돈 (`web/src/features/map/CourseRouteMap.tsx`, `web/src/features/courses/LocationPinPickerModal.tsx`, `web/src/features/places/ExploreClientView.tsx`)**:
+     - `touch-none` + 비수동 `touchstart`/`touchmove`/`touchend` 및 Safari `gesture*` 차단을 적용해 두 손가락 핀치 시 전체 페이지가 확대되지 않고 지도만 부드럽게 줌 인/아웃되도록 구현
+     - 모바일 폭에서 스케일 바, `이 지역에서 다시 탐색` 버튼, 우측 줌 컨트롤, 하단 플로팅 카드가 겹치지 않도록 배치 및 여백 조정
+  2. **모바일 푸터 가시성 & 입력창 자동 확대 방지 (`web/src/components/layout/AppShell.tsx`, `web/src/app/globals.css`)**:
+     - 고정 하단 독(`76px + env(safe-area-inset-bottom)`) 위로 푸터가 가려지지 않도록 `footer` 하단 안전 여백 보강
+     - `max-width: 1023px` 이하 텍스트/숫자/날짜/select 입력 요소에 `font-size: 16px`을 보장해 iOS Safari 포커스 자동 확대 방지
+  3. **모달 UX 개선 (`web/src/features/courses/AiCourseRecommendModal.tsx`, `web/src/features/auth/AuthModals.tsx`)**:
+     - AI 코스 추천 생성 완료 시 모달 스크롤을 추천 결과 카드 위치로 자동 이동
+     - 맞춤 코스 설계·핀 선택·로그인/프로필 모달 헤더에 우측 상단 닫기(`X`) 버튼 추가 및 모바일 패딩 조정
+     - 로그인 모달 게스트 탭/CTA 텍스트(`닉네임 시작` → `게스트` / `게스트로 바로 시작`) 변경
+  4. **검증**: `web` `npm run typecheck`, `npm run lint`, `npm run build` 통과 확인 및 `progress.md` 갱신

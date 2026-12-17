@@ -56,18 +56,21 @@ export function LocationPinPickerModal({
     lng: initialCenterLng,
   });
 
-  const [isLocatingUser, setIsLocatingUser] = useState(false);
+  const [isLocatingUser, setIsLocatingUser] = useState(
+    () => initialLat == null || initialLng == null,
+  );
   const hasUserInteractedRef = useRef(false);
 
   const [isDragging, setIsDragging] = useState(false);
   const [hasMovedFar, setHasMovedFar] = useState(false);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const lastPinchEndAtRef = useRef<number>(0);
 
   // Center map & pin on user's current geolocation when opened without a pre-selected pin
   useEffect(() => {
     if (initialLat != null && initialLng != null) return;
     let active = true;
-    setIsLocatingUser(true);
     void requestUserLocation().then((coords) => {
       if (!active) return;
       setIsLocatingUser(false);
@@ -102,7 +105,7 @@ export function LocationPinPickerModal({
     return () => ro.disconnect();
   }, []);
 
-  // Mouse wheel zoom inside map container
+  // Mouse wheel & two-finger pinch zoom inside map container without zooming page
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -121,12 +124,75 @@ export function LocationPinPickerModal({
       }));
     };
 
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length < 2) return;
+      e.preventDefault();
+      hasUserInteractedRef.current = true;
+      setIsDragging(false);
+      setHasMovedFar(true);
+      dragStartRef.current = null;
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      pinchStartDistRef.current = Math.max(
+        10,
+        Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+      );
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length < 2 || pinchStartDistRef.current === null) return;
+      e.preventDefault();
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const dist = Math.max(
+        10,
+        Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+      );
+      const ratio = dist / pinchStartDistRef.current;
+      if (ratio >= 1.28) {
+        pinchStartDistRef.current = dist;
+        setViewport((prev) => ({ ...prev, zoom: clampZoom(prev.zoom + 1) }));
+      } else if (ratio <= 0.78) {
+        pinchStartDistRef.current = dist;
+        setViewport((prev) => ({ ...prev, zoom: clampZoom(prev.zoom - 1) }));
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (pinchStartDistRef.current !== null && e.touches.length < 2) {
+        e.preventDefault();
+        pinchStartDistRef.current = null;
+        lastPinchEndAtRef.current = Date.now();
+      }
+    };
+
+    const preventSafariGesture = (e: Event) => {
+      e.preventDefault();
+    };
+
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    el.addEventListener("touchstart", onTouchStart, { passive: false });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd, { passive: false });
+    el.addEventListener("touchcancel", onTouchEnd, { passive: false });
+    el.addEventListener("gesturestart", preventSafariGesture, { passive: false });
+    el.addEventListener("gesturechange", preventSafariGesture, { passive: false });
+    el.addEventListener("gestureend", preventSafariGesture, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
+      el.removeEventListener("gesturestart", preventSafariGesture);
+      el.removeEventListener("gesturechange", preventSafariGesture);
+      el.removeEventListener("gestureend", preventSafariGesture);
+    };
   }, []);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !e.isPrimary || pinchStartDistRef.current !== null) return;
+    if (Date.now() - lastPinchEndAtRef.current < 150) return;
     hasUserInteractedRef.current = true;
     dragStartRef.current = { x: e.clientX, y: e.clientY };
     setIsDragging(true);
@@ -135,6 +201,7 @@ export function LocationPinPickerModal({
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (pinchStartDistRef.current !== null) return;
     if (!isDragging || !dragStartRef.current) return;
     const dx = e.clientX - dragStartRef.current.x;
     const dy = e.clientY - dragStartRef.current.y;
@@ -230,12 +297,12 @@ export function LocationPinPickerModal({
       {...backdropClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-xl lg:max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-xl lg:max-w-2xl flex-col overflow-hidden rounded-md border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="border-b border-line px-6 py-4">
-          <div>
+        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
             <h3 className="text-base font-black text-foreground">
               지도에서 중심 위치 선택
             </h3>
@@ -243,6 +310,14 @@ export function LocationPinPickerModal({
               원하는 지점을 클릭하면 해당 위치와 반경({radiusKm}km) 기준으로 코스가 설계됩니다.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="중심 위치 선택 닫기"
+            className="shrink-0 rounded-xs p-1.5 text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
         {/* Map Canvas */}
@@ -251,7 +326,8 @@ export function LocationPinPickerModal({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          className="relative h-[380px] w-full cursor-crosshair select-none overflow-hidden bg-[#e8e4de]"
+          onPointerCancel={handlePointerUp}
+          className="relative h-[340px] sm:h-[380px] w-full touch-none cursor-crosshair select-none overflow-hidden bg-[#e8e4de]"
         >
           {/* Tiles */}
           <div className="pointer-events-none absolute inset-0">
