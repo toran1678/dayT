@@ -6,9 +6,20 @@
 ---
 
 ## 1. 현재 포커스 (Current Focus)
-- **현재 단계**: **모바일 지도 핀치 줌·UI 최적화, 푸터 가시성, 입력창 자동 확대 방지 및 모달 UX 개선 완료**
+- **현재 단계**: **코스 보관함 개인/공유 영역 분리, 코스 공개 범위 선택, 공유 일기-코스 자동 공유 연동 및 일기장·커플 UX 개편 완료**
 - **현재 상태**: 
-  - **모바일 지도 핀치 줌 & 레이아웃 정돈 (`CourseRouteMap.tsx`, `LocationPinPickerModal.tsx`, `ExploreClientView.tsx`)**:
+  - **코스 보관함 개인/공유 분리 & 공유 일기-코스 자동 공유 (`docs/api-spec.yaml`, `CourseListItem`, `CourseService`, `DiaryService`, `DiaryRepository`, `MyCoursesClientView`, `CourseBuilderClientView`, `CourseDetailClientView`)**:
+    - `CourseListItem` 스키마·DTO에 `creatorId`, `coupleId`, `isCollabOpen`을 추가하고 `api.d.ts`를 재생성.
+    - `SHARED` 일기에 코스를 연결(`createDiary`/`updateDiary`)하면 활성 커플의 공유 코스로 자동 전환(`linkCoupleIfAbsent`)하고, 기존 `SHARED` 일기 연결 코스도 `CourseService.canViewCourse`에서 파트너 조회를 허용해 403 권한 오류를 해소.
+    - `CourseService.updateCollaboration(false)`가 `coupleId`를 해제하지 않고 실시간 공동 편집 상태만 종료하도록 분리했으며, `applyCourseUpdate`에서 `shareWithCouple` 전환(공유 → 개인 전환은 원작성자만 허용)을 처리.
+    - `MyCoursesClientView`를 `혼자 쓰는 개인 코스` / `함께 쓰는 공유 코스` 영역으로 분리하고, `CourseBuilderClientView`에 `개인 코스` / `공유 코스` 선택 컨트롤을 추가.
+    - 네비게이션바 일기장 클릭 시 `dayt:diaries-reset` 이벤트를 발행해 수정 중 화면에서도 일기장 메인(`추억 아카이브`)으로 이동하도록 보완.
+  - **커플 연결·해제·30일 유예 & 일기장 개인/공유 분리 (`V11`, `CoupleService`, `CouplePurgeScheduler`, `DiaryService`, `TogetherClientView`, `SettingsClientView`, `DiariesClientView`)**:
+    - `couples`에 `member_a_id`, `member_b_id`, `disconnected_at`, `purge_scheduled_at`을 추가하고 `GET /api/v1/couples/me`, `POST /api/v1/couples/disconnect` 및 매일 `00:15 KST` 만료 공유 일기 자동 삭제 스케줄러(`CouplePurgeScheduler`) 구현.
+    - 연결 해제 후 30일 이내 같은 두 계정이 다시 연결하면 기존 `Couple`·`CouplePet`·`SHARED` 일기를 그대로 복구.
+    - `diaries`에 `visibility`(`PERSONAL` | `SHARED`)를 추가해 혼자 기록하는 개인 일기와 커플 공유 일기를 백엔드·UI 양쪽에서 분리하고, `TogetherClientView` 연결 완료 UI 개편 및 `SettingsClientView` 연결 해제 UI 추가.
+    - `CourseBuilderClientView.tsx`의 `COURSE_TITLE_MAX_LENGTH`를 `36` → `65`, `COURSE_DESCRIPTION_MAX_LENGTH`를 `55` → `80`으로 확장.
+  - **모바일 지도 핀치 줌·레이아웃 정돈 (`CourseRouteMap.tsx`, `LocationPinPickerModal.tsx`, `ExploreClientView.tsx`)**:
     - 타일 지도 및 위치 핀 선택 모달에 `touch-none` + 비수동 `touchstart`/`touchmove`/`touchend` 및 Safari `gesture*` 차단을 적용해 두 손가락 확대·축소 시 페이지 전체가 확대되지 않고 지도만 부드럽게 줌되도록 구현.
     - 모바일 폭(`360~412px`)에서 스케일 바·`이 지역에서 다시 탐색` 버튼·우측 줌 컨트롤·하단 플로팅 카드 간 겹침을 해소하고 지도 기본/확장 높이를 반응형(`h-[420px] sm:h-[520px]`, 확장 `h-[72dvh]`)으로 조정.
   - **모바일 푸터 가시성 & 입력창 자동 확대 방지 (`AppShell.tsx`, `globals.css`, `CoursePreferenceControls.tsx`, `CourseBuilderClientView.tsx`)**:
@@ -97,6 +108,15 @@
 ---
 
 ## 3. 작업 완료 로그 (Changelog)
+
+### 2026-12-17 (커플 연결 UI 개선 · 환경설정 연결 해제(30일 유예) · 일기장 개인/공유 분리 · 코스 제목 길이 확장)
+- **DB·API·백엔드 (`V11`, `docs/erd.md`, `docs/api-spec.yaml`, `CoupleService`, `CouplePurgeScheduler`, `DiaryService`)**:
+  - `couples`에 멤버 추적·해제·30일 유예 컬럼(`member_a_id`, `member_b_id`, `disconnected_at`, `purge_scheduled_at`) 및 `diaries`에 `visibility`(`PERSONAL` | `SHARED`) 추가.
+  - `GET /api/v1/couples/me`, `POST /api/v1/couples/disconnect`, `GET /api/v1/diaries?scope=` 구현 및 30일 경과 공유 일기 자동 삭제·30일 내 재연결 시 복구 로직 구현(`CouplePetDiaryIntegrationTest` 포함 관련 테스트 통과).
+- **웹 UI (`TogetherClientView`, `SettingsClientView`, `DiariesClientView`, `DiaryDetailClientView`, `CourseBuilderClientView`)**:
+  - `우리 둘의 스페이스`: 상단 초록 배너 제거, 연결 완료 카드에서 초대 코드 UI를 숨기고 파트너 프로필·D-day·환경설정 바로가기로 개편.
+  - `개인 설정`: `커플 · 공개 범위` 섹션에 파트너 정보 확인 및 확인 절차가 포함된 `커플 연결 해제` 기능 구현.
+  - `일기장`: `혼자 기록하는 개인 일기`와 `함께 기록하는 공유 일기` 영역 분리 및 작성·수정 시 공개 영역 선택 지원, `코스 메이커` 제목 최대 글자 수 `36 → 65` 확장(`tsc --noEmit` · 수정 파일 ESLint 0 errors).
 
 ### 2026-12-17 (모바일 지도 핀치 줌·레이아웃, 푸터 여백, 입력창 확대 방지 및 모달 UX 개선)
 - **모바일 지도 인터랙션 및 UI (`CourseRouteMap.tsx`, `LocationPinPickerModal.tsx`, `ExploreClientView.tsx`)**:
@@ -557,3 +577,6 @@
 - **코스 제목/설명 길이 제한·줄바꿈 방지 및 `함께 편집` 연인 보관함 연동 정리**:
   - `CourseBuilderClientView`에서 코스 제목(`maxLength=36`)·설명(`maxLength=55`) 입력 우측 실시간 글자수 카운터(`0/36`, `0/55`)를 추가하고 `커플 공유 ON / 나만 보기` 버튼 제거 및 `함께 편집 중` 상태를 취소 버튼 좌측(테두리 없음)으로 이동했으며, `CourseDetailClientView` 헤더에 `overflow-hidden`·`w-full min-w-0`·`[overflow-wrap:anywhere]`(`sm:truncate`)를 적용해 모바일 가로 이탈과 데스크톱 줄바꿈을 모두 방지함.
   - `Course.java`·`CourseService.java`에서 `함께 편집`을 켜면 `coupleId`가 연결되어 연인의 `코스 보관함`에 즉시 노출·공동 수정 시 원본이 함께 저장되고, `함께 편집`을 끄면 `unlinkCouple()`로 `coupleId`를 해제해 연인의 코스 보관함에서 즉시 사라지도록 수정.
+- **커플 UI·연결 해제 30일 유예·일기장 개인/공유 분리 및 코스 보관함 개인/공유 개편**:
+  - `V11`·`CoupleService`·`CouplePurgeScheduler`·`DiaryService`를 확장해 커플 연결 해제 시 30일 유예 후 만료 `SHARED` 일기만 영구 삭제(유예 내 재연결 시 복구)하고, 일기장을 `PERSONAL`/`SHARED`로 엄격 분리하며 `TogetherClientView`·`SettingsClientView`·`DiariesClientView`·`DiaryDetailClientView` UI 및 일기장 네비게이션 초기화(`dayt:diaries-reset`), 코스 제목/설명 상한(`65`/`80`)을 반영함.
+  - `docs/api-spec.yaml`의 `CourseListItem`(`creatorId`, `coupleId`, `isCollabOpen`)을 확장하고 `CourseService`·`DiaryService`·`MyCoursesClientView`·`CourseBuilderClientView`·`CourseDetailClientView`를 개편해 코스 보관함 개인/공유 영역 분리, 생성·수정 시 공유 범위 선택, `SHARED` 일기-코스 연결 시 자동 커플 공유 및 `함께 편집` 종료 시 공유 유지까지 반영함(`CouplePetDiaryIntegrationTest`·`CourseIntegrationTest`·`CourseCollabWebSocketTest` 8건 및 프런트 `tsc`/`eslint` 통과).

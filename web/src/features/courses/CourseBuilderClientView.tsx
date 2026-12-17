@@ -10,7 +10,9 @@ import {
   Clock,
   Compass,
   Footprints,
+  HeartHandshake,
   Loader2,
+  Lock,
   Map as MapIcon,
   Plus,
   Save,
@@ -25,6 +27,7 @@ import {
   getTodaySeoulIso,
 } from "@/components/ui/DatePickerField";
 import { useAuth } from "@/features/auth/AuthContext";
+import { fetchMyCoupleSummaryApi } from "@/features/together/together-api";
 import {
   CourseRouteMap,
   type RouteMapStop,
@@ -46,6 +49,7 @@ import { buildPlaceDetailFromMapStop } from "@/features/places/place-map-adapter
 import { PlaceSpotlightModal } from "@/features/places/PlaceSpotlightModal";
 import { ApiError } from "@/shared/api/client";
 import type {
+  CoupleSummary,
   CourseDetail,
   CourseRecommendationPreview,
   CourseSourceType,
@@ -93,8 +97,8 @@ const STAY_PRESETS: { minutes: number; label: string }[] = [
   { minutes: 180, label: "3시간" },
 ];
 
-const COURSE_TITLE_MAX_LENGTH = 36;
-const COURSE_DESCRIPTION_MAX_LENGTH = 55;
+const COURSE_TITLE_MAX_LENGTH = 65;
+const COURSE_DESCRIPTION_MAX_LENGTH = 80;
 
 const ALL_THEMES: DateTheme[] = [
   "감성 카페",
@@ -258,9 +262,52 @@ export function CourseBuilderClientView({
     () => initialCourse?.sourceType ?? "CUSTOM",
   );
   const [startClock, setStartClock] = useState<string>("13:00");
-  const shareWithCouple = isEditMode
-    ? Boolean(initialCourse?.coupleId || initialCourse?.isCollabOpen)
-    : false;
+  const [coupleSummary, setCoupleSummary] = useState<CoupleSummary | null>(
+    null,
+  );
+  const [shareWithCouple, setShareWithCouple] = useState<boolean>(() =>
+    isEditMode
+      ? Boolean(initialCourse?.coupleId || initialCourse?.isCollabOpen)
+      : searchParams.get("scope") === "SHARED" && Boolean(user?.coupleId),
+  );
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    let active = true;
+    async function loadCoupleSummary() {
+      try {
+        const summary = await fetchMyCoupleSummaryApi(authenticatedFetch);
+        if (!active) return;
+        setCoupleSummary(summary);
+        if (
+          !isEditMode &&
+          searchParams.get("scope") === "SHARED" &&
+          summary?.status === "CONNECTED"
+        ) {
+          setShareWithCouple(true);
+        }
+      } catch {
+        if (active) setCoupleSummary(null);
+      }
+    }
+    void loadCoupleSummary();
+    return () => {
+      active = false;
+    };
+  }, [user, authenticatedFetch, isEditMode, searchParams]);
+
+  const isCoupleConnected = Boolean(
+    user &&
+      (coupleSummary?.status === "CONNECTED" ||
+        (coupleSummary === null && Boolean(user.coupleId))),
+  );
+  const canSwitchToPersonal =
+    !isEditMode ||
+    !initialCourse?.coupleId ||
+    !user ||
+    initialCourse.creatorId === user.id;
 
   const draftPlaces = useDraftPlaces();
   const [stops, setStops] = useState<EditableCourseStop[]>(() =>
@@ -307,7 +354,10 @@ export function CourseBuilderClientView({
   const [mobileTab, setMobileTab] = useState<"timeline" | "map">("timeline");
 
   const isCollabEnabled = Boolean(
-    isEditMode && initialCourse?.isCollabOpen && accessToken,
+    isEditMode &&
+      initialCourse &&
+      (initialCourse.coupleId !== null || initialCourse.isCollabOpen) &&
+      accessToken,
   );
   const initialCourseId = initialCourse?.id ?? null;
   const routerRef = useRef(router);
@@ -355,6 +405,14 @@ export function CourseBuilderClientView({
           return;
         }
         if (event.action === "SYNC_COURSE" && event.course) {
+          if (
+            event.course.coupleId === null &&
+            !event.course.isCollabOpen &&
+            event.course.creatorId !== user?.id
+          ) {
+            routerRef.current.replace("/courses");
+            return;
+          }
           isApplyingRemoteRef.current = true;
           setTitle(event.course.title);
           setDescription(event.course.description ?? "");
@@ -366,6 +424,9 @@ export function CourseBuilderClientView({
           }
           setPlanDate(event.course.datePlanDate ?? "");
           setSourceType(event.course.sourceType);
+          setShareWithCouple(
+            Boolean(event.course.coupleId || event.course.isCollabOpen),
+          );
           setStops(buildInitialStops(event.course));
           setCollabNotice(
             `${event.editorNickname}님이 방금 수정했어요`,
@@ -844,22 +905,6 @@ export function CourseBuilderClientView({
           </div>
 
           <div className="flex w-full flex-wrap items-center justify-end gap-2.5 lg:w-auto lg:shrink-0">
-            {isCollabEnabled && (
-              <span className="inline-flex items-center gap-1.5 pr-1 text-xs font-bold text-foreground">
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 rounded-full ${
-                    collabStatus === "connected"
-                      ? "bg-emerald-500"
-                      : "bg-amber-400 animate-pulse"
-                  }`}
-                />
-                <span>
-                  {collabStatus === "connected" ? "함께 편집 중" : "연결 중..."}
-                </span>
-              </span>
-            )}
-
             {!isEditMode && (
               <button
                 type="button"
@@ -1011,6 +1056,59 @@ export function CourseBuilderClientView({
               </div>
             );
           })()}
+
+          {/* Row 4: Visibility (Personal vs Couple Shared) */}
+          <div className="flex flex-col gap-2 border-t border-line/60 pt-3 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2.5 shrink-0 text-xs font-bold text-foreground sm:w-28">
+              {shareWithCouple ? (
+                <HeartHandshake className="h-3.5 w-3.5 shrink-0 text-primary" />
+              ) : (
+                <Lock className="h-3.5 w-3.5 shrink-0 text-primary" />
+              )}
+              <span>공개 범위</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <button
+                type="button"
+                disabled={!canSwitchToPersonal}
+                onClick={() => setShareWithCouple(false)}
+                className={`inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  !shareWithCouple
+                    ? "bg-primary text-white shadow-2xs"
+                    : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
+                }`}
+              >
+                <Lock className="h-3 w-3" />
+                <span>개인 코스 (혼자 보기)</span>
+              </button>
+              <button
+                type="button"
+                disabled={!isCoupleConnected && !shareWithCouple}
+                onClick={() => setShareWithCouple(true)}
+                className={`inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  shareWithCouple
+                    ? "bg-primary text-white shadow-2xs"
+                    : "bg-surface-subtle text-muted hover:bg-line/50 hover:text-foreground"
+                }`}
+              >
+                <HeartHandshake className="h-3 w-3" />
+                <span>
+                  {coupleSummary?.partnerNickname
+                    ? `공유 코스 (${coupleSummary.partnerNickname}님과 함께)`
+                    : "공유 코스 (커플 함께 보기)"}
+                </span>
+              </button>
+              {!canSwitchToPersonal ? (
+                <span className="text-[11px] font-medium text-muted">
+                  원작성자만 개인 코스로 전환할 수 있습니다.
+                </span>
+              ) : !isCoupleConnected ? (
+                <span className="text-[11px] font-medium text-muted">
+                  우리 둘의 스페이스에서 커플 연결 시 공유 코스로 저장할 수 있습니다.
+                </span>
+              ) : null}
+            </div>
+          </div>
         </div>
 
         {errorMessage && (

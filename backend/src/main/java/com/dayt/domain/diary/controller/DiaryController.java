@@ -37,11 +37,12 @@ public class DiaryController {
 	@GetMapping
 	public ResponseEntity<List<DiaryDetailResponse>> getDiaries(
 			@AuthenticationPrincipal Jwt jwt,
+			@RequestParam(defaultValue = "ALL") String scope,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
 	) {
 		Long userId = extractUserId(jwt);
-		return ResponseEntity.ok(diaryService.getDiaries(userId, page, size));
+		return ResponseEntity.ok(diaryService.getDiaries(userId, scope, page, size));
 	}
 
 	@Operation(summary = "데이트 일기 작성")

@@ -8,7 +8,9 @@ import {
   CalendarHeart,
   ChevronLeft,
   ChevronRight,
+  HeartHandshake,
   Loader2,
+  Lock,
   Maximize2,
   Pencil,
   PenLine,
@@ -25,6 +27,7 @@ import type {
   CourseListItem,
   DiaryDetail,
   DiaryUpsertRequest,
+  DiaryVisibility,
 } from "@/shared/api/types";
 import {
   deleteDiaryApi,
@@ -55,6 +58,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [visibility, setVisibility] = useState<DiaryVisibility>("PERSONAL");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [isPhotoProcessing, setIsPhotoProcessing] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -126,6 +130,13 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
     setTitle(diary.title);
     setContent(diary.content);
     setSelectedCourseId(diary.courseId !== null ? String(diary.courseId) : "");
+    setVisibility(
+      diary.visibility === "SHARED" || diary.visibility === "PERSONAL"
+        ? diary.visibility
+        : diary.coupleId !== null
+          ? "SHARED"
+          : "PERSONAL",
+    );
     setImageUrls(diary.imageUrls);
     setErrorMessage(null);
     setIsEditing(true);
@@ -150,6 +161,7 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
       title: title.trim(),
       content: content.trim(),
       courseId: selectedCourseId ? Number(selectedCourseId) : null,
+      visibility,
       imageUrls,
     };
 
@@ -344,6 +356,40 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
               </div>
 
               <div className="space-y-1.5">
+                <span className="block text-xs font-bold text-foreground">
+                  일기 공개 영역
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={Boolean(user && diary.authorId !== user.id)}
+                    onClick={() => setVisibility("PERSONAL")}
+                    className={`flex items-center justify-center gap-1.5 rounded-sm border py-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                      visibility === "PERSONAL"
+                        ? "border-primary bg-primary-soft/60 text-primary"
+                        : "border-line bg-background text-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    <span>개인 일기</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!user?.coupleId}
+                    onClick={() => setVisibility("SHARED")}
+                    className={`flex items-center justify-center gap-1.5 rounded-sm border py-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                      visibility === "SHARED"
+                        ? "border-primary bg-primary-soft/60 text-primary"
+                        : "border-line bg-background text-muted hover:text-foreground"
+                    }`}
+                  >
+                    <HeartHandshake className="h-3.5 w-3.5" />
+                    <span>공유 일기</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="edit-diary-title"
@@ -420,6 +466,21 @@ export function DiaryDetailClientView({ diaryId }: DiaryDetailClientViewProps) {
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-primary">
               <CalendarHeart className="h-4 w-4" />
               <span>{formatDiaryDateDisplay(diary.dateAt)}</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[11px] font-bold text-foreground">
+              {(diary.visibility ?? (diary.coupleId !== null ? "SHARED" : "PERSONAL")) ===
+              "SHARED" ? (
+                <>
+                  <HeartHandshake className="h-3 w-3 text-primary" />
+                  <span>공유 일기</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3 w-3 text-muted" />
+                  <span>개인 일기</span>
+                </>
+              )}
             </span>
 
             {diary.courseId !== null && linkedCourseTitle && (

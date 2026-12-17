@@ -7,8 +7,10 @@ import {
   ArrowRight,
   BookOpenText,
   CalendarHeart,
+  HeartHandshake,
   ImageIcon,
   Loader2,
+  Lock,
   Pencil,
   PenLine,
   Plus,
@@ -19,12 +21,15 @@ import {
 import { DatePickerField } from "@/components/ui/DatePickerField";
 import { useAuth } from "@/features/auth/AuthContext";
 import { fetchMyCourses } from "@/features/courses/courses-api";
+import { fetchMyCoupleSummaryApi } from "@/features/together/together-api";
 import { ApiError } from "@/shared/api/client";
 import { AuthGateCard } from "@/shared/ui/AuthGateCard";
 import type {
+  CoupleSummary,
   CourseListItem,
   DiaryDetail,
   DiaryUpsertRequest,
+  DiaryVisibility,
 } from "@/shared/api/types";
 import { DiaryPhotoAttachmentPanel } from "./DiaryPhotoAttachmentPanel";
 import {
@@ -39,7 +44,15 @@ import {
 } from "./diary-utils";
 
 type DiaryPageTab = "feed" | "write";
+type DiaryAreaTab = "PERSONAL" | "SHARED";
 type DiaryFilterMode = "ALL" | "WITH_PHOTO" | "WITH_COURSE";
+
+function resolveDiaryVisibility(diary: Pick<DiaryDetail, "visibility" | "coupleId">): DiaryVisibility {
+  if (diary.visibility === "SHARED" || diary.visibility === "PERSONAL") {
+    return diary.visibility;
+  }
+  return diary.coupleId !== null ? "SHARED" : "PERSONAL";
+}
 
 export function DiariesClientView() {
   const { user, isInitializing, openLoginModal, authenticatedFetch } =
@@ -47,10 +60,12 @@ export function DiariesClientView() {
 
   const [diaries, setDiaries] = useState<DiaryDetail[]>([]);
   const [courses, setCourses] = useState<CourseListItem[]>([]);
+  const [coupleSummary, setCoupleSummary] = useState<CoupleSummary | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<DiaryPageTab>("feed");
+  const [areaTab, setAreaTab] = useState<DiaryAreaTab>("SHARED");
   const [filterMode, setFilterMode] = useState<DiaryFilterMode>("ALL");
 
   const [editingDiary, setEditingDiary] = useState<DiaryDetail | null>(null);
@@ -58,6 +73,7 @@ export function DiariesClientView() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
+  const [visibility, setVisibility] = useState<DiaryVisibility>("PERSONAL");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [isPhotoProcessing, setIsPhotoProcessing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -70,13 +86,21 @@ export function DiariesClientView() {
     let active = true;
     async function loadDiariesAndCourses() {
       try {
-        const [diaryList, courseList] = await Promise.all([
-          fetchDiariesApi(authenticatedFetch, 0, 30),
+        const [diaryList, courseList, summary] = await Promise.all([
+          fetchDiariesApi(authenticatedFetch, 0, 50, "ALL"),
           fetchMyCourses(authenticatedFetch),
+          fetchMyCoupleSummaryApi(authenticatedFetch).catch(() => null),
         ]);
         if (!active) return;
         setDiaries(diaryList);
         setCourses(courseList);
+        setCoupleSummary(summary);
+        const connected =
+          summary?.status === "CONNECTED" ||
+          (summary === null && Boolean(user?.coupleId));
+        if (!connected) {
+          setAreaTab("PERSONAL");
+        }
         setErrorMessage(null);
       } catch (err) {
         if (!active) return;
@@ -95,6 +119,18 @@ export function DiariesClientView() {
     };
   }, [isInitializing, user, authenticatedFetch]);
 
+  useEffect(() => {
+    function handleResetToMain() {
+      setEditingDiary(null);
+      setErrorMessage(null);
+      setActiveTab("feed");
+    }
+    window.addEventListener("dayt:diaries-reset", handleResetToMain);
+    return () => {
+      window.removeEventListener("dayt:diaries-reset", handleResetToMain);
+    };
+  }, []);
+
   const courseTitleMap = useMemo(() => {
     const map = new Map<number, string>();
     for (const c of courses) {
@@ -103,36 +139,60 @@ export function DiariesClientView() {
     return map;
   }, [courses]);
 
+  const isCoupleConnected =
+    coupleSummary?.status === "CONNECTED" ||
+    (coupleSummary === null && Boolean(user?.coupleId));
+
+  const areaDiaries = useMemo(() => {
+    return diaries.filter(
+      (d) => resolveDiaryVisibility(d) === areaTab,
+    );
+  }, [diaries, areaTab]);
+
+  const areaCounts = useMemo(() => {
+    let personal = 0;
+    let shared = 0;
+    for (const d of diaries) {
+      if (resolveDiaryVisibility(d) === "SHARED") shared += 1;
+      else personal += 1;
+    }
+    return { personal, shared };
+  }, [diaries]);
+
   const stats = useMemo(() => {
     let photoCount = 0;
     let courseCount = 0;
-    for (const d of diaries) {
+    for (const d of areaDiaries) {
       if (d.imageUrls.length > 0) photoCount += 1;
       if (d.courseId !== null) courseCount += 1;
     }
     return { photoCount, courseCount };
-  }, [diaries]);
+  }, [areaDiaries]);
 
   const filteredDiaries = useMemo(() => {
     if (filterMode === "WITH_PHOTO") {
-      return diaries.filter((d) => d.imageUrls.length > 0);
+      return areaDiaries.filter((d) => d.imageUrls.length > 0);
     }
     if (filterMode === "WITH_COURSE") {
-      return diaries.filter((d) => d.courseId !== null);
+      return areaDiaries.filter((d) => d.courseId !== null);
     }
-    return diaries;
-  }, [diaries, filterMode]);
+    return areaDiaries;
+  }, [areaDiaries, filterMode]);
 
-  function openNewComposer() {
+  function openNewComposer(preferredVisibility?: DiaryVisibility) {
     if (!user) {
       openLoginModal();
       return;
     }
+    const defaultVisibility: DiaryVisibility =
+      preferredVisibility ??
+      (areaTab === "SHARED" && isCoupleConnected ? "SHARED" : "PERSONAL");
     setEditingDiary(null);
     setDateAt(getTodayIso());
     setTitle("");
     setContent("");
     setSelectedCourseId("");
+    setVisibility(defaultVisibility);
     setImageUrls([]);
     setErrorMessage(null);
     setActiveTab("write");
@@ -144,6 +204,7 @@ export function DiariesClientView() {
     setTitle(diary.title);
     setContent(diary.content);
     setSelectedCourseId(diary.courseId !== null ? String(diary.courseId) : "");
+    setVisibility(resolveDiaryVisibility(diary));
     setImageUrls(diary.imageUrls);
     setErrorMessage(null);
     setActiveTab("write");
@@ -178,6 +239,7 @@ export function DiariesClientView() {
       title: title.trim(),
       content: content.trim(),
       courseId: selectedCourseId ? Number(selectedCourseId) : null,
+      visibility,
       imageUrls,
     };
 
@@ -191,9 +253,11 @@ export function DiariesClientView() {
         setDiaries((prev) =>
           prev.map((d) => (d.id === updated.id ? updated : d)),
         );
+        setAreaTab(resolveDiaryVisibility(updated));
       } else {
         const created = await createDiaryApi(authenticatedFetch, payload);
         setDiaries((prev) => [created, ...prev]);
+        setAreaTab(resolveDiaryVisibility(created));
       }
       setEditingDiary(null);
       setActiveTab("feed");
@@ -278,7 +342,7 @@ export function DiariesClientView() {
             데이트 일기장
           </h1>
           <p className="mt-1 text-xs font-medium text-muted sm:text-sm">
-            함께 걸었던 코스 동선과 사진, 둘만의 순간을 기록합니다.
+            혼자 간직하는 개인 기록과 연인과 함께 쓰는 공유 데이트 일기를 영역별로 나누어 기록합니다.
           </p>
         </div>
 
@@ -417,6 +481,84 @@ export function DiariesClientView() {
                 </label>
               </div>
 
+              {/* Visibility Scope Selector: PERSONAL vs SHARED */}
+              <div className="space-y-2 rounded-sm border border-line/80 bg-surface-subtle/50 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-foreground">
+                    일기 공개 영역
+                  </span>
+                  {!isCoupleConnected && (
+                    <Link
+                      href="/together"
+                      className="text-[11px] font-bold text-primary hover:underline"
+                    >
+                      커플 연결 시 공유 일기 가능 →
+                    </Link>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={
+                      Boolean(
+                        editingDiary &&
+                          user &&
+                          editingDiary.authorId !== user.id,
+                      )
+                    }
+                    onClick={() => setVisibility("PERSONAL")}
+                    className={`flex items-start gap-2.5 rounded-sm border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                      visibility === "PERSONAL"
+                        ? "border-primary bg-surface ring-1 ring-primary/25"
+                        : "border-line bg-background text-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Lock
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        visibility === "PERSONAL" ? "text-primary" : "text-muted"
+                      }`}
+                    />
+                    <div>
+                      <p className="text-xs font-extrabold text-foreground">
+                        개인 일기 (혼자 기록)
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        {editingDiary && user && editingDiary.authorId !== user.id
+                          ? "원작성자만 개인 일기로 전환할 수 있습니다."
+                          : "연결 상태와 관계없이 나만 볼 수 있습니다."}
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!isCoupleConnected}
+                    onClick={() => setVisibility("SHARED")}
+                    className={`flex items-start gap-2.5 rounded-sm border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                      visibility === "SHARED"
+                        ? "border-primary bg-surface ring-1 ring-primary/25"
+                        : "border-line bg-background text-muted hover:text-foreground"
+                    }`}
+                  >
+                    <HeartHandshake
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        visibility === "SHARED" ? "text-primary" : "text-muted"
+                      }`}
+                    />
+                    <div>
+                      <p className="text-xs font-extrabold text-foreground">
+                        공유 일기 (연인과 함께)
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        {isCoupleConnected
+                          ? `${coupleSummary?.partnerNickname ?? "연인"}님과 함께 보고 기록합니다.`
+                          : "커플 연결 후 선택할 수 있습니다."}
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label
@@ -497,10 +639,87 @@ export function DiariesClientView() {
           </div>
         </section>
       ) : (
-        /* TAB 1: Editorial Archive Grid Feed */
+        /* TAB 1: Editorial Archive Grid Feed (Split into Personal vs Shared Areas) */
         <div className="space-y-5">
+          {/* Personal vs Shared Area Selector */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAreaTab("PERSONAL");
+                setFilterMode("ALL");
+              }}
+              className={`flex items-center justify-between gap-3 rounded-md border p-4 text-left transition-all ${
+                areaTab === "PERSONAL"
+                  ? "border-primary bg-surface shadow-xs ring-1 ring-primary/20"
+                  : "border-line bg-surface-subtle/50 hover:border-foreground/25"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-sm ${
+                    areaTab === "PERSONAL"
+                      ? "bg-primary-soft text-primary"
+                      : "bg-surface text-muted"
+                  }`}
+                >
+                  <Lock className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-black text-foreground">
+                    혼자 기록하는 개인 일기
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    커플 연결 여부와 상관없이 나만 열람할 수 있어요
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-xs bg-surface-subtle px-2.5 py-1 text-xs font-black text-foreground">
+                {areaCounts.personal}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAreaTab("SHARED");
+                setFilterMode("ALL");
+              }}
+              className={`flex items-center justify-between gap-3 rounded-md border p-4 text-left transition-all ${
+                areaTab === "SHARED"
+                  ? "border-primary bg-surface shadow-xs ring-1 ring-primary/20"
+                  : "border-line bg-surface-subtle/50 hover:border-foreground/25"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-sm ${
+                    areaTab === "SHARED"
+                      ? "bg-primary-soft text-primary"
+                      : "bg-surface text-muted"
+                  }`}
+                >
+                  <HeartHandshake className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-black text-foreground">
+                    함께 기록하는 공유 일기
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    {isCoupleConnected
+                      ? `${coupleSummary?.partnerNickname ?? "연인"}님과 공유 · 해제 시 30일 후 삭제`
+                      : "커플 연결 시 활성화 · 해제 후 30일 내 재연결 시 복구"}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-xs bg-surface-subtle px-2.5 py-1 text-xs font-black text-foreground">
+                {areaCounts.shared}
+              </span>
+            </button>
+          </div>
+
           {/* Summary & Filter Toolbar */}
-          {hasLoaded && diaries.length > 0 && (
+          {hasLoaded && areaDiaries.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -512,7 +731,7 @@ export function DiariesClientView() {
                       : "bg-surface-subtle text-muted hover:text-foreground"
                   }`}
                 >
-                  전체 보기 ({diaries.length})
+                  전체 보기 ({areaDiaries.length})
                 </button>
                 <button
                   type="button"
@@ -543,7 +762,7 @@ export function DiariesClientView() {
               <div className="flex items-center gap-3 text-xs text-muted">
                 <button
                   type="button"
-                  onClick={openNewComposer}
+                  onClick={() => openNewComposer()}
                   className="inline-flex items-center gap-1 rounded-sm bg-primary-soft px-3 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary hover:text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -561,20 +780,79 @@ export function DiariesClientView() {
                 데이트 일기장을 불러오고 있어요...
               </p>
             </div>
-          ) : diaries.length === 0 ? (
+          ) : areaTab === "SHARED" && !isCoupleConnected ? (
+            <AuthGateCard
+              dashed
+              icon={<HeartHandshake className="h-5 w-5" />}
+              title={
+                coupleSummary?.pendingReconnectPartnerNickname
+                  ? "커플 연결이 해제되어 공유 일기가 보관 중이에요"
+                  : "커플 연결 후 공유 일기장을 이용할 수 있어요"
+              }
+              description={
+                coupleSummary?.pendingReconnectPartnerNickname &&
+                coupleSummary?.pendingReconnectPurgeAt
+                  ? `${coupleSummary.pendingReconnectPartnerNickname}님과 함께 작성했던 공유 일기는 ${new Intl.DateTimeFormat(
+                      "ko-KR",
+                      {
+                        timeZone: "Asia/Seoul",
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
+                      },
+                    ).format(
+                      new Date(coupleSummary.pendingReconnectPurgeAt),
+                    )}까지 30일간 보관된 후 영구 삭제됩니다. 그전에 다시 연결하면 지워지지 않고 복구됩니다.`
+                  : "우리 둘의 스페이스에서 초대 코드로 연결하면 함께 데이트 일기를 작성하고 공유할 수 있습니다."
+              }
+              actions={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Link
+                    href="/together"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-hover"
+                  >
+                    <HeartHandshake className="h-3.5 w-3.5" />
+                    <span>
+                      {coupleSummary?.pendingReconnectPartnerNickname
+                        ? "다시 연결하러 가기"
+                        : "커플 연결하러 가기"}
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => openNewComposer("PERSONAL")}
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
+                  >
+                    <Lock className="h-3.5 w-3.5 text-primary" />
+                    <span>개인 일기 작성하기</span>
+                  </button>
+                </div>
+              }
+            />
+          ) : areaDiaries.length === 0 ? (
             <AuthGateCard
               dashed
               icon={<CalendarHeart className="h-5 w-5" />}
-              title="아직 작성된 데이트 일기가 없어요"
-              description="다녀온 코스를 연결해 첫 번째 추억 기록을 남겨보세요!"
+              title={
+                areaTab === "SHARED"
+                  ? "아직 함께 작성한 공유 일기가 없어요"
+                  : "아직 작성한 개인 일기가 없어요"
+              }
+              description={
+                areaTab === "SHARED"
+                  ? "연인과 다녀온 데이트 코스를 연결해 첫 번째 공유 기록을 남겨보세요!"
+                  : "나만 간직하고 싶은 데이트 메모나 감상을 편하게 남겨보세요!"
+              }
               actions={
                 <button
                   type="button"
-                  onClick={openNewComposer}
+                  onClick={() => openNewComposer(areaTab)}
                   className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-hover"
                 >
                   <PenLine className="h-3.5 w-3.5" />
-                  <span>첫 일기 작성하기</span>
+                  <span>
+                    {areaTab === "SHARED" ? "첫 공유 일기 작성하기" : "첫 개인 일기 작성하기"}
+                  </span>
                 </button>
               }
             />
@@ -612,9 +890,24 @@ export function DiariesClientView() {
                       href={`/diaries/${entry.id}`}
                       className="flex shrink-0 items-center justify-between border-b border-line/70 bg-surface-subtle/65 px-5 py-3.5 text-left transition-colors group-hover:bg-surface-subtle"
                     >
-                      <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-primary">
-                        <CalendarHeart className="h-3.5 w-3.5" />
-                        <span>{formatDiaryDateDisplay(entry.dateAt)}</span>
+                      <div className="inline-flex items-center gap-2 text-xs font-extrabold text-primary">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CalendarHeart className="h-3.5 w-3.5" />
+                          <span>{formatDiaryDateDisplay(entry.dateAt)}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-xs bg-surface px-1.5 py-0.5 text-[10px] font-bold text-muted">
+                          {resolveDiaryVisibility(entry) === "SHARED" ? (
+                            <>
+                              <HeartHandshake className="h-2.5 w-2.5 text-primary" />
+                              <span>공유</span>
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="h-2.5 w-2.5" />
+                              <span>개인</span>
+                            </>
+                          )}
+                        </span>
                       </div>
                       {entry.imageUrls.length > 0 ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
@@ -694,7 +987,7 @@ export function DiariesClientView() {
                             href={`/diaries/${entry.id}`}
                             className="inline-flex items-center gap-1 text-xs font-extrabold text-primary transition-transform hover:translate-x-0.5"
                           >
-                            <span>전문 읽기</span>
+                            <span>읽기</span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </Link>
 

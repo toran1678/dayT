@@ -1,19 +1,25 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  ArrowRight,
+  CalendarHeart,
   Check,
   CheckCircle2,
   Copy,
   Flame,
   HeartHandshake,
   Loader2,
+  Settings,
   Sparkles,
   UserPlus,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { ApiError } from "@/shared/api/client";
+import { isValidImageSrc } from "@/shared/lib/image-upload";
 import { AuthGateCard } from "@/shared/ui/AuthGateCard";
 import type {
   CoupleInviteResponse,
@@ -27,6 +33,7 @@ import {
   connectCoupleApi,
   createOrGetCoupleInviteApi,
   dispatchPetUpdated,
+  fetchMyCoupleSummaryApi,
   fetchMyPetApi,
   fetchTodayMissionsApi,
 } from "./together-api";
@@ -68,6 +75,27 @@ function getTodaySeoulIso(): string {
   return formatter.format(new Date());
 }
 
+function computeDDayCount(startedDate?: string | null, todayIso?: string | null): number | null {
+  if (!startedDate || !todayIso) return null;
+  const startMs = Date.parse(`${startedDate}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(todayMs)) return null;
+  const diffDays = Math.floor((todayMs - startMs) / 86_400_000) + 1;
+  return diffDays >= 1 ? diffDays : null;
+}
+
+function formatIsoDateKo(isoString?: string | null): string {
+  if (!isoString) return "";
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) return isoString;
+  return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(parsed);
+}
+
 export function TogetherClientView() {
   const {
     user,
@@ -101,18 +129,29 @@ export function TogetherClientView() {
     text: string;
   } | null>(null);
 
+  const userId = user?.id ?? null;
+  const userCoupleId = user?.coupleId ?? null;
+
   useEffect(() => {
-    if (isInitializing || !user) {
+    if (isInitializing || !userId) {
       return;
     }
     let active = true;
     async function loadSpace() {
       try {
-        const invite = await createOrGetCoupleInviteApi(authenticatedFetch);
+        const [invite, summary] = await Promise.all([
+          createOrGetCoupleInviteApi(authenticatedFetch),
+          fetchMyCoupleSummaryApi(authenticatedFetch).catch(() => null),
+        ]);
         if (!active) return;
         setInviteInfo(invite);
+        setConnectedSummary(summary);
 
-        if (!user?.coupleId) {
+        if (
+          summary &&
+          ((summary.status === "CONNECTED" && !userCoupleId) ||
+            (summary.status !== "CONNECTED" && Boolean(userCoupleId)))
+        ) {
           await refreshProfile();
         }
 
@@ -138,7 +177,7 @@ export function TogetherClientView() {
     return () => {
       active = false;
     };
-  }, [isInitializing, user, authenticatedFetch, refreshProfile]);
+  }, [isInitializing, userId, userCoupleId, authenticatedFetch, refreshProfile]);
 
   async function handleGenerateInviteCode() {
     if (!user) {
@@ -206,9 +245,13 @@ export function TogetherClientView() {
       setConnectedSummary(summary);
       setInviteInfo((prev) =>
         prev
-          ? { ...prev, coupleId: summary.id, status: summary.status }
+          ? {
+              ...prev,
+              coupleId: summary.id ?? prev.coupleId,
+              status: summary.status,
+            }
           : {
-              coupleId: summary.id,
+              coupleId: summary.id ?? 0,
               inviteCode: cleanCode,
               status: summary.status,
             },
@@ -227,7 +270,7 @@ export function TogetherClientView() {
       setFeedbackMessage({
         type: "success",
         text: summary.partnerNickname
-          ? `${summary.partnerNickname}님과 커플 연결이 완료되었어요! 코스와 일기장이 함께 공유됩니다.`
+          ? `${summary.partnerNickname}님과 커플 연결이 완료되었어요! 이제 공유 일기장과 코스 공동 편집을 이용할 수 있습니다.`
           : "커플 연결이 완료되었어요!",
       });
     } catch (err) {
@@ -324,6 +367,10 @@ export function TogetherClientView() {
     : 0;
   const remainingExp = pet ? Math.max(0, pet.nextLevelExp - pet.exp) : 100;
   const coupleStatus = connectedSummary?.status ?? inviteInfo?.status ?? "PENDING";
+  const coupleDDay = computeDDayCount(connectedSummary?.startedDate, todayIso);
+  const partnerAvatarUrl = connectedSummary?.partnerProfileImageUrl?.trim() ?? "";
+  const canShowPartnerAvatar =
+    Boolean(partnerAvatarUrl) && isValidImageSrc(partnerAvatarUrl);
 
   if (!isInitializing && !user) {
     return (
@@ -390,13 +437,21 @@ export function TogetherClientView() {
 
       {feedbackMessage && (
         <div
-          className={`rounded-sm border px-4 py-3 text-xs font-bold ${
+          className={`flex items-center justify-between gap-3 rounded-sm border px-4 py-3 text-xs font-bold ${
             feedbackMessage.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-red-200 bg-red-50 text-red-600"
+              ? "border-primary/30 bg-primary-soft/60 text-foreground"
+              : "border-red-300/70 bg-red-50 text-red-600 dark:border-red-900/60 dark:bg-red-950/35 dark:text-red-400"
           }`}
         >
-          {feedbackMessage.text}
+          <span>{feedbackMessage.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedbackMessage(null)}
+            aria-label="알림 닫기"
+            className="shrink-0 rounded-xs p-0.5 text-muted hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
@@ -477,108 +532,177 @@ export function TogetherClientView() {
 
           {/* Right Stacked Bento Cards */}
           <div className="flex flex-col gap-6 lg:col-span-6">
-            {/* Couple Invite & Connect Ticket */}
+            {/* Couple Status or Invite & Connect Ticket */}
             <article className="rounded-md border border-line bg-surface p-6 shadow-xs">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
-                    <HeartHandshake className="h-4 w-4" />
-                    <span>
-                      {coupleStatus === "CONNECTED"
-                        ? "커플 연결 완료"
-                        : "연인 연결 · 초대 코드"}
-                    </span>
-                  </div>
-                  <h3 className="mt-1 text-base font-extrabold text-foreground">
-                    {coupleStatus === "CONNECTED"
-                      ? connectedSummary?.partnerNickname
-                        ? `${connectedSummary.partnerNickname}님과 함께 데이트 기록을 쌓고 있어요`
-                        : "연인과 코스와 일기장이 실시간으로 공유되고 있어요"
-                      : "6자리 코드로 코스와 일기장을 연결하세요"}
-                  </h3>
-                  <p className="mt-1 text-xs text-muted">
-                    내 코드를 복사해 연인에게 보내거나, 연인의 초대 코드를 아래에 입력해 즉시 연결할 수 있어요.
-                  </p>
-                </div>
-              </div>
-
-              {/* My Invite Code */}
-              <div className="mt-4 flex items-center justify-between border-y border-dashed border-primary/35 bg-primary-soft/35 px-4 py-3">
-                <div>
-                  <p className="text-[10px] font-bold text-muted">내 초대 코드</p>
-                  <span className="font-mono text-base font-black tracking-[0.25em] text-foreground">
-                    {inviteInfo?.inviteCode ?? "------"}
-                  </span>
-                </div>
-
-                {inviteInfo ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyInviteCode()}
-                    className="inline-flex items-center gap-1.5 rounded-sm bg-surface px-3.5 py-1.5 text-xs font-bold text-foreground shadow-2xs hover:bg-surface-subtle"
-                  >
-                    {copiedCode ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>복사됨!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5 text-primary" />
-                        <span>코드 복사</span>
-                      </>
+              {coupleStatus === "CONNECTED" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                      <HeartHandshake className="h-4 w-4" />
+                      <span>커플 연결 중</span>
+                    </div>
+                    {coupleDDay !== null && (
+                      <span className="inline-flex items-center gap-1 rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
+                        <CalendarHeart className="h-3 w-3" />
+                        <span>D+{coupleDDay}</span>
+                      </span>
                     )}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={isGeneratingCode}
-                    onClick={() => void handleGenerateInviteCode()}
-                    className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 text-xs font-bold text-white"
-                  >
-                    <span>코드 발급</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Connect with Partner Code */}
-              {coupleStatus !== "CONNECTED" && (
-                <div className="mt-4 space-y-2.5 rounded-sm bg-background p-4">
-                  <p className="text-xs font-extrabold text-foreground">
-                    상대방 초대 코드로 연결하기
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      maxLength={20}
-                      value={partnerCodeInput}
-                      onChange={(e) =>
-                        setPartnerCodeInput(e.target.value.toUpperCase())
-                      }
-                      placeholder="상대방 6자리 코드 입력"
-                      className="rounded-sm border border-line bg-surface px-3.5 py-2 font-mono text-xs font-bold tracking-widest uppercase outline-none focus:border-primary"
-                    />
-                    <DatePickerField
-                      value={startedDateInput}
-                      onChange={setStartedDateInput}
-                      placeholder="사귀기 시작한 날"
-                      className="w-full text-xs"
-                    />
                   </div>
-                  <button
-                    type="button"
-                    disabled={isConnecting}
-                    onClick={() => void handleConnectPartner()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-sm bg-surface-dark py-2.5 text-xs font-extrabold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                  >
-                    {isConnecting ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-300" />
-                    ) : (
-                      <UserPlus className="h-3.5 w-3.5 text-amber-300" />
-                    )}
-                    <span>연인과 커플 연결 확정하기</span>
-                  </button>
+
+                  <div className="flex items-center gap-3.5 rounded-sm bg-surface-subtle/75 p-4">
+                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-black text-white shadow-2xs">
+                      {canShowPartnerAvatar ? (
+                        <Image
+                          src={partnerAvatarUrl}
+                          alt={`${connectedSummary?.partnerNickname ?? "연인"} 프로필`}
+                          fill
+                          unoptimized
+                          referrerPolicy="no-referrer"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <span>
+                          {(connectedSummary?.partnerNickname ?? "연").slice(0, 1)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-base font-extrabold text-foreground">
+                        {connectedSummary?.partnerNickname
+                          ? `${connectedSummary.partnerNickname}님과 함께하는 중`
+                          : "연인과 함께 데이트 기록을 쌓고 있어요"}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {connectedSummary?.startedDate
+                          ? `${connectedSummary.startedDate}부터 함께 · 공유 일기 및 코스 공동 편집 활성`
+                          : "공유 일기장과 코스 실시간 공동 편집을 이용할 수 있어요."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3 text-xs">
+                    <Link
+                      href="/diaries"
+                      className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+                    >
+                      <span>공유 일기장 바로가기</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <Link
+                      href="/settings?section=couple"
+                      className="inline-flex items-center gap-1 font-semibold text-muted transition-colors hover:text-foreground"
+                    >
+                      <Settings className="h-3.5 w-3.5" />
+                      <span>환경설정에서 연결 관리</span>
+                    </Link>
+                  </div>
                 </div>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
+                        <HeartHandshake className="h-4 w-4" />
+                        <span>연인 연결 · 초대 코드</span>
+                      </div>
+                      <h3 className="mt-1 text-base font-extrabold text-foreground">
+                        6자리 코드로 커플 스페이스를 연결하세요
+                      </h3>
+                      <p className="mt-1 text-xs text-muted">
+                        내 코드를 복사해 연인에게 보내거나, 연인의 초대 코드를 아래에 입력해 즉시 연결할 수 있어요.
+                      </p>
+                    </div>
+                  </div>
+
+                  {connectedSummary?.pendingReconnectPartnerNickname &&
+                    connectedSummary?.pendingReconnectPurgeAt && (
+                      <div className="mt-3 rounded-sm border border-primary/25 bg-primary-soft/45 px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
+                        <span className="font-bold text-primary">공유 기록 보관 안내: </span>
+                        {connectedSummary.pendingReconnectPartnerNickname}님과 작성했던 공유 일기는{" "}
+                        <span className="font-bold">
+                          {formatIsoDateKo(connectedSummary.pendingReconnectPurgeAt)}
+                        </span>
+                        까지 보관 후 자동 삭제됩니다. 그전에 다시 연결하면 그대로 복구됩니다.
+                      </div>
+                    )}
+
+                  {/* My Invite Code */}
+                  <div className="mt-4 flex items-center justify-between border-y border-dashed border-primary/35 bg-primary-soft/35 px-4 py-3">
+                    <div>
+                      <p className="text-[10px] font-bold text-muted">내 초대 코드</p>
+                      <span className="font-mono text-base font-black tracking-[0.25em] text-foreground">
+                        {inviteInfo?.inviteCode ?? "------"}
+                      </span>
+                    </div>
+
+                    {inviteInfo ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyInviteCode()}
+                        className="inline-flex items-center gap-1.5 rounded-sm bg-surface px-3.5 py-1.5 text-xs font-bold text-foreground shadow-2xs hover:bg-surface-subtle"
+                      >
+                        {copiedCode ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>복사됨!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5 text-primary" />
+                            <span>코드 복사</span>
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isGeneratingCode}
+                        onClick={() => void handleGenerateInviteCode()}
+                        className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 text-xs font-bold text-white"
+                      >
+                        <span>코드 발급</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Connect with Partner Code */}
+                  <div className="mt-4 space-y-2.5 rounded-sm bg-background p-4">
+                    <p className="text-xs font-extrabold text-foreground">
+                      상대방 초대 코드로 연결하기
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={partnerCodeInput}
+                        onChange={(e) =>
+                          setPartnerCodeInput(e.target.value.toUpperCase())
+                        }
+                        placeholder="상대방 6자리 코드 입력"
+                        className="rounded-sm border border-line bg-surface px-3.5 py-2 font-mono text-xs font-bold tracking-widest uppercase outline-none focus:border-primary"
+                      />
+                      <DatePickerField
+                        value={startedDateInput}
+                        onChange={setStartedDateInput}
+                        placeholder="사귀기 시작한 날"
+                        className="w-full text-xs"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isConnecting}
+                      onClick={() => void handleConnectPartner()}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-sm bg-surface-dark py-2.5 text-xs font-extrabold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                    >
+                      {isConnecting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-300" />
+                      ) : (
+                        <UserPlus className="h-3.5 w-3.5 text-amber-300" />
+                      )}
+                      <span>연인과 커플 연결 확정하기</span>
+                    </button>
+                  </div>
+                </>
               )}
             </article>
 

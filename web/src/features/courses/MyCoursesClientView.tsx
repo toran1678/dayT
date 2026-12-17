@@ -7,7 +7,9 @@ import {
   Calendar,
   Clock,
   Compass,
+  HeartHandshake,
   Loader2,
+  Lock,
   LogIn,
   MapPin,
   Navigation,
@@ -18,9 +20,10 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { fetchMyCoupleSummaryApi } from "@/features/together/together-api";
 import { formatDurationKo } from "@/features/map/geo-utils";
 import { ApiError } from "@/shared/api/client";
-import type { CourseListItem } from "@/shared/api/types";
+import type { CoupleSummary, CourseListItem } from "@/shared/api/types";
 import { AuthGateCard } from "@/shared/ui/AuthGateCard";
 import { openCourseKakaoWalkNavigation } from "./course-actions";
 import { formatDateThemeLabel } from "./course-theme-labels";
@@ -60,6 +63,10 @@ export function MyCoursesClientView() {
   const { user, isInitializing, openLoginModal, authenticatedFetch } =
     useAuth();
   const [courses, setCourses] = useState<CourseListItem[]>([]);
+  const [coupleSummary, setCoupleSummary] = useState<CoupleSummary | null>(
+    null,
+  );
+  const [areaTab, setAreaTab] = useState<"PERSONAL" | "SHARED">("PERSONAL");
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -88,9 +95,21 @@ export function MyCoursesClientView() {
     let active = true;
     async function load() {
       try {
-        const list = await fetchMyCourses(authenticatedFetch);
+        const [list, summary] = await Promise.all([
+          fetchMyCourses(authenticatedFetch),
+          fetchMyCoupleSummaryApi(authenticatedFetch).catch(() => null),
+        ]);
         if (active) {
           setCourses(list);
+          setCoupleSummary(summary);
+          const connected =
+            summary?.status === "CONNECTED" ||
+            (summary === null && Boolean(user?.coupleId));
+          const hasPersonal = list.some((c) => c.coupleId === null);
+          const hasShared = list.some((c) => c.coupleId !== null);
+          if (connected && hasShared && !hasPersonal) {
+            setAreaTab("SHARED");
+          }
           setErrorMessage(null);
         }
       } catch (err) {
@@ -131,17 +150,42 @@ export function MyCoursesClientView() {
     }
   }
 
+  const isCoupleConnected =
+    coupleSummary?.status === "CONNECTED" ||
+    (coupleSummary === null && Boolean(user?.coupleId));
+
+  const areaCounts = useMemo(() => {
+    let personal = 0;
+    let shared = 0;
+    for (const c of courses) {
+      if (c.coupleId !== null) shared += 1;
+      else personal += 1;
+    }
+    return { personal, shared };
+  }, [courses]);
+
+  const areaCourses = useMemo(() => {
+    return courses.filter((c) =>
+      areaTab === "SHARED" ? c.coupleId !== null : c.coupleId === null,
+    );
+  }, [courses, areaTab]);
+
   const upcomingCount = useMemo(() => {
-    return courses.filter((c) => {
+    return areaCourses.filter((c) => {
       const plan = formatDatePlanDisplay(c.datePlanDate);
       return plan && plan.isUpcoming;
     }).length;
-  }, [courses]);
+  }, [areaCourses]);
+
+  const newCourseHref =
+    areaTab === "SHARED" && isCoupleConnected
+      ? "/courses/new?scope=SHARED"
+      : "/courses/new";
 
   return (
     <div className="space-y-7 pb-12">
       {/* Editorial Header */}
-      <header className="flex flex-col justify-between gap-5 border-b border-line pb-6 sm:flex-row sm:items-end">
+      <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
           <div className="flex items-center gap-2">
             <span className="h-0.5 w-5 bg-primary" />
@@ -153,7 +197,7 @@ export function MyCoursesClientView() {
             코스 보관함
           </h1>
           <p className="mt-1 text-xs sm:text-sm font-medium text-muted">
-            완성된 데이트 동선을 보관하고, 약속 당일 원클릭 길안내로 이어집니다.
+            혼자 계획하는 개인 코스와 연인과 함께 쓰는 공유 코스를 영역별로 관리하고 길안내로 이어갑니다.
           </p>
         </div>
 
@@ -167,7 +211,7 @@ export function MyCoursesClientView() {
             <span>자동 코스 추천</span>
           </Link>
           <Link
-            href="/courses/new"
+            href={newCourseHref}
             className="inline-flex items-center gap-1.5 rounded-sm bg-surface-dark px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-black transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -222,197 +266,340 @@ export function MyCoursesClientView() {
         <div className="rounded-md border border-red-200 bg-red-50/70 p-6 text-center text-xs font-semibold text-red-600">
           {errorMessage}
         </div>
-      ) : courses.length === 0 ? (
-        /* Empty State */
-        <AuthGateCard
-          dashed
-          icon={<Compass className="h-5 w-5 text-muted" />}
-          title="보관함에 저장된 패스가 없습니다"
-          description="지역·음식 탐색에서 마음에 드는 스팟을 담거나, AI 추천으로 10초 만에 완벽한 첫 데이트 패스를 만들어 보세요."
-          actions={
-            <>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
-              >
-                <span>스팟 탐색하러 가기</span>
-              </Link>
-              <Link
-                href="/courses/new?ai=1"
-                className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
-              >
-                <Compass className="h-3.5 w-3.5 text-white" />
-                <span>AI 추천 코스 받기</span>
-              </Link>
-            </>
-          }
-        />
       ) : (
-        /* Pass Grid List (Editorial Voucher Layout) */
-        <div className="space-y-4">
-          {/* Summary Strip */}
-          <div className="flex items-center justify-between text-xs px-1">
-            <div className="flex items-center gap-3">
-              <span className="font-bold text-foreground">
-                총 <strong className="text-primary font-black">{courses.length}개</strong>의 패스
-              </span>
-              {upcomingCount > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
-                  <Calendar className="h-3 w-3 text-primary" />
-                  <span>예정된 데이트 {upcomingCount}건</span>
+        <div className="space-y-5">
+          {/* Personal / Shared Area Selector */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setAreaTab("PERSONAL")}
+              className={`flex items-center justify-between gap-3 rounded-md border p-4 text-left transition-all ${
+                areaTab === "PERSONAL"
+                  ? "border-primary bg-surface shadow-xs ring-1 ring-primary/20"
+                  : "border-line bg-surface-subtle/50 hover:border-foreground/25"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-sm ${
+                    areaTab === "PERSONAL"
+                      ? "bg-primary-soft text-primary"
+                      : "bg-surface text-muted"
+                  }`}
+                >
+                  <Lock className="h-4 w-4" />
                 </span>
-              )}
-            </div>
-            <span className="text-[11px] text-muted">
-              최근 생성 순
-            </span>
+                <div>
+                  <p className="text-sm font-black text-foreground">
+                    혼자 쓰는 개인 코스
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    커플 연결 여부와 상관없이 나만 열람·편집할 수 있어요
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-xs bg-surface-subtle px-2.5 py-1 text-xs font-black text-foreground">
+                {areaCounts.personal}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAreaTab("SHARED")}
+              className={`flex items-center justify-between gap-3 rounded-md border p-4 text-left transition-all ${
+                areaTab === "SHARED"
+                  ? "border-primary bg-surface shadow-xs ring-1 ring-primary/20"
+                  : "border-line bg-surface-subtle/50 hover:border-foreground/25"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-sm ${
+                    areaTab === "SHARED"
+                      ? "bg-primary-soft text-primary"
+                      : "bg-surface text-muted"
+                  }`}
+                >
+                  <HeartHandshake className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-black text-foreground">
+                    함께 쓰는 공유 코스
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    {isCoupleConnected
+                      ? `${coupleSummary?.partnerNickname ?? "연인"}님과 공유 · 일기 연동·함께 수정`
+                      : "커플 연결 시 활성화 · 공유 일기 연결 시 자동 공유"}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-xs bg-surface-subtle px-2.5 py-1 text-xs font-black text-foreground">
+                {areaCounts.shared}
+              </span>
+            </button>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            {courses.map((course) => {
-              const plan = formatDatePlanDisplay(course.datePlanDate);
-              return (
-                <article
-                  key={course.id}
-                  className="group relative flex flex-col justify-between overflow-hidden rounded-md border border-line bg-surface p-5 shadow-xs hover:border-foreground/30 transition-all duration-150"
-                >
-                  {/* Top Header: Schedule & Metadata */}
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      {plan ? (
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-0.5 text-[11px] font-bold ${
-                              plan.isUpcoming
-                                ? "bg-primary-soft text-primary"
-                                : "bg-primary-soft/65 text-primary/80"
-                            }`}
-                          >
-                            <Calendar className="h-3 w-3 text-primary" />
-                            <span>{plan.formatted}</span>
-                          </span>
-                          {plan.dDay && (
+          {areaTab === "SHARED" && !isCoupleConnected ? (
+            <AuthGateCard
+              dashed
+              icon={<HeartHandshake className="h-5 w-5" />}
+              title={
+                coupleSummary?.pendingReconnectPartnerNickname
+                  ? "커플 연결이 해제되어 공유 코스 공간이 비활성화되었어요"
+                  : "커플 연결 후 공유 코스를 함께 관리할 수 있어요"
+              }
+              description={
+                coupleSummary?.pendingReconnectPartnerNickname
+                  ? `${coupleSummary.pendingReconnectPartnerNickname}님과의 연결이 해제되었습니다. 우리 둘의 스페이스에서 다시 연결하면 함께 코스를 공유하고 실시간 편집할 수 있어요.`
+                  : "우리 둘의 스페이스에서 초대 코드로 연결하면 연인과 데이트 코스를 함께 보고 실시간으로 수정할 수 있습니다."
+              }
+              actions={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Link
+                    href="/together"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-primary-hover"
+                  >
+                    <HeartHandshake className="h-3.5 w-3.5" />
+                    <span>
+                      {coupleSummary?.pendingReconnectPartnerNickname
+                        ? "다시 연결하러 가기"
+                        : "커플 연결하러 가기"}
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setAreaTab("PERSONAL")}
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
+                  >
+                    <Lock className="h-3.5 w-3.5 text-primary" />
+                    <span>개인 코스 보기</span>
+                  </button>
+                </div>
+              }
+            />
+          ) : areaCourses.length === 0 ? (
+            /* Empty State */
+            <AuthGateCard
+              dashed
+              icon={<Compass className="h-5 w-5 text-muted" />}
+              title={
+                areaTab === "SHARED"
+                  ? "아직 연인과 공유 중인 패스가 없습니다"
+                  : "보관함에 저장된 개인 패스가 없습니다"
+              }
+              description={
+                areaTab === "SHARED"
+                  ? "새 코스 작성에서 '공유 코스'로 저장하거나, 공유 일기에 기존 코스를 연결하면 이곳에서 함께 볼 수 있어요."
+                  : "지역·음식 탐색에서 마음에 드는 스팟을 담거나, AI 추천으로 10초 만에 완벽한 데이트 패스를 만들어 보세요."
+              }
+              actions={
+                <>
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface-subtle"
+                  >
+                    <span>스팟 탐색하러 가기</span>
+                  </Link>
+                  <Link
+                    href={newCourseHref}
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-white" />
+                    <span>
+                      {areaTab === "SHARED" ? "새 공유 코스 만들기" : "새 코스 만들기"}
+                    </span>
+                  </Link>
+                </>
+              }
+            />
+          ) : (
+            /* Pass Grid List (Editorial Voucher Layout) */
+            <div className="space-y-4">
+              {/* Summary Strip */}
+              <div className="flex items-center justify-between text-xs px-1">
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-foreground">
+                    {areaTab === "SHARED" ? "공유 코스" : "개인 코스"} 총{" "}
+                    <strong className="text-primary font-black">
+                      {areaCourses.length}개
+                    </strong>
+                  </span>
+                  {upcomingCount > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-xs bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
+                      <Calendar className="h-3 w-3 text-primary" />
+                      <span>예정된 데이트 {upcomingCount}건</span>
+                    </span>
+                  )}
+                </div>
+                <span className="text-[11px] text-muted">
+                  최근 생성 순
+                </span>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {areaCourses.map((course) => {
+                  const plan = formatDatePlanDisplay(course.datePlanDate);
+                  const isSharedCourse = course.coupleId !== null;
+                  return (
+                    <article
+                      key={course.id}
+                      className="group relative flex flex-col justify-between overflow-hidden rounded-md border border-line bg-surface p-5 shadow-xs hover:border-foreground/30 transition-all duration-150"
+                    >
+                      {/* Top Header: Schedule & Metadata */}
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`rounded-xs px-2 py-0.5 text-[10px] font-extrabold ${
-                                plan.dDay.startsWith("D-Day")
-                                  ? "bg-primary text-white"
-                                  : plan.isUpcoming
-                                    ? "bg-foreground text-background"
-                                    : "bg-surface-subtle text-muted"
+                              className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[10px] font-bold ${
+                                isSharedCourse
+                                  ? "bg-primary-soft text-primary"
+                                  : "bg-surface-subtle text-muted"
                               }`}
                             >
-                              {plan.dDay}
+                              {isSharedCourse ? (
+                                <HeartHandshake className="h-3 w-3" />
+                              ) : (
+                                <Lock className="h-3 w-3" />
+                              )}
+                              <span>{isSharedCourse ? "공유" : "개인"}</span>
                             </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted">
-                          <Calendar className="h-3 w-3 opacity-60" />
-                          <span>일정 미지정</span>
-                        </span>
-                      )}
+                            {plan ? (
+                              <>
+                                <span
+                                  className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-0.5 text-[11px] font-bold ${
+                                    plan.isUpcoming
+                                      ? "bg-primary-soft text-primary"
+                                      : "bg-primary-soft/65 text-primary/80"
+                                  }`}
+                                >
+                                  <Calendar className="h-3 w-3 text-primary" />
+                                  <span>{plan.formatted}</span>
+                                </span>
+                                {plan.dDay && (
+                                  <span
+                                    className={`rounded-xs px-2 py-0.5 text-[10px] font-extrabold ${
+                                      plan.dDay.startsWith("D-Day")
+                                        ? "bg-primary text-white"
+                                        : plan.isUpcoming
+                                          ? "bg-foreground text-background"
+                                          : "bg-surface-subtle text-muted"
+                                    }`}
+                                  >
+                                    {plan.dDay}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted">
+                                <Calendar className="h-3 w-3 opacity-60" />
+                                <span>일정 미지정</span>
+                              </span>
+                            )}
+                          </div>
 
-                      <span className="text-[10px] text-muted/80 font-medium">
-                        {new Date(course.createdAt).toLocaleDateString("ko-KR")}
-                      </span>
-                    </div>
-
-                    {/* Course Title Link */}
-                    <Link
-                      href={`/courses/${course.id}`}
-                      className="mt-3 block group/link"
-                    >
-                      <h2 className="text-base font-black tracking-tight text-foreground group-hover/link:text-primary transition-colors line-clamp-1">
-                        {course.title}
-                      </h2>
-                    </Link>
-
-                    {/* Theme Tags */}
-                    {course.themeTags.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {course.themeTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-xs bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted"
-                          >
-                            #{formatDateThemeLabel(tag)}
+                          <span className="shrink-0 text-[10px] text-muted/80 font-medium">
+                            {new Date(course.createdAt).toLocaleDateString("ko-KR")}
                           </span>
-                        ))}
-                      </div>
-                    )}
+                        </div>
 
-                    {/* Voucher Specs Strip */}
-                    <div className="mt-3.5 flex items-center divide-x divide-line border-y border-line/70 py-2.5 text-xs">
-                      <div className="flex items-center gap-1.5 pr-3 font-bold text-foreground">
-                        <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
-                        <span>스팟 {course.placeCount}곳</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 px-3 font-semibold text-foreground">
-                        <Clock className="h-3.5 w-3.5 text-muted shrink-0" />
-                        <span>{formatDurationKo(course.totalDurationMinutes)}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 pl-3 font-semibold text-foreground truncate">
-                        <Wallet className="h-3.5 w-3.5 text-muted shrink-0" />
-                        <span>2인 {course.totalEstimatedCost.toLocaleString()}원</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bottom Footer Actions */}
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <Link
-                      href={`/courses/${course.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-extrabold text-foreground hover:text-primary transition-colors"
-                    >
-                      <span>패스 상세·지도</span>
-                      <ArrowRight className="h-3 w-3 text-primary" />
-                    </Link>
-
-                    <div className="flex items-center gap-1">
-                      {course.placeCount > 0 && (
-                        <button
-                          type="button"
-                          disabled={navigatingId === course.id}
-                          onClick={() => void handleQuickNavigate(course.id)}
-                          title="카카오맵 도보 길안내"
-                          className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary-soft hover:text-primary transition-colors disabled:opacity-50"
+                        {/* Course Title Link */}
+                        <Link
+                          href={`/courses/${course.id}`}
+                          className="mt-3 block group/link"
                         >
-                          {navigatingId === course.id ? (
-                            <Loader2 className="h-3 w-3 animate-spin text-primary" />
-                          ) : (
-                            <Navigation className="h-3 w-3 text-primary" />
-                          )}
-                          <span>길안내</span>
-                        </button>
-                      )}
-                      <Link
-                        href={`/courses/${course.id}?mode=edit`}
-                        title="코스 편집"
-                        className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-line/50 transition-colors"
-                      >
-                        <Pencil className="h-3 w-3 text-muted" />
-                        <span>수정</span>
-                      </Link>
-                      <button
-                        type="button"
-                        disabled={deletingId === course.id}
-                        onClick={() => void handleDelete(course.id, course.title)}
-                        title="패스 삭제"
-                        className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2 py-1 text-[11px] font-medium text-muted hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
-                      >
-                        {deletingId === course.id ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3 w-3" />
+                          <h2 className="text-base font-black tracking-tight text-foreground group-hover/link:text-primary transition-colors line-clamp-1">
+                            {course.title}
+                          </h2>
+                        </Link>
+
+                        {/* Theme Tags */}
+                        {course.themeTags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {course.themeTags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-xs bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-muted"
+                              >
+                                #{formatDateThemeLabel(tag)}
+                              </span>
+                            ))}
+                          </div>
                         )}
-                        <span className="sr-only">삭제</span>
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+
+                        {/* Voucher Specs Strip */}
+                        <div className="mt-3.5 flex items-center divide-x divide-line border-y border-line/70 py-2.5 text-xs">
+                          <div className="flex items-center gap-1.5 pr-3 font-bold text-foreground">
+                            <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
+                            <span>스팟 {course.placeCount}곳</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 px-3 font-semibold text-foreground">
+                            <Clock className="h-3.5 w-3.5 text-muted shrink-0" />
+                            <span>{formatDurationKo(course.totalDurationMinutes)}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 pl-3 font-semibold text-foreground truncate">
+                            <Wallet className="h-3.5 w-3.5 text-muted shrink-0" />
+                            <span>2인 {course.totalEstimatedCost.toLocaleString()}원</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bottom Footer Actions */}
+                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <Link
+                          href={`/courses/${course.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-extrabold text-foreground hover:text-primary transition-colors"
+                        >
+                          <span>패스 상세·지도</span>
+                          <ArrowRight className="h-3 w-3 text-primary" />
+                        </Link>
+
+                        <div className="flex items-center gap-1">
+                          {course.placeCount > 0 && (
+                            <button
+                              type="button"
+                              disabled={navigatingId === course.id}
+                              onClick={() => void handleQuickNavigate(course.id)}
+                              title="카카오맵 도보 길안내"
+                              className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary-soft hover:text-primary transition-colors disabled:opacity-50"
+                            >
+                              {navigatingId === course.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin text-primary" />
+                              ) : (
+                                <Navigation className="h-3 w-3 text-primary" />
+                              )}
+                              <span>길안내</span>
+                            </button>
+                          )}
+                          <Link
+                            href={`/courses/${course.id}?mode=edit`}
+                            title="코스 편집"
+                            className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-line/50 transition-colors"
+                          >
+                            <Pencil className="h-3 w-3 text-muted" />
+                            <span>수정</span>
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={deletingId === course.id}
+                            onClick={() => void handleDelete(course.id, course.title)}
+                            title="패스 삭제"
+                            className="inline-flex items-center gap-1 rounded-xs bg-surface-subtle px-2 py-1 text-[11px] font-medium text-muted hover:bg-red-50 hover:text-red-600 transition-colors disabled:opacity-50"
+                          >
+                            {deletingId === course.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3 w-3" />
+                            )}
+                            <span className="sr-only">삭제</span>
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

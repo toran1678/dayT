@@ -31,16 +31,15 @@
 
 > _새로운 기능이나 단계(Phase) 구현에 착수할 때 에이전트가 아래 섹션을 현재 작업의 세부 설계(대상 파일, 구현 순서, 검증 방법)로 갱신합니다._
 
-- **현재 목표**: **모바일 지도 핀치 줌·레이아웃, 푸터 가시성, 입력창 자동 확대 방지 및 모달 UX 일괄 개선**
+- **현재 목표**: **코스 보관함 개인/공유 영역 분리, 코스 생성/수정 시 공유 여부 선택, 공유 일기-코스 자동 공유 연동**
 - **세부 구현 내역**:
-  1. **모바일 지도 핀치 줌 & UI 정돈 (`web/src/features/map/CourseRouteMap.tsx`, `web/src/features/courses/LocationPinPickerModal.tsx`, `web/src/features/places/ExploreClientView.tsx`)**:
-     - `touch-none` + 비수동 `touchstart`/`touchmove`/`touchend` 및 Safari `gesture*` 차단을 적용해 두 손가락 핀치 시 전체 페이지가 확대되지 않고 지도만 부드럽게 줌 인/아웃되도록 구현
-     - 모바일 폭에서 스케일 바, `이 지역에서 다시 탐색` 버튼, 우측 줌 컨트롤, 하단 플로팅 카드가 겹치지 않도록 배치 및 여백 조정
-  2. **모바일 푸터 가시성 & 입력창 자동 확대 방지 (`web/src/components/layout/AppShell.tsx`, `web/src/app/globals.css`)**:
-     - 고정 하단 독(`76px + env(safe-area-inset-bottom)`) 위로 푸터가 가려지지 않도록 `footer` 하단 안전 여백 보강
-     - `max-width: 1023px` 이하 텍스트/숫자/날짜/select 입력 요소에 `font-size: 16px`을 보장해 iOS Safari 포커스 자동 확대 방지
-  3. **모달 UX 개선 (`web/src/features/courses/AiCourseRecommendModal.tsx`, `web/src/features/auth/AuthModals.tsx`)**:
-     - AI 코스 추천 생성 완료 시 모달 스크롤을 추천 결과 카드 위치로 자동 이동
-     - 맞춤 코스 설계·핀 선택·로그인/프로필 모달 헤더에 우측 상단 닫기(`X`) 버튼 추가 및 모바일 패딩 조정
-     - 로그인 모달 게스트 탭/CTA 텍스트(`닉네임 시작` → `게스트` / `게스트로 바로 시작`) 변경
-  4. **검증**: `web` `npm run typecheck`, `npm run lint`, `npm run build` 통과 확인 및 `progress.md` 갱신
+  1. **명세 및 타입 동기화 (`docs/api-spec.yaml`, `web/src/shared/types/api.d.ts`)**:
+     - `CourseListItem` 스키마에 `creatorId`, `coupleId`, `isCollabOpen` 추가 및 `openapi-typescript` 타입 재생성
+  2. **백엔드 코스 공유·권한 일관화 (`backend/`)**:
+     - `CourseListItem`: `creatorId`, `coupleId`, `isCollabOpen` 반환 추가
+     - `DiaryRepository` / `DiaryService`: `SHARED` 일기에 코스를 연결(`createDiary`, `updateDiary`)하면 활성 커플의 공유 코스(`linkCoupleIfAbsent`)로 자동 전환하고, 기존 `SHARED` 일기가 연결된 코스도 파트너가 조회 가능하도록 `CourseService.canViewCourse` 보완
+     - `CourseService`: `applyCourseUpdate`에서 `shareWithCouple` 명시적 전환 처리(공유 → 개인 전환은 원작성자만 허용) 및 `updateCollaboration(false)` 시 `coupleId`를 해제하지 않고 실시간 공동 편집만 종료
+  3. **프런트엔드 UI 개편 (`web/`)**:
+     - `MyCoursesClientView`: 일기장과 동일하게 `혼자 쓰는 개인 코스` / `함께 쓰는 공유 코스` 영역 분리, 커플 미연결 시 공유 탭 안내 카드 및 `개인`/`공유` 배지 표시
+     - `CourseBuilderClientView`: 생성·수정 시 `개인 코스` / `공유 코스` 선택 토글 제공(미연결 시 공유 비활성, 비작성자 공유 → 개인 전환 제한 안내)
+  4. **검증**: 백엔드 테스트(`CourseIntegrationTest`, `CouplePetDiaryIntegrationTest`, `CourseCollabWebSocketTest`, `./gradlew.bat test`), `web` `tsc --noEmit` / ESLint, `progress.md` 갱신

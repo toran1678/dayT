@@ -199,6 +199,18 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
 
+  /api/v1/couples/me:
+    get:
+      tags: [Users & Couples]
+      summary: 내 커플 연결 상태 및 유예 중인 이전 커플 정보 조회
+      responses:
+        '200':
+          description: 커플 요약 정보 반환
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoupleSummary'
+
   /api/v1/couples/invite:
     post:
       tags: [Users & Couples]
@@ -232,6 +244,20 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /api/v1/couples/disconnect:
+    post:
+      tags: [Users & Couples]
+      summary: 커플 연결 해제 (30일 유예 후 공유 일기 영구 삭제 예약)
+      responses:
+        '200':
+          description: 커플 연결 해제 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoupleSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
 
   # ==========================================
   # 3. Places (장소 탐색 및 음식 추천)
@@ -682,6 +708,14 @@ paths:
       tags: [Diaries]
       summary: 데이트 일기 목록 조회
       parameters:
+        - name: scope
+          in: query
+          required: false
+          description: 조회 영역 필터 (`ALL` 전체, `PERSONAL` 개인 일기, `SHARED` 공유 일기)
+          schema:
+            type: string
+            enum: [ALL, PERSONAL, SHARED]
+            default: ALL
         - name: page
           in: query
           required: false
@@ -1029,11 +1063,21 @@ components:
 
     CoupleSummary:
       type: object
-      required: [id, status, startedDate, partnerNickname]
+      required:
+        - id
+        - status
+        - startedDate
+        - partnerNickname
+        - partnerProfileImageUrl
+        - disconnectedAt
+        - purgeScheduledAt
+        - pendingReconnectPartnerNickname
+        - pendingReconnectPurgeAt
       properties:
         id:
           type: integer
           format: int64
+          nullable: true
         status:
           $ref: '#/components/schemas/CoupleStatus'
         startedDate:
@@ -1042,6 +1086,24 @@ components:
           nullable: true
         partnerNickname:
           type: string
+          nullable: true
+        partnerProfileImageUrl:
+          type: string
+          nullable: true
+        disconnectedAt:
+          type: string
+          format: date-time
+          nullable: true
+        purgeScheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+        pendingReconnectPartnerNickname:
+          type: string
+          nullable: true
+        pendingReconnectPurgeAt:
+          type: string
+          format: date-time
           nullable: true
 
     # --- Places ---
@@ -1293,6 +1355,9 @@ components:
       type: object
       required:
         - id
+        - creatorId
+        - coupleId
+        - isCollabOpen
         - title
         - themeTags
         - timeSlot
@@ -1305,6 +1370,15 @@ components:
         id:
           type: integer
           format: int64
+        creatorId:
+          type: integer
+          format: int64
+        coupleId:
+          type: integer
+          format: int64
+          nullable: true
+        isCollabOpen:
+          type: boolean
         title:
           type: string
         themeTags:
@@ -1549,6 +1623,10 @@ components:
           nullable: true
 
     # --- Diaries ---
+    DiaryVisibility:
+      type: string
+      enum: [PERSONAL, SHARED]
+
     DiaryUpsertRequest:
       type: object
       required: [dateAt, title, content, imageUrls]
@@ -1565,6 +1643,9 @@ components:
           type: integer
           format: int64
           nullable: true
+        visibility:
+          $ref: '#/components/schemas/DiaryVisibility'
+          nullable: true
         imageUrls:
           type: array
           items:
@@ -1572,7 +1653,7 @@ components:
 
     DiaryDetail:
       type: object
-      required: [id, authorId, coupleId, courseId, dateAt, title, content, imageUrls, createdAt, updatedAt]
+      required: [id, authorId, coupleId, courseId, visibility, dateAt, title, content, imageUrls, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -1588,6 +1669,8 @@ components:
           type: integer
           format: int64
           nullable: true
+        visibility:
+          $ref: '#/components/schemas/DiaryVisibility'
         dateAt:
           type: string
           format: date

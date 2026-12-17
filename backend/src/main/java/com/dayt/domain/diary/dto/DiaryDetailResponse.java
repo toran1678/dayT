@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.dayt.domain.diary.entity.Diary;
 import com.dayt.domain.diary.entity.DiaryImage;
+import com.dayt.domain.diary.entity.DiaryVisibility;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.ALWAYS)
@@ -14,6 +15,7 @@ public record DiaryDetailResponse(
 		Long authorId,
 		Long coupleId,
 		Long courseId,
+		DiaryVisibility visibility,
 		LocalDate dateAt,
 		String title,
 		String content,
@@ -26,11 +28,16 @@ public record DiaryDetailResponse(
 				.map(DiaryImage::getImageUrl)
 				.toList();
 
+		DiaryVisibility resolvedVisibility = diary.getVisibility() != null
+				? diary.getVisibility()
+				: (diary.getCoupleId() != null ? DiaryVisibility.SHARED : DiaryVisibility.PERSONAL);
+
 		return new DiaryDetailResponse(
 				diary.getId(),
 				diary.getAuthorId(),
 				diary.getCoupleId(),
 				diary.getCourseId(),
+				resolvedVisibility,
 				diary.getDateAt(),
 				diary.getTitle(),
 				diary.getContent(),

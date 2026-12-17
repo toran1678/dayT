@@ -41,5 +41,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 			WHERE c.shareToken = :shareToken
 			""")
 	Optional<Course> findWithPlacesByShareToken(@Param("shareToken") String shareToken);
+
+	List<Course> findAllByCoupleId(Long coupleId);
 }
 

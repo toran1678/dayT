@@ -47,8 +47,12 @@ erDiagram
     couples {
         bigint id PK
         varchar invite_code UK
+        bigint member_a_id FK "nullable (연결 멤버 A)"
+        bigint member_b_id FK "nullable (연결 멤버 B)"
         date started_date "nullable"
         varchar status "PENDING | CONNECTED | DISCONNECTED"
+        timestamptz disconnected_at "nullable (연결 해제 일시)"
+        timestamptz purge_scheduled_at "nullable (해제 30일 후 공유 일기 영구 삭제 예정 일시)"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -145,6 +149,7 @@ erDiagram
         bigint couple_id FK "nullable"
         bigint author_id FK
         bigint course_id FK "nullable"
+        varchar visibility "PERSONAL | SHARED"
         date date_at "데이트 날짜"
         varchar title
         text content
@@ -187,8 +192,12 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGSERIAL` | `PK` | 커플 고유 식별자 |
 | `invite_code` | `VARCHAR(20)` | `UNIQUE`, `NOT NULL` | 상대방 연결용 초대 코드 |
+| `member_a_id` | `BIGINT` | `FK (users.id)`, `NULL` | 연결된 첫 번째 멤버 ID (재연결 복구 식별용) |
+| `member_b_id` | `BIGINT` | `FK (users.id)`, `NULL` | 연결된 두 번째 멤버 ID (재연결 복구 식별용) |
 | `started_date` | `DATE` | `NULL` | 연애 시작일 (D-Day 표시용) |
 | `status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'PENDING'` | `'PENDING'` \| `'CONNECTED'` \| `'DISCONNECTED'` |
+| `disconnected_at` | `TIMESTAMPTZ` | `NULL` | 커플 연결 해제 일시 |
+| `purge_scheduled_at` | `TIMESTAMPTZ` | `NULL` | 연결 해제 후 공유 데이터 영구 삭제 예정 일시 (`+30일`) |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | 생성 일시 |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL`, `DEFAULT NOW()` | 수정 일시 |
 
@@ -314,7 +323,7 @@ erDiagram
 - **`couple_mission_logs`**: 커플별 일일 배정 및 달성 기록 (`id`, `couple_id`, `mission_id`, `assigned_date`, `is_completed`, `completed_at`) — `UNIQUE (couple_id, mission_id, assigned_date)`
 
 #### `diaries` & `diary_images` (데이트 일기장)
-- **`diaries`**: 데이트 일기 본문 (`id`, `couple_id`, `author_id`, `course_id[NULL 허용 - 실제 다녀온 코스 연결]`, `date_at`, `title`, `content`, `created_at`, `updated_at`)
+- **`diaries`**: 데이트 일기 본문 (`id`, `couple_id[NULL 허용]`, `author_id`, `course_id[NULL 허용 - 실제 다녀온 코스 연결]`, `visibility['PERSONAL' | 'SHARED']`, `date_at`, `title`, `content`, `created_at`, `updated_at`)
 - **`diary_images`**: 일기 첨부 사진 (`id`, `diary_id`, `image_url`, `display_order`)
 
 ---

@@ -196,6 +196,9 @@ function DesktopPillNavView({ pathname }: { pathname: string | null }) {
             onClick={() => {
               setClickedHref(item.href);
               setHoveredHref(null);
+              if (item.href === "/diaries") {
+                window.dispatchEvent(new CustomEvent("dayt:diaries-reset"));
+              }
             }}
             className={`relative z-10 flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 select-none ${active
                 ? "text-foreground"
@@ -263,6 +266,9 @@ function MobileFloatingDockView({ pathname }: { pathname: string | null }) {
                 prefetch={true}
                 onClick={() => {
                   setClickedHref(item.href);
+                  if (item.href === "/diaries") {
+                    window.dispatchEvent(new CustomEvent("dayt:diaries-reset"));
+                  }
                 }}
                 className={`relative z-10 flex h-full flex-col items-center justify-center gap-1.5 pt-1 pb-3 text-[11px] transition-colors duration-200 select-none ${active
                     ? "font-bold text-primary"

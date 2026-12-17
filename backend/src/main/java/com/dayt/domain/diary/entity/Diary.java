@@ -8,6 +8,8 @@ import com.dayt.global.entity.BaseTimeEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -38,6 +40,10 @@ public class Diary extends BaseTimeEntity {
 	@Column(name = "course_id")
 	private Long courseId;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "visibility", length = 20, nullable = false)
+	private DiaryVisibility visibility;
+
 	@Column(name = "date_at", nullable = false)
 	private LocalDate dateAt;
 
@@ -56,6 +62,7 @@ public class Diary extends BaseTimeEntity {
 			Long coupleId,
 			Long authorId,
 			Long courseId,
+			DiaryVisibility visibility,
 			LocalDate dateAt,
 			String title,
 			String content
@@ -63,6 +70,9 @@ public class Diary extends BaseTimeEntity {
 		this.coupleId = coupleId;
 		this.authorId = authorId;
 		this.courseId = courseId;
+		this.visibility = visibility != null
+				? visibility
+				: (coupleId != null ? DiaryVisibility.SHARED : DiaryVisibility.PERSONAL);
 		this.dateAt = dateAt;
 		this.title = title;
 		this.content = content;
@@ -71,12 +81,16 @@ public class Diary extends BaseTimeEntity {
 	public void updateContent(
 			Long coupleId,
 			Long courseId,
+			DiaryVisibility visibility,
 			LocalDate dateAt,
 			String title,
 			String content
 	) {
 		this.coupleId = coupleId;
 		this.courseId = courseId;
+		if (visibility != null) {
+			this.visibility = visibility;
+		}
 		this.dateAt = dateAt;
 		this.title = title;
 		this.content = content;

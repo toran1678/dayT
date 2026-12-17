@@ -266,7 +266,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!current) return null;
     try {
       const latest = await getMyProfileApi(current.accessToken);
-      setUser(latest);
+      setUser((prev) => {
+        if (
+          prev &&
+          prev.id === latest.id &&
+          prev.coupleId === latest.coupleId &&
+          prev.nickname === latest.nickname &&
+          prev.email === latest.email &&
+          prev.profileImageUrl === latest.profileImageUrl
+        ) {
+          return prev;
+        }
+        return latest;
+      });
       return latest;
     } catch {
       return null;

@@ -11,11 +11,12 @@ import {
   Clock,
   ExternalLink,
   Footprints,
+  HeartHandshake,
   Loader2,
+  Lock,
   Pencil,
   Share2,
   Trash2,
-  Users,
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -54,7 +55,6 @@ import {
   deleteCourse,
   fetchCourseDetail,
   fetchSharedCourseApi,
-  updateCourseCollaboration,
 } from "./courses-api";
 import { TimelineStopRow } from "./TimelineStopRow";
 
@@ -108,12 +108,8 @@ export function CourseDetailClientView({
   );
   const [copiedShare, setCopiedShare] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
-  const [isTogglingCollab, setIsTogglingCollab] = useState(false);
   const [isCloningShared, setIsCloningShared] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [liveCollabState, setLiveCollabState] = useState<
-    "connecting" | "connected" | "disconnected"
-  >("disconnected");
 
   useEffect(() => {
     return () => {
@@ -164,7 +160,11 @@ export function CourseDetailClientView({
   ]);
 
   const activeCollabCourseId =
-    !isEditing && !isSharedPublicView && course?.isCollabOpen && accessToken
+    !isEditing &&
+    !isSharedPublicView &&
+    course &&
+    (course.coupleId !== null || course.isCollabOpen) &&
+    accessToken
       ? course.id
       : null;
 
@@ -179,9 +179,6 @@ export function CourseDetailClientView({
     }
 
     const handle = connectCourseCollabStomp(activeCollabCourseId, accessToken, {
-      onConnectStateChange: (state) => {
-        setLiveCollabState(state);
-      },
       onBroadcast: (event) => {
         if (
           event.clientSessionId &&
@@ -275,27 +272,6 @@ export function CourseDetailClientView({
         setCopiedShare(false);
         copyTimerRef.current = null;
       }, 700);
-    }
-  }
-
-  async function handleToggleCollaboration() {
-    if (!course) return;
-    setIsTogglingCollab(true);
-    try {
-      const updated = await updateCourseCollaboration(
-        authenticatedFetch,
-        course.id,
-        !course.isCollabOpen,
-      );
-      setCourse(updated);
-    } catch (err) {
-      alert(
-        err instanceof ApiError
-          ? err.message
-          : "공동 편집 상태 변경에 실패했습니다.",
-      );
-    } finally {
-      setIsTogglingCollab(false);
     }
   }
 
@@ -432,9 +408,6 @@ export function CourseDetailClientView({
     );
   }
 
-  const isCoupleConnected = Boolean(user?.coupleId);
-  const isCollabDisabled =
-    isTogglingCollab || (!isCoupleConnected && !course.isCollabOpen);
   const hasRouteStops = course.places.length > 0;
 
   return (
@@ -447,59 +420,10 @@ export function CourseDetailClientView({
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>코스 보관함</span>
         </Link>
-        {isSharedPublicView ? (
+        {isSharedPublicView && (
           <span className="rounded-xs bg-primary-soft px-3 py-1 text-[11px] font-extrabold text-primary">
             공유된 데이트 패스
           </span>
-        ) : (
-          isOwnerOrPartner && (
-            <button
-              type="button"
-              disabled={isCollabDisabled}
-              aria-pressed={course.isCollabOpen}
-              title={
-                !isCoupleConnected && !course.isCollabOpen
-                  ? "커플 스페이스에서 연인과 연결된 후 함께 편집을 켤 수 있습니다."
-                  : course.isCollabOpen
-                    ? liveCollabState === "connected"
-                      ? "연인과 실시간 공동 편집이 활성화되어 있습니다."
-                      : "실시간 공동 편집 연결 중"
-                    : "연인과 실시간 공동 편집 켜기"
-              }
-              onClick={() => void handleToggleCollaboration()}
-              className={`inline-flex items-center gap-2 rounded-sm border px-3 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                course.isCollabOpen
-                  ? "border-foreground/30 bg-surface text-foreground shadow-2xs"
-                  : "border-line bg-surface text-foreground hover:border-foreground/30"
-              }`}
-            >
-              {isTogglingCollab ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-muted" />
-              ) : course.isCollabOpen ? (
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full bg-emerald-500 ${
-                    liveCollabState === "connected" ? "" : "animate-pulse"
-                  }`}
-                />
-              ) : (
-                <Users className="h-3.5 w-3.5 text-muted" />
-              )}
-              <span>{course.isCollabOpen ? "함께 편집 중" : "함께 편집"}</span>
-              <span
-                aria-hidden="true"
-                className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                  course.isCollabOpen ? "bg-foreground" : "bg-line"
-                }`}
-              >
-                <span
-                  className={`h-3 w-3 rounded-full bg-surface shadow-2xs transition-transform ${
-                    course.isCollabOpen ? "translate-x-3" : "translate-x-0"
-                  }`}
-                />
-              </span>
-            </button>
-          )
         )}
       </div>
 
@@ -531,6 +455,22 @@ export function CourseDetailClientView({
                   : "커스텀 코스"}
               </span>
             </span>
+            {!isSharedPublicView && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-xs px-2.5 py-0.5 text-[11px] font-bold ${
+                  course.coupleId !== null
+                    ? "bg-primary-soft text-primary"
+                    : "bg-surface-subtle text-muted"
+                }`}
+              >
+                {course.coupleId !== null ? (
+                  <HeartHandshake className="h-3 w-3" />
+                ) : (
+                  <Lock className="h-3 w-3" />
+                )}
+                <span>{course.coupleId !== null ? "공유 코스" : "개인 코스"}</span>
+              </span>
+            )}
             {course.timeSlot && (
               <span className="rounded-xs bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted">
                 {TIME_SLOT_CLOCK[course.timeSlot].label}
@@ -619,7 +559,7 @@ export function CourseDetailClientView({
               className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs font-extrabold text-white hover:bg-primary-hover"
             >
               <Pencil className="h-3.5 w-3.5" />
-              <span>{course.isCollabOpen ? "공동 편집" : "코스 수정"}</span>
+              <span>코스 수정</span>
             </button>
           )}
         </div>

@@ -3,6 +3,7 @@ package com.dayt.domain.diary.dto;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.dayt.domain.diary.entity.DiaryVisibility;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -19,6 +20,8 @@ public record DiaryUpsertRequest(
 		String content,
 
 		Long courseId,
+
+		DiaryVisibility visibility,
 
 		@NotNull(message = "이미지 목록 필드가 필요합니다.")
 		List<String> imageUrls

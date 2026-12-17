@@ -311,6 +311,42 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/couples/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 커플 연결 상태 및 유예 중인 이전 커플 정보 조회 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 커플 요약 정보 반환 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CoupleSummary"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/couples/invite": {
         parameters: {
             query?: never;
@@ -381,6 +417,43 @@ export interface paths {
                 };
                 400: components["responses"]["BadRequest"];
                 404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/couples/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 커플 연결 해제 (30일 유예 후 공유 일기 영구 삭제 예약) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 커플 연결 해제 완료 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CoupleSummary"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
             };
         };
         delete?: never;
@@ -1076,6 +1149,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description 조회 영역 필터 (`ALL` 전체, `PERSONAL` 개인 일기, `SHARED` 공유 일기) */
+                    scope?: "ALL" | "PERSONAL" | "SHARED";
                     page?: number;
                     size?: number;
                 };
@@ -1372,11 +1447,19 @@ export interface components {
         };
         CoupleSummary: {
             /** Format: int64 */
-            id: number;
+            id: number | null;
             status: components["schemas"]["CoupleStatus"];
             /** Format: date */
             startedDate: string | null;
             partnerNickname: string | null;
+            partnerProfileImageUrl: string | null;
+            /** Format: date-time */
+            disconnectedAt: string | null;
+            /** Format: date-time */
+            purgeScheduledAt: string | null;
+            pendingReconnectPartnerNickname: string | null;
+            /** Format: date-time */
+            pendingReconnectPurgeAt: string | null;
         };
         PlaceDetail: {
             /** Format: int64 */
@@ -1485,6 +1568,11 @@ export interface components {
         CourseListItem: {
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            creatorId: number;
+            /** Format: int64 */
+            coupleId: number | null;
+            isCollabOpen: boolean;
             title: string;
             themeTags: components["schemas"]["DateTheme"][];
             timeSlot: components["schemas"]["DateTimeSlot"] | null;
@@ -1608,6 +1696,8 @@ export interface components {
             /** Format: date-time */
             completedAt: string | null;
         };
+        /** @enum {string} */
+        DiaryVisibility: "PERSONAL" | "SHARED";
         DiaryUpsertRequest: {
             /** Format: date */
             dateAt: string;
@@ -1615,6 +1705,7 @@ export interface components {
             content: string;
             /** Format: int64 */
             courseId?: number | null;
+            visibility?: components["schemas"]["DiaryVisibility"];
             imageUrls: string[];
         };
         DiaryDetail: {
@@ -1626,6 +1717,7 @@ export interface components {
             coupleId: number | null;
             /** Format: int64 */
             courseId: number | null;
+            visibility: components["schemas"]["DiaryVisibility"];
             /** Format: date */
             dateAt: string;
             title: string;

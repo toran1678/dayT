@@ -19,6 +19,14 @@ export function dispatchPetUpdated(pet: CouplePetResponse): void {
   window.dispatchEvent(new CustomEvent<CouplePetResponse>(PET_UPDATED_EVENT, { detail: pet }));
 }
 
+export function fetchMyCoupleSummaryApi(
+  authenticatedFetch: AuthenticatedFetchFn,
+): Promise<CoupleSummary> {
+  return authenticatedFetch<CoupleSummary>("/api/v1/couples/me", {
+    method: "GET",
+  });
+}
+
 export function createOrGetCoupleInviteApi(
   authenticatedFetch: AuthenticatedFetchFn,
 ): Promise<CoupleInviteResponse> {
@@ -34,6 +42,14 @@ export function connectCoupleApi(
   return authenticatedFetch<CoupleSummary>("/api/v1/couples/connect", {
     method: "POST",
     body: payload,
+  });
+}
+
+export function disconnectCoupleApi(
+  authenticatedFetch: AuthenticatedFetchFn,
+): Promise<CoupleSummary> {
+  return authenticatedFetch<CoupleSummary>("/api/v1/couples/disconnect", {
+    method: "POST",
   });
 }
 

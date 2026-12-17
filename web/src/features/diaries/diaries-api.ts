@@ -1,6 +1,8 @@
 import type { ApiRequestOptions } from "@/shared/api/client";
 import type { DiaryDetail, DiaryUpsertRequest } from "@/shared/api/types";
 
+export type DiaryScopeFilter = "ALL" | "PERSONAL" | "SHARED";
+
 export type AuthenticatedFetchFn = <TResponse>(
   endpoint: `/api/v1/${string}`,
   options?: Omit<ApiRequestOptions, "accessToken">,
@@ -10,9 +12,10 @@ export function fetchDiariesApi(
   authenticatedFetch: AuthenticatedFetchFn,
   page = 0,
   size = 20,
+  scope: DiaryScopeFilter = "ALL",
 ): Promise<DiaryDetail[]> {
   return authenticatedFetch<DiaryDetail[]>(
-    `/api/v1/diaries?page=${page}&size=${size}`,
+    `/api/v1/diaries?scope=${scope}&page=${page}&size=${size}`,
     {
       method: "GET",
     },

@@ -15,6 +15,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record CourseListItem(
 		Long id,
+		Long creatorId,
+		Long coupleId,
+		Boolean isCollabOpen,
 		String title,
 		List<DateTheme> themeTags,
 		DateTimeSlot timeSlot,
@@ -51,6 +54,9 @@ public record CourseListItem(
 
 		return new CourseListItem(
 				course.getId(),
+				course.getCreatorId(),
+				course.getCoupleId(),
+				Boolean.TRUE.equals(course.getIsCollabOpen()),
 				course.getTitle(),
 				themes,
 				course.getTimeSlot(),

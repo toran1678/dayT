@@ -1,13 +1,17 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import {
+  useEffect,
   useState,
   useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from "react";
 import {
+  AlertTriangle,
+  ArrowRight,
   Bell,
   Check,
   Compass,
@@ -23,6 +27,7 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
+  Unlink,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -51,8 +56,16 @@ import {
   useDraftPlaces,
 } from "@/features/places/draft-course-storage";
 import { useTheme, type Theme } from "@/features/theme/ThemeContext";
+import {
+  disconnectCoupleApi,
+  fetchMyCoupleSummaryApi,
+} from "@/features/together/together-api";
 import { ApiError } from "@/shared/api/client";
-import type { UserSummary, UserUpdateRequest } from "@/shared/api/types";
+import type {
+  CoupleSummary,
+  UserSummary,
+  UserUpdateRequest,
+} from "@/shared/api/types";
 import { isValidImageSrc } from "@/shared/lib/image-upload";
 
 const emptySubscribe = () => () => {};
@@ -113,9 +126,8 @@ const SETTINGS_GROUPS: SettingsMenuGroup[] = [
         id: "couple",
         label: "커플 · 공개 범위",
         shortLabel: "커플 · 공개",
-        description: "코스 공유 범위 및 펫 배지 표시",
+        description: "커플 연결 해제, 30일 보관 및 공유 설정",
         icon: HeartHandshake,
-        isPreview: true,
       },
       {
         id: "notifications",
@@ -736,8 +748,15 @@ function DatePreferencesEditor({ initialPrefs }: DatePreferencesEditorProps) {
 }
 
 export function SettingsClientView() {
-  const { user, isInitializing, updateProfile, logout, openLoginModal } =
-    useAuth();
+  const {
+    user,
+    isInitializing,
+    updateProfile,
+    refreshProfile,
+    logout,
+    openLoginModal,
+    authenticatedFetch,
+  } = useAuth();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const draftPlaces = useDraftPlaces();
   const mounted = useSyncExternalStore(
@@ -748,6 +767,79 @@ export function SettingsClientView() {
 
   const [activeSection, setActiveSection] =
     useState<SettingsSectionId>("profile");
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("section");
+    if (
+      param === "profile" ||
+      param === "appearance" ||
+      param === "preferences" ||
+      param === "couple" ||
+      param === "notifications" ||
+      param === "data"
+    ) {
+      queueMicrotask(() => setActiveSection(param));
+    }
+  }, []);
+
+  const [coupleSummary, setCoupleSummary] = useState<CoupleSummary | null>(null);
+  const [coupleLoadFailed, setCoupleLoadFailed] = useState(false);
+  const [isLoadingCouple, setIsLoadingCouple] = useState(false);
+  const [isConfirmingDisconnect, setIsConfirmingDisconnect] = useState(false);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
+  const [coupleActionNotice, setCoupleActionNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (isInitializing || !user) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setIsLoadingCouple(true);
+    });
+    void fetchMyCoupleSummaryApi(authenticatedFetch)
+      .then((summary) => {
+        if (active) {
+          setCoupleSummary(summary);
+          setCoupleLoadFailed(false);
+        }
+      })
+      .catch(() => {
+        if (active) setCoupleLoadFailed(true);
+      })
+      .finally(() => {
+        if (active) setIsLoadingCouple(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isInitializing, user, authenticatedFetch]);
+
+  async function handleDisconnectCouple() {
+    setIsDisconnecting(true);
+    setCoupleActionNotice(null);
+    try {
+      const updated = await disconnectCoupleApi(authenticatedFetch);
+      setCoupleSummary(updated);
+      setIsConfirmingDisconnect(false);
+      await refreshProfile();
+      setCoupleActionNotice({
+        type: "success",
+        text: "커플 연결이 해제되었습니다. 함께 작성한 공유 일기는 30일간 보관된 후 영구 삭제되며, 그전에 다시 연결하면 그대로 복구됩니다.",
+      });
+    } catch (err) {
+      setCoupleActionNotice({
+        type: "error",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "커플 연결 해제 중 오류가 발생했습니다.",
+      });
+    } finally {
+      setIsDisconnecting(false);
+    }
+  }
 
   const savedDatePrefs = useSyncExternalStore(
     subscribeDatePreferences,
@@ -1232,70 +1324,233 @@ export function SettingsClientView() {
           )}
 
           {activeSection === "couple" && (
-            <SectionCard
-              title="커플 · 공개 범위"
-              description="연인과의 코스 공유 방식과 디데이·일기장 노출 범위를 설정합니다."
-            >
-              <div className="space-y-3">
-                <PreviewNoticeBanner text="커플 공유 및 공개 범위 옵션은 향후 커플 스페이스 정책과 연동될 예정입니다." />
-
-                <SettingToggleRow
-                  title="새 코스 작성 시 커플 스페이스 자동 공유"
-                  description="커플로 연결된 상태에서 새로운 코스를 저장할 때 기본값으로 파트너에게 함께 노출합니다."
-                  checked={autoShareCouple}
-                  onToggle={() => setAutoShareCouple((prev) => !prev)}
-                />
-
-                <SettingToggleRow
-                  title="공유 패스 링크에 예상 비용 노출"
-                  description="카카오톡이나 URL로 코스를 공유할 때 2인 예상 예산 요약 정보를 함께 표시합니다."
-                  checked={showCostOnShareLink}
-                  onToggle={() => setShowCostOnShareLink((prev) => !prev)}
-                />
-
-                <SettingToggleRow
-                  title="상단 헤더에 커플 펫 레벨 및 만남 횟수 배지 표시"
-                  description="화면 상단에 현재 커플 펫 레벨과 만남 일수 퀵 배지를 표시합니다."
-                  checked={showHeaderPetBadge}
-                  onToggle={() => setShowHeaderPetBadge((prev) => !prev)}
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3.5">
-                  <div>
-                    <p className="text-xs font-bold text-foreground sm:text-sm">
-                      데이트 일기장 기본 공개 범위
-                    </p>
-                    <p className="text-xs text-muted">
-                      새 일기를 작성할 때 기본으로 적용되는 열람 권한입니다.
-                    </p>
+            <div className="space-y-6">
+              <SectionCard
+                title="커플 연결 관리"
+                description="연결된 연인 상태를 확인하거나 연결을 해제할 수 있습니다."
+              >
+                {!user ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm bg-surface-subtle/60 p-4 text-xs">
+                    <span className="font-semibold text-muted">
+                      로그인 후 커플 연결 상태를 확인하고 관리할 수 있습니다.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={openLoginModal}
+                      className="rounded-sm bg-primary px-4 py-2 font-extrabold text-white"
+                    >
+                      로그인하기
+                    </button>
                   </div>
-                  <div className="inline-flex rounded-sm bg-surface-subtle p-1">
-                    <button
-                      type="button"
-                      onClick={() => setDiaryVisibility("couple")}
-                      className={`rounded-xs px-3 py-1 text-xs font-bold transition-colors ${
-                        diaryVisibility === "couple"
-                          ? "bg-primary text-white"
-                          : "text-muted hover:text-foreground"
-                      }`}
-                    >
-                      우리 커플만 보기
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDiaryVisibility("private")}
-                      className={`rounded-xs px-3 py-1 text-xs font-bold transition-colors ${
-                        diaryVisibility === "private"
-                          ? "bg-primary text-white"
-                          : "text-muted hover:text-foreground"
-                      }`}
-                    >
-                      작성자만 보기
-                    </button>
+                ) : isLoadingCouple ? (
+                  <div className="flex items-center gap-2 py-4 text-xs font-semibold text-muted">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span>커플 연결 정보를 불러오고 있어요...</span>
+                  </div>
+                ) : coupleLoadFailed && user.coupleId ? (
+                  <div className="rounded-sm border border-red-200 bg-red-50/70 p-4 text-xs font-semibold text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400">
+                    커플 연결 정보(커플 #{user.coupleId})를 불러오지 못했습니다. 백엔드 서버가 최신 버전으로 실행 중인지 확인해 주세요.
+                  </div>
+                ) : coupleSummary?.status === "CONNECTED" ? (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-line bg-surface-subtle/60 p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-black text-white">
+                          {(coupleSummary.partnerNickname ?? "연").slice(0, 1)}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-black text-foreground">
+                              {coupleSummary.partnerNickname
+                                ? `${coupleSummary.partnerNickname}님과 연결됨`
+                                : "커플 연결 중"}
+                            </p>
+                            <span className="rounded-xs bg-primary-soft px-2 py-0.5 text-[10px] font-extrabold text-primary">
+                              CONNECTED
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {coupleSummary.startedDate
+                              ? `함께 시작한 날: ${coupleSummary.startedDate}`
+                              : "공유 일기장 및 코스 공동 편집이 활성화되어 있습니다."}
+                          </p>
+                        </div>
+                      </div>
+
+                      {!isConfirmingDisconnect && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoupleActionNotice(null);
+                            setIsConfirmingDisconnect(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-sm border border-red-300/70 bg-background px-3.5 py-2 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/30"
+                        >
+                          <Unlink className="h-3.5 w-3.5" />
+                          <span>커플 연결 해제</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {isConfirmingDisconnect && (
+                      <div className="space-y-3 rounded-sm border border-red-300/70 bg-red-50/70 p-4 dark:border-red-900/60 dark:bg-red-950/25">
+                        <div className="flex items-start gap-2.5">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                          <div className="space-y-1 text-xs leading-relaxed">
+                            <p className="font-extrabold text-red-700 dark:text-red-300">
+                              정말 커플 연결을 해제하시겠어요?
+                            </p>
+                            <p className="text-red-700/85 dark:text-red-300/85">
+                              연결을 해제하면 커플 스페이스 및 공유 코스 협업이 중단되며, 함께 작성한 <strong>공유 일기는 30일 후 영구 삭제</strong>됩니다. 30일 이내에 같은 상대와 다시 연결하면 삭제되지 않고 복구되며, <strong>개인 일기는 그대로 유지</strong>됩니다.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={isDisconnecting}
+                            onClick={() => setIsConfirmingDisconnect(false)}
+                            className="rounded-sm border border-line bg-surface px-3.5 py-1.5 text-xs font-bold text-foreground hover:bg-surface-subtle"
+                          >
+                            유지하기
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDisconnecting}
+                            onClick={() => void handleDisconnectCouple()}
+                            className="inline-flex items-center gap-1.5 rounded-sm bg-red-600 px-4 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
+                          >
+                            {isDisconnecting && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
+                            <span>연결 해제 확정</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm bg-surface-subtle/60 p-4">
+                      <div>
+                        <p className="text-sm font-extrabold text-foreground">
+                          현재 연결된 연인이 없습니다
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted">
+                          우리 둘의 스페이스에서 초대 코드를 공유해 연인과 연결할 수 있습니다.
+                        </p>
+                      </div>
+                      <Link
+                        href="/together"
+                        className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3.5 py-2 text-xs font-extrabold text-white hover:bg-primary-hover"
+                      >
+                        <span>커플 연결하러 가기</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+
+                    {coupleSummary?.pendingReconnectPartnerNickname &&
+                      coupleSummary?.pendingReconnectPurgeAt && (
+                        <div className="rounded-sm border border-primary/25 bg-primary-soft/50 px-4 py-3 text-xs leading-relaxed text-foreground">
+                          <p className="font-extrabold text-primary">
+                            이전 커플 공유 일기 30일 보관 중
+                          </p>
+                          <p className="mt-0.5 text-muted">
+                            {coupleSummary.pendingReconnectPartnerNickname}님과 함께 작성했던 공유 일기는{" "}
+                            <strong className="text-foreground">
+                              {new Intl.DateTimeFormat("ko-KR", {
+                                timeZone: "Asia/Seoul",
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              }).format(new Date(coupleSummary.pendingReconnectPurgeAt))}
+                            </strong>
+                            에 영구 삭제될 예정입니다. 그전에 다시 연결하면 삭제되지 않고 복구됩니다.
+                          </p>
+                        </div>
+                      )}
+                  </div>
+                )}
+
+                {coupleActionNotice && (
+                  <p
+                    className={`mt-4 rounded-sm border px-3.5 py-2.5 text-xs font-bold ${
+                      coupleActionNotice.type === "success"
+                        ? "border-primary/30 bg-primary-soft/55 text-foreground"
+                        : "border-red-200 bg-red-50 text-red-600 dark:border-red-900/50 dark:bg-red-950/35 dark:text-red-400"
+                    }`}
+                  >
+                    {coupleActionNotice.text}
+                  </p>
+                )}
+              </SectionCard>
+
+              <SectionCard
+                title="커플 · 공개 범위 옵션"
+                description="연인과의 코스 공유 방식과 디데이·일기장 노출 범위를 설정합니다."
+              >
+                <div className="space-y-3">
+                  <PreviewNoticeBanner text="아래 세부 공개 범위 옵션은 현재 미리보기 UI로 제공되며 향후 확장 연동됩니다." />
+
+                  <SettingToggleRow
+                    title="새 코스 작성 시 커플 스페이스 자동 공유"
+                    description="커플로 연결된 상태에서 새로운 코스를 저장할 때 기본값으로 파트너에게 함께 노출합니다."
+                    checked={autoShareCouple}
+                    onToggle={() => setAutoShareCouple((prev) => !prev)}
+                  />
+
+                  <SettingToggleRow
+                    title="공유 패스 링크에 예상 비용 노출"
+                    description="카카오톡이나 URL로 코스를 공유할 때 2인 예상 예산 요약 정보를 함께 표시합니다."
+                    checked={showCostOnShareLink}
+                    onToggle={() => setShowCostOnShareLink((prev) => !prev)}
+                  />
+
+                  <SettingToggleRow
+                    title="상단 헤더에 커플 펫 레벨 및 만남 횟수 배지 표시"
+                    description="화면 상단에 현재 커플 펫 레벨과 만남 일수 퀵 배지를 표시합니다."
+                    checked={showHeaderPetBadge}
+                    onToggle={() => setShowHeaderPetBadge((prev) => !prev)}
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3.5">
+                    <div>
+                      <p className="text-xs font-bold text-foreground sm:text-sm">
+                        데이트 일기장 기본 공개 범위
+                      </p>
+                      <p className="text-xs text-muted">
+                        일기 작성 시 개인 일기 / 공유 일기를 직접 선택할 수 있습니다.
+                      </p>
+                    </div>
+                    <div className="inline-flex rounded-sm bg-surface-subtle p-1">
+                      <button
+                        type="button"
+                        onClick={() => setDiaryVisibility("couple")}
+                        className={`rounded-xs px-3 py-1 text-xs font-bold transition-colors ${
+                          diaryVisibility === "couple"
+                            ? "bg-primary text-white"
+                            : "text-muted hover:text-foreground"
+                        }`}
+                      >
+                        우리 커플만 보기
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDiaryVisibility("private")}
+                        className={`rounded-xs px-3 py-1 text-xs font-bold transition-colors ${
+                          diaryVisibility === "private"
+                            ? "bg-primary text-white"
+                            : "text-muted hover:text-foreground"
+                        }`}
+                      >
+                        작성자만 보기
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </SectionCard>
+              </SectionCard>
+            </div>
           )}
 
           {activeSection === "notifications" && (

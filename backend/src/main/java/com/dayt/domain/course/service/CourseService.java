@@ -35,6 +35,8 @@ import com.dayt.domain.course.entity.CoursePlace;
 import com.dayt.domain.course.entity.DateTheme;
 import com.dayt.domain.course.entity.DateTimeSlot;
 import com.dayt.domain.course.repository.CourseRepository;
+import com.dayt.domain.diary.entity.DiaryVisibility;
+import com.dayt.domain.diary.repository.DiaryRepository;
 import com.dayt.domain.place.client.KakaoLocalClient;
 import com.dayt.domain.place.dto.PlaceDetailResponse;
 import com.dayt.domain.place.entity.FoodCategory;
@@ -62,6 +64,7 @@ public class CourseService {
 	private static final double WALKING_METERS_PER_MINUTE = 67.0;
 
 	private final CourseRepository courseRepository;
+	private final DiaryRepository diaryRepository;
 	private final PlaceRepository placeRepository;
 	private final PlaceQueryRepository placeQueryRepository;
 	private final PlaceService placeService;
@@ -99,7 +102,7 @@ public class CourseService {
 				.totalDurationMinutes(prepared.totalDurationMinutes())
 				.sourceType(request.sourceType())
 				.shareToken(generateShareToken())
-				.isCollabOpen(false)
+				.isCollabOpen(coupleId != null)
 				.build();
 
 		course.replacePlaces(
@@ -528,16 +531,22 @@ public class CourseService {
 		}
 
 		PreparedStops prepared = prepareStops(request.places());
-		Long nextCoupleId = Boolean.TRUE.equals(course.getIsCollabOpen())
-				? (course.getCoupleId() != null ? course.getCoupleId() : user.getCoupleId())
-				: Boolean.TRUE.equals(request.shareWithCouple())
-						? (user.getCoupleId() != null ? user.getCoupleId() : course.getCoupleId())
-						: course.getCoupleId();
-
-		if (!Boolean.TRUE.equals(course.getIsCollabOpen())
-				&& !Boolean.TRUE.equals(request.shareWithCouple())
-				&& isOwnerOrPartner(course, user)) {
-			nextCoupleId = null;
+		Long nextCoupleId = course.getCoupleId();
+		if (request.shareWithCouple() != null) {
+			if (Boolean.TRUE.equals(request.shareWithCouple())) {
+				if (course.getCoupleId() == null && user.getCoupleId() == null) {
+					throw new BusinessException(ErrorCode.INVALID_INPUT, "커플 연결이 완료된 상태에서만 공유 코스로 설정할 수 있습니다.");
+				}
+				nextCoupleId = course.getCoupleId() != null ? course.getCoupleId() : user.getCoupleId();
+			} else {
+				if (course.getCoupleId() != null && !Objects.equals(course.getCreatorId(), user.getId())) {
+					throw new BusinessException(ErrorCode.FORBIDDEN, "원작성자만 공유 코스를 개인 코스로 전환할 수 있습니다.");
+				}
+				nextCoupleId = null;
+				course.updateCollaboration(false);
+			}
+		} else if (Boolean.TRUE.equals(course.getIsCollabOpen()) && nextCoupleId == null) {
+			nextCoupleId = user.getCoupleId();
 		}
 
 		course.updateHeader(
@@ -548,6 +557,9 @@ public class CourseService {
 				request.timeSlot(),
 				request.datePlanDate(),
 				request.sourceType());
+		if (nextCoupleId != null) {
+			course.updateCollaboration(true);
+		}
 
 		course.getCoursePlaces().clear();
 		courseRepository.flush();
@@ -572,12 +584,8 @@ public class CourseService {
 		}
 
 		course.updateCollaboration(isCollabOpen);
-		if (isCollabOpen) {
-			if (user.getCoupleId() != null) {
-				course.linkCoupleIfAbsent(user.getCoupleId());
-			}
-		} else {
-			course.unlinkCouple();
+		if (isCollabOpen && user.getCoupleId() != null) {
+			course.linkCoupleIfAbsent(user.getCoupleId());
 		}
 
 		Course saved = courseRepository.saveAndFlush(course);
@@ -1226,11 +1234,18 @@ public class CourseService {
 		return course.getCoupleId() != null && Objects.equals(course.getCoupleId(), user.getCoupleId());
 	}
 
-	private static boolean canViewCourse(Course course, User user) {
+	private boolean canViewCourse(Course course, User user) {
 		if (isOwnerOrPartner(course, user)) {
 			return true;
 		}
-		return Boolean.TRUE.equals(course.getIsCollabOpen());
+		if (Boolean.TRUE.equals(course.getIsCollabOpen())) {
+			return true;
+		}
+		return user.getCoupleId() != null
+				&& diaryRepository.existsByCoupleIdAndVisibilityAndCourseId(
+						user.getCoupleId(),
+						DiaryVisibility.SHARED,
+						course.getId());
 	}
 
 	private static boolean canModifyCourse(Course course, User user) {

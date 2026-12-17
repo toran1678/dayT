@@ -13,18 +13,26 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Users & Couples", description = "커플 초대 코드 발급 및 연결")
+@Tag(name = "Users & Couples", description = "커플 초대 코드 발급 · 연결 · 해제")
 @RestController
 @RequestMapping("/api/v1/couples")
 @RequiredArgsConstructor
 public class CoupleController {
 
 	private final CoupleService coupleService;
+
+	@Operation(summary = "내 커플 연결 상태 조회")
+	@GetMapping("/me")
+	public ResponseEntity<CoupleSummaryResponse> getMyCoupleSummary(@AuthenticationPrincipal Jwt jwt) {
+		Long userId = extractUserId(jwt);
+		return ResponseEntity.ok(coupleService.getMyCoupleSummary(userId));
+	}
 
 	@Operation(summary = "커플 연결용 초대 코드 생성")
 	@PostMapping("/invite")
@@ -41,6 +49,13 @@ public class CoupleController {
 	) {
 		Long userId = extractUserId(jwt);
 		return ResponseEntity.ok(coupleService.connectCouple(userId, request));
+	}
+
+	@Operation(summary = "커플 연결 해제 (공유 일기 30일 후 삭제 예약)")
+	@PostMapping("/disconnect")
+	public ResponseEntity<CoupleSummaryResponse> disconnectCouple(@AuthenticationPrincipal Jwt jwt) {
+		Long userId = extractUserId(jwt);
+		return ResponseEntity.ok(coupleService.disconnectCouple(userId));
 	}
 
 	private static Long extractUserId(Jwt jwt) {
